@@ -25,6 +25,7 @@ const Bubbles = Items.Bubble
 const CogSaws = Items.CogSaw
 const Flames = Items.Flame
 
+const Snowballs = Items.Snowball
 const CrabCoconuts = Items.CrabCoconut
 const ComboCoconuts = Items.ComboCoconut
 const Coconuts = Items.Coconut
@@ -70,7 +71,6 @@ const IGNORED = {
 	RectPulse = true,
 	RingPulse = true,
 	ScorchingStar = true,
-	SnowballThrow = true,
 	SnowflakeBreeze = true,
 	SpitBubble = true,
 	SpotlightBeam = true,
@@ -190,6 +190,25 @@ const function on_event(name: string, t: unknown): ...unknown
 
 		if State.Status == "farm" and t1 and t1.Name == "rbc" then
 			Context.Cancelled2 = true
+		end
+	elseif name == "SnowballThrow" then
+		const data = t :: Types.SnowballEventData
+		const t1 = State.Task1
+
+		if t1 and t1.Name == "snowbear" then
+			--same flight time and size as the game's animation
+			const flight_time = math.pow((data.End - data.Start).Magnitude, 0.7) / 10 + 0.2
+			const size = 1 + ((data.Scale or 1) - 1) * 0.2
+
+			Snowballs[data.End] = {
+				End = clock() + flight_time + 0.2,
+				Radius = 16 * size + 3,
+			}
+			Context.Cancelled2 = true
+		end
+
+		if StateConfig.hide_particles then
+			return
 		end
 	elseif name == "FallingCoconut" then
 		const data = t :: Types.CoconutEventData

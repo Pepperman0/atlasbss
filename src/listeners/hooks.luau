@@ -8,6 +8,7 @@ const Player = Services.LocalPlayer
 const expire_buckets = {
 	Items.Shower,
 	Items.Bubble,
+	Items.Snowball,
 	Items.CrabCoconut,
 	Items.ComboCoconut,
 	Items.Coconut,

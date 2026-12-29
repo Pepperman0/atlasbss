@@ -64,6 +64,17 @@ export type CogSawData = {
 	read End: number,
 }
 
+export type SnowballEventData = {
+	read Start: Vector3,
+	read End: Vector3,
+	read Scale: number?,
+}
+
+export type SnowballData = {
+	read End: number,
+	read Radius: number,
+}
+
 export type CoconutEventData = {
 	read Target: Player?,
 	read Friendly: boolean?,
@@ -139,6 +150,7 @@ export type ParticlesState = {
 	CogSaw: { [CogSawData]: boolean? },
 	Flame: { [Vector3]: FlameData? },
 
+	Snowball: { [Vector3]: SnowballData? },
 	CrabCoconut: { [Vector3]: CoconutData? },
 	ComboCoconut: { [Vector3]: ComboCoconutData? },
 	Coconut: { [Vector3]: CoconutData? },
@@ -161,6 +173,7 @@ return function(items: Types.ItemsState)
 	items.CogSaw = {}
 	items.Flame = {}
 
+	items.Snowball = {}
 	items.CrabCoconut = {}
 	items.ComboCoconut = {}
 	items.Coconut = {}
