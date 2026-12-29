@@ -39,6 +39,8 @@ Manager.Add("bubbles", function(context)
 
 	local id
 	local nearest, nearestd
+	local nearest_gold = false
+	const prioritise_gold = StateConfig.bubbles_gold
 
 	for i, data in Bucket do
 		const pos = data.Position
@@ -51,8 +53,12 @@ Manager.Add("bubbles", function(context)
 		const dz = pos.Z - start_pos.Z
 		const distance = dx * dx + dz * dz
 
+		-- a reachable golden bubble beats any normal one, then the closest wins
+		const gold = prioritise_gold and data.Gold == true
+
 		if
-			nearestd and distance >= nearestd
+			nearestd and gold == nearest_gold and distance >= nearestd
+			or nearest_gold and not gold
 			or data.End - now < (math.sqrt(distance) - RANGE) / speed
 			or not CheckRange(pos, context.Origin, context.Range)
 			or context.Avoid and Hit(context.Avoid, start_pos, pos)
@@ -63,6 +69,7 @@ Manager.Add("bubbles", function(context)
 		id = i
 		nearest = pos
 		nearestd = distance
+		nearest_gold = gold
 	end
 
 	return if nearest and id then FarmParticle(nearest, RANGE, Bucket, id, true) else true
