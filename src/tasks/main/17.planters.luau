@@ -11,6 +11,8 @@ const GetPlanters = require("@s/remotes").GetPlanters
 const RetryAt = require("@s/features/planters").RetryAt
 
 const Quests = require("@s/features/quests")
+const Harvesting = require("@s/features/planters/harvest")
+const Trip = require("@s/features/trip")
 const QuestPlanters = require("@s/features/planters/quests")
 
 const Nectars = require("@s/utils/constants/planters/nectars")
@@ -18,7 +20,7 @@ const NectarPresets = require("@s/utils/constants/planters/nectar_presets")
 
 type Method = {
 	read Check: () -> string?,
-	read Harvest: (planters: { Types.Planter }) -> boolean,
+	read GetReady: (planters: { Types.Planter }) -> { Types.Planter },
 	read Plant: () -> boolean,
 }
 
@@ -37,37 +39,25 @@ const function disable(id: string, title: string, message: string)
 	notify(title, message)
 end
 
-Manager.Add("planters", function()
-	if os.clock() < next_wake then
-		return true
+const function get_method(): Method?
+	return if StateConfig.planters_enabled then methods[StateConfig.planters_method] else nil
+end
+
+const function use_quests(): boolean
+	return StateConfig.quest_enabled and StateConfig.quest_planters
+end
+
+const function get_quests(): { Types.QuestData }
+	if not use_quests() then
+		return {}
 	end
 
-	const method = if StateConfig.planters_enabled then methods[StateConfig.planters_method] else nil
-	const use_quests = StateConfig.quest_enabled and StateConfig.quest_planters
+	Quests.Refresh()
+	return Quests.State.Planters
+end
 
-	--config
-	const err = if method then method.Check() else nil
-
-	if err then
-		disable("planters_enabled", "Auto Planters", err)
-		return false
-	end
-
-	if use_quests and not next(StateConfig.quest_allowed_planters) then
-		disable("quest_planters", "Auto Quest Planters", "You must select at least one planter")
-		return false
-	end
-
-	local quests: { Types.QuestData } = {}
-	if use_quests then
-		Quests.Refresh()
-		quests = Quests.State.Planters
-	end
-
-	--harvest
-	if QuestPlanters.Harvest(quests) then
-		return false
-	end
+const function get_stops(method: Method?, quests: { Types.QuestData }): { Trip.Stop }
+	const ready = QuestPlanters.GetReady(quests)
 
 	if method then
 		const own: { Types.Planter } = {}
@@ -77,8 +67,71 @@ Manager.Add("planters", function()
 			end
 		end
 
-		if method.Harvest(own) then
-			return false
+		for _, planter in method.GetReady(own) do
+			if not table.find(ready, planter) then
+				table.insert(ready, planter)
+			end
+		end
+	end
+
+	const now = os.clock()
+	const stops: { Trip.Stop } = {}
+
+	for _, planter in ready do
+		if now >= (RetryAt[planter.ActorID] or 0) then
+			table.insert(stops, { Task = "planters", Position = planter.Pos, Item = planter })
+		end
+	end
+	return stops
+end
+
+Trip.Register("planters", function()
+	const method = get_method()
+	if method and method.Check() or use_quests() and not next(StateConfig.quest_allowed_planters) then
+		return {}
+	end
+
+	const stops = get_stops(method, get_quests())
+	if #stops > 0 then
+		next_wake = 0
+	end
+	return stops
+end)
+
+Manager.Add("planters", function()
+	if os.clock() < next_wake then
+		return true
+	end
+
+	const method = get_method()
+
+	--config
+	const err = if method then method.Check() else nil
+
+	if err then
+		disable("planters_enabled", "Auto Planters", err)
+		return false
+	end
+
+	if use_quests() and not next(StateConfig.quest_allowed_planters) then
+		disable("quest_planters", "Auto Quest Planters", "You must select at least one planter")
+		return false
+	end
+
+	const quests = get_quests()
+
+	--harvest
+	const stops = get_stops(method, quests)
+	if #stops > 0 then
+		const planned = Trip.Plan("planters", stops)
+		if not planned then
+			return true
+		end
+
+		for _, stop in planned do
+			if Harvesting.Harvest(stop.Item) then
+				return false
+			end
 		end
 	end
 

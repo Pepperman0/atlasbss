@@ -13,7 +13,7 @@ const WaitWhile = Services.WaitWhile
 
 const Remotes = require("@s/remotes")
 const Move = require("@s/movement").Move
-const Travel = require("@s/movement/pathfinding/travel")
+const Trip = require("@s/features/trip")
 const Dialog = require("@s/tasks/main/2.menus").Dialog
 
 const CHECK_INTERVAL = 1
@@ -127,13 +127,9 @@ const function claim(name: string, npc: Types.Npc, phase: string, title: string?
 	return true
 end
 
-Manager.Add("claim_quests", function(context)
-	if os.clock() < next_check then
-		return true
-	end
-
+const function get_stops(): { Trip.Stop }
 	const data = Remotes.Cache()
-	const ready: { Ready } = {}
+	const stops: { Trip.Stop } = {}
 
 	for name in StateConfig.quest_claim do
 		if os.clock() < (retry_at[name] or 0) or not is_unlocked(name, data) then
@@ -141,26 +137,49 @@ Manager.Add("claim_quests", function(context)
 		end
 
 		const npc = find_npc(name)
-		if not npc then
+		const model = if npc then npc.Model else nil
+		const platform = if model then model:FindFirstChild("Platform") else nil
+
+		if not npc or not platform or not platform:IsA("BasePart") then
 			continue
 		end
 
 		const phase, title = get_ready_quest(npc, data)
 		if phase then
-			table.insert(ready, { Name = name, Npc = npc, Phase = phase, Title = title })
+			table.insert(stops, {
+				Task = "claim_quests",
+				Position = platform.Position,
+				Item = { Name = name, Npc = npc, Phase = phase, Title = title } :: Ready,
+			})
 		end
 	end
 
-	-- the first stop of the shortest trip around every ready bear
-	const best = Travel.Sort(ready, function(quest: Ready): Vector3
-		const model = quest.Npc.Model
-		const platform = if model then model:FindFirstChild("Platform") else nil
-		return if platform and platform:IsA("BasePart") then platform.Position else State.Root.Position
-	end)[1]
+	return stops
+end
 
-	if best then
-		if not claim(best.Name, best.Npc, best.Phase, best.Title) and not Context.Cancelled then
-			retry_at[best.Name] = os.clock() + RETRY_COOLDOWN
+Trip.Register("claim_quests", function()
+	const stops = get_stops()
+	if #stops > 0 then
+		next_check = 0
+	end
+	return stops
+end)
+
+Manager.Add("claim_quests", function(context)
+	if os.clock() < next_check then
+		return true
+	end
+
+	const stops = get_stops()
+	if #stops > 0 then
+		const planned = Trip.Plan("claim_quests", stops)
+		if not planned then
+			return true
+		end
+
+		const quest: Ready = planned[1].Item
+		if not claim(quest.Name, quest.Npc, quest.Phase, quest.Title) and not Context.Cancelled then
+			retry_at[quest.Name] = os.clock() + RETRY_COOLDOWN
 		end
 
 		-- menus task will handle it

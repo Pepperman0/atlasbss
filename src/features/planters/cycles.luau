@@ -73,7 +73,7 @@ const function Check(): string?
 	return nil
 end
 
-const function Harvest(planters: { Types.Planter }): boolean
+const function GetReady(planters: { Types.Planter }): { Types.Planter }
 	const saved = PlantersState.Cycle
 	const last = if saved and has_planters(saved) then saved else nil
 
@@ -82,7 +82,7 @@ const function Harvest(planters: { Types.Planter }): boolean
 
 	const current = last or current_cycle
 	if not done or not current then
-		return false
+		return {}
 	end
 
 	const config = Harvesting.GetConfig(`planters_cycles_cycle{current}_`)
@@ -93,7 +93,7 @@ const function Harvest(planters: { Types.Planter }): boolean
 		end
 	end
 
-	return Harvesting.HarvestAny(ready)
+	return ready
 end
 
 const function Plant(): boolean
@@ -133,6 +133,6 @@ end
 
 return {
 	Check = Check,
-	Harvest = Harvest,
+	GetReady = GetReady,
 	Plant = Plant,
 }

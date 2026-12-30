@@ -33,7 +33,7 @@ const function Check(): string?
 	return "You must select at least one nectar type"
 end
 
-const function Harvest(planters: { Types.Planter }): boolean
+const function GetReady(planters: { Types.Planter }): { Types.Planter }
 	const config = {
 		AtPercentage = StateConfig.planters_nectar_harvest_at_percentage,
 		Percentage = StateConfig.planters_nectar_harvest_at,
@@ -49,7 +49,7 @@ const function Harvest(planters: { Types.Planter }): boolean
 		end
 	end
 
-	return Harvesting.HarvestAny(ready)
+	return ready
 end
 
 type WantedNectar = {
@@ -141,6 +141,6 @@ end
 
 return {
 	Check = Check,
-	Harvest = Harvest,
+	GetReady = GetReady,
 	Plant = Plant,
 }

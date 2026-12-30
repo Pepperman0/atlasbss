@@ -31,7 +31,7 @@ const function Check(): string?
 	return nil
 end
 
-const function Harvest(planters: { Types.Planter }): boolean
+const function GetReady(planters: { Types.Planter }): { Types.Planter }
 	const ready: { Types.Planter } = {}
 	const added: { [Types.Planter]: boolean? } = {}
 
@@ -57,7 +57,7 @@ const function Harvest(planters: { Types.Planter }): boolean
 		end
 	end
 
-	return Harvesting.HarvestAny(ready)
+	return ready
 end
 
 const function Plant(): boolean
@@ -100,6 +100,6 @@ end
 
 return {
 	Check = Check,
-	Harvest = Harvest,
+	GetReady = GetReady,
 	Plant = Plant,
 }

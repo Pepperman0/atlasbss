@@ -7,7 +7,7 @@ const StateConfig = Config.State
 
 const Movement = require("@s/movement")
 const GetPath = require("@s/movement/pathfinding").GetPath
-const Travel = require("@s/movement/pathfinding/travel")
+const Trip = require("@s/features/trip")
 const Shops = require("@s/movement/shops")
 
 const Remotes = require("@s/remotes")
@@ -121,43 +121,29 @@ const function get_target(name: string, toy: Types.Toy): Vector3?
 	return if gummy_platform then gummy_platform.Position else nil
 end
 
-type Stop = { Name: string, Target: Vector3 }
+const function get_stops(ready: { [string]: Types.Toy }): { Trip.Stop }
+	const stops: { Trip.Stop } = {}
 
-const function plan_trip(ready: { [string]: Types.Toy }): { Stop }
-	const stops: { Stop } = {}
 	for name, toy in ready do
 		const target = get_target(name, toy)
 		if target then
-			table.insert(stops, { Name = name, Target = target })
+			table.insert(stops, {
+				Task = "toys",
+				Position = target,
+				Item = name,
+				--the night is short
+				Urgent = name == "Night Memory Match",
+			})
 		end
 	end
-
-	const sorted = Travel.Sort(stops, function(stop: Stop): Vector3
-		return stop.Target
-	end)
-
-	--the night is short
-	for i, stop in sorted do
-		if stop.Name == "Night Memory Match" then
-			table.remove(sorted, i)
-			table.insert(sorted, 1, stop)
-			break
-		end
-	end
-
-	return sorted
+	return stops
 end
 
-const function get_next(ready: { [string]: Types.Toy }, plan: { Stop }): Route?
-	while #plan > 0 do
-		const stop = assert(table.remove(plan, 1))
-		const name, target = stop.Name, stop.Target
+const function get_route(planned: { Trip.Stop }, ready: { [string]: Types.Toy }): Route?
+	for _, stop in planned do
+		const name: string = stop.Item
+		const start_pos, target = State.Root.Position, stop.Position
 
-		if not ready[name] then
-			continue
-		end
-
-		const start_pos = State.Root.Position
 		if name == "Glue Dispenser" or (start_pos - target).Magnitude <= 9 then
 			return { Name = name }
 		end
@@ -174,6 +160,14 @@ const function get_next(ready: { [string]: Types.Toy }, plan: { Stop }): Route?
 	return nil
 end
 
+Trip.Register("toys", function()
+	const stops = get_stops((get_ready(Remotes.Cache())))
+	if #stops > 0 then
+		next_wake = 0
+	end
+	return stops
+end)
+
 Manager.Add("toys", function(context, rbc)
 	const wealth_only = rbc == true
 	const wake = if wealth_only then next_wealth_wake else next_wake
@@ -183,8 +177,6 @@ Manager.Add("toys", function(context, rbc)
 	end
 
 	local ready, cooldown = get_ready(Remotes.Cache(), wealth_only)
-	local plan: { Stop }?
-	const visited: { [string]: boolean? } = {}
 
 	while next(ready) and not context.Cancelled do
 		const in_cave = (State.Root.Position - Shops.GummyBearShop).Magnitude < 500
@@ -196,9 +188,13 @@ Manager.Add("toys", function(context, rbc)
 		if in_cave and ready["Glue Dispenser"] then
 			route = { Name = "Glue Dispenser" }
 		else
-			const stops = plan or plan_trip(ready)
-			plan = stops
-			route = get_next(ready, stops)
+			const stops = get_stops(ready)
+			const planned = if wealth_only or #stops == 0 then stops else Trip.Plan("toys", stops)
+
+			if not planned then
+				return false
+			end
+			route = get_route(planned, ready)
 		end
 
 		if not route then
@@ -216,19 +212,12 @@ Manager.Add("toys", function(context, rbc)
 			return false
 		end
 		failures[name] = nil
-		visited[name] = true
+		--some toys take a moment until their cooldown starts, or did not activate
+		retry_at[name] = os.clock() + 30
 
 		--more can be ready since the trip started
 		if not next(ready) then
 			ready, cooldown = get_ready(Remotes.Cache(), wealth_only)
-			plan = nil
-
-			for done in visited do
-				if ready[done] then
-					ready[done] = nil
-					cooldown = math.min(cooldown, 30)
-				end
-			end
 		end
 	end
 

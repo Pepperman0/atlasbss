@@ -67,7 +67,7 @@ const function IsForQuests(planter: Types.Planter, quests: { Types.QuestData }):
 	return false
 end
 
-const function Harvest(quests: { Types.QuestData }): boolean
+const function GetReady(quests: { Types.QuestData }): { Types.Planter }
 	const ready: { Types.Planter } = {}
 
 	for _, planter in GetPlanters() do
@@ -82,7 +82,7 @@ const function Harvest(quests: { Types.QuestData }): boolean
 		end
 	end
 
-	return Harvesting.HarvestAny(ready)
+	return ready
 end
 
 const function find_best_item(item: string, available: Types.PlanterTypes): (Types.PlanterTypeName?, string?)
@@ -192,6 +192,6 @@ end
 
 return {
 	IsForQuests = IsForQuests,
-	Harvest = Harvest,
+	GetReady = GetReady,
 	Plant = Plant,
 }
