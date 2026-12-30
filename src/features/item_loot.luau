@@ -26,8 +26,6 @@ const OTHER_TIME = 3
 const OTHER_TRIES = 2
 --collected tokens stay visible for a moment
 const FADE_TIME = 1.3
---the loot drops in a circle around the boss
-const CENTER_RANGE = 18
 
 type Loot = { Pos: Vector3, Start: number, End: number, Item: boolean, Tries: number, NextTry: number }
 
@@ -194,9 +192,9 @@ const function Collect(origin: Vector3, range: number, since: number?)
 				return
 			end
 		elseif since and not found then
-			--already go there while the loot is still dropping
+			--the loot drops in a circle around this, so already go there
 			const offset = Vector3.new(origin.X - start_pos.X, 0, origin.Z - start_pos.Z)
-			const far = offset.Magnitude > CENTER_RANGE
+			const far = offset.Magnitude > 2
 			State.Humanoid:Move(if far then offset.Unit else Vector3.zero, false)
 		end
 	end
