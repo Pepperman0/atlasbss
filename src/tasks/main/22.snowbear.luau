@@ -55,6 +55,16 @@ const function find_toy(): Toys.Toy?
 	return nil
 end
 
+--- Other tasks can wait, the fight is short and leaving it wastes the cooldown
+const function is_stopped(): boolean
+	if not State.Active or not StateConfig.autofarm or not StateConfig.snowbear then
+		return true
+	end
+
+	Context.Cancelled = nil
+	return false
+end
+
 const function find_new(before: { [Instance]: boolean? }): Instance?
 	for bear in Snowbears do
 		if not before[bear] then
@@ -145,7 +155,7 @@ const function fight(bear: Instance): ("won" | "lost" | "cancelled", Vector3)
 		elseif not Snowbears[bear] then
 			--it also disappears when the time runs out
 			return if os.clock() < end_time - 2 then "won" else "lost", last_pos
-		elseif Context.Cancelled or not State.Active or not StateConfig.autofarm then
+		elseif is_stopped() then
 			return "cancelled", last_pos
 		elseif os.clock() > end_time + 10 then
 			return "lost", last_pos
@@ -190,7 +200,8 @@ Manager.Add("snowbear", function(context)
 	--it also drops snowflakes during the fight, every time it loses some of its health
 	ItemLoot.Track()
 
-	if not Toys.DoToy(NAME, toy) then
+	--it can get cancelled right after it was summoned
+	if not Toys.DoToy(NAME, toy) and Toys.GetCooldown(NAME, toy.Instance, Cache()) <= 0 then
 		ItemLoot.Stop()
 		if not context.Cancelled then
 			next_check = os.clock() + 60
@@ -201,7 +212,7 @@ Manager.Add("snowbear", function(context)
 	local bear: Instance?
 	WaitWhile(function()
 		bear = find_new(before)
-		return not context.Cancelled and not bear
+		return not is_stopped() and not bear
 	end, 10)
 
 	if not bear then
@@ -234,7 +245,7 @@ Manager.Add("snowbear", function(context)
 
 	--after dying the player is back at the hive
 	if result ~= "cancelled" and CheckRange(State.Root.Position, last_pos, LOOT_RANGE) then
-		ItemLoot.Collect(last_pos, LOOT_RANGE)
+		ItemLoot.Collect(last_pos, LOOT_RANGE, if result == "won" then os.clock() - 1 else nil)
 	end
 
 	ItemLoot.Stop()
