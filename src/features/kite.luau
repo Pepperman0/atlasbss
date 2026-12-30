@@ -9,8 +9,6 @@ const LUNGE_WEIGHT = 0.5
 --tokens are collected from 5 studs away
 const TOKEN_RANGE = 4
 const TOKEN_BONUS = 8
---faster players can get away from any lunge, so they stay closer, are always ready for one and need no tokens
-const FAST_SPEED = 40
 
 export type KiteArea = {
 	Min: Vector3,
@@ -27,7 +25,6 @@ export type DodgeBoss = {
 	read Avoid: number,
 	--bees still attack from here
 	read Wanted: number,
-	read MaxWanted: number,
 }
 
 export type KiteToken = {
@@ -52,21 +49,12 @@ const function step_towards(from: number, to: number, distance: number, length: 
 	return from + (to - from) / math.max(length, 0.1) * math.min(distance, length)
 end
 
---- A slower player needs more distance to get out of the way of a lunge
-const function get_wanted(boss: DodgeBoss): number
-	const speed = State.Humanoid.WalkSpeed
-	return if speed >= FAST_SPEED
-		then boss.Wanted
-		else math.clamp(boss.Avoid * boss.LungeSpeed / speed, boss.Wanted, boss.MaxWanted)
-end
-
 --- How bad it is to walk in this direction. Imagines what the boss would do meanwhile
 const function get_cost(
 	boss_pos: Vector3,
 	boss_vel: Vector3,
 	area: KiteArea,
 	boss: DodgeBoss,
-	wanted: number,
 	angle: number,
 	turn: number,
 	lunge: boolean
@@ -102,7 +90,7 @@ const function get_cost(
 		const new_x, new_z = x - boss_x, z - boss_z
 		const distance = math.sqrt(new_x * new_x + new_z * new_z)
 
-		cost += math.abs(distance - wanted) * 0.1
+		cost += math.abs(distance - boss.Wanted) * 0.1
 		if distance < boss.Avoid then
 			--sooner is worse because there is less time to change the plan
 			cost += (boss.Avoid - distance + 3) * (1.5 - i / DODGE_STEPS)
@@ -142,7 +130,7 @@ const function count_tokens(tokens: { [number]: KiteToken? }, area: KiteArea, an
 	return count
 end
 
---- Runs around a boss that lunges at the player. Slow players also go for the tokens. Call it every frame
+--- Runs around a boss that lunges at the player, and through tokens on the way. Call it every frame
 const function Dodge(
 	boss_pos: Vector3,
 	boss_vel: Vector3,
@@ -163,9 +151,7 @@ const function Dodge(
 			last_lunge = now
 		end
 
-		const fast = State.Humanoid.WalkSpeed >= FAST_SPEED
-		const can_lunge = fast or now - last_lunge > boss.LungeDelay - DODGE_STEPS * DODGE_DT * 0.5
-		const wanted = get_wanted(boss)
+		const can_lunge = now - last_lunge > boss.LungeDelay - DODGE_STEPS * DODGE_DT * 0.5
 		const to_player = Vector3.new(pos.X - boss_pos.X, 0, pos.Z - boss_pos.Z)
 		--it can start any moment
 		const next_lunge = if to_player.Magnitude > 0.1 then to_player.Unit * boss.LungeSpeed else Vector3.zero
@@ -180,16 +166,16 @@ const function Dodge(
 
 			for _, turn in TURNS do
 				local cost = change
-				if not fast and next(tokens) then
+				if next(tokens) then
 					cost -= count_tokens(tokens, area, angle, turn) * TOKEN_BONUS
 				end
 
 				if lunging then
-					cost += get_cost(boss_pos, flat, area, boss, wanted, angle, turn, true)
+					cost += get_cost(boss_pos, flat, area, boss, angle, turn, true)
 				else
-					cost += get_cost(boss_pos, flat, area, boss, wanted, angle, turn, false)
+					cost += get_cost(boss_pos, flat, area, boss, angle, turn, false)
 					if can_lunge and cost < best_cost then
-						cost += get_cost(boss_pos, next_lunge, area, boss, wanted, angle, turn, true) * LUNGE_WEIGHT
+						cost += get_cost(boss_pos, next_lunge, area, boss, angle, turn, true) * LUNGE_WEIGHT
 					end
 				end
 

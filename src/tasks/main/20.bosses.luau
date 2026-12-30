@@ -91,7 +91,6 @@ const KING_BEETLE: Kite.DodgeBoss = {
 	--hits everything closer than 17
 	Avoid = 21,
 	Wanted = 28,
-	MaxWanted = 34,
 }
 
 const HASTE = "65867881"
@@ -158,6 +157,13 @@ const function is_inside(area: Kite.KiteArea): boolean
 		and pos.X < area.Max.X + 20
 		and pos.Z > area.Min.Z - 20
 		and pos.Z < area.Max.Z + 20
+end
+
+--- Some bosses drop their loot at a fixed place instead of where they died
+const function get_loot_pos(boss: Boss): Vector3?
+	const spawner = workspace.MonsterSpawners:FindFirstChild(boss.Spawner)
+	const loot_pos = if spawner then spawner:FindFirstChild("LootPos") else nil
+	return if loot_pos and loot_pos:IsA("Attachment") then loot_pos.WorldPosition else nil
 end
 
 --- Other tasks can wait, it takes a day or more until the boss is back
@@ -384,7 +390,7 @@ const function do_boss(boss: Boss)
 		losses[name] = nil
 		console.Log("Defeated", name)
 		if not is_stopped(boss) then
-			ItemLoot.Collect(last_pos, boss.LootRange, os.clock() - 1)
+			ItemLoot.Collect(get_loot_pos(boss) or last_pos, boss.LootRange, os.clock() - 1)
 		end
 	elseif result == "lost" then
 		losses[name] = (losses[name] or 0) + 1
