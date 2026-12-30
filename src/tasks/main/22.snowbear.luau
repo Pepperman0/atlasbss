@@ -40,16 +40,19 @@ const MAX_LOSSES = 2
 --after dying it is worth going back if there is more time left than this
 const RETURN_TIME = 20
 
---it hits everything closer than 13, and bees attack from up to about 24
-const AVOID_RADIUS = 20
-const WANTED_RANGE = 23
-const MAX_RANGE = 26
+--both grow with its level, these are for level 1
+const ATTACK_RADIUS = 13
+const AGGRO_RANGE = 24
+--how much further away than its attack radius the player stays
+const AVOID_EXTRA = 7
+const WANTED_EXTRA = 6
+const RANGE_EXTRA = 3
 --other mobs that chase the player
 const MOB_RADIUS = 14
 --only start to back off when something is this much closer than its radius
 const BODY_MARGIN = 3
 --bees keep fighting while the player quickly gets a token
-const TOKEN_RANGE = 36
+const TOKEN_EXTRA = 13
 
 const PLAN_TIME = 0.1
 const MAX_PING = 0.3
@@ -58,6 +61,7 @@ const STUCK_TIME = 0.3
 const LOOT_RANGE = 90
 
 type Result = "won" | "lost" | "cancelled"
+type Ranges = { read Avoid: number, read Wanted: number }
 
 local next_check = 0
 local losses = 0
@@ -87,7 +91,27 @@ const function get_kills(): number
 	return if kills then kills[NAME] or 0 else 0
 end
 
---- Someone else can summon theirs at the same time, but the player's own one appears right next to them
+const function get_number(parent: Instance?, name: string, default: number): number
+	const value = if parent then parent:FindFirstChild(name) else nil
+	return if value and value:IsA("NumberValue") and value.Value > 0 then value.Value else default
+end
+
+const function get_ranges(bear: Model): Ranges
+	const attack = get_number(bear:FindFirstChild("Config"), "AttackRadius", ATTACK_RADIUS)
+	const aggro = get_number(bear, "AggroDist", AGGRO_RANGE)
+	const avoid = attack + AVOID_EXTRA
+
+	--bees attack from up to the aggro range, but being further away leaves more time to dodge
+	return { Avoid = avoid, Wanted = math.max(math.min(avoid + WANTED_EXTRA, aggro - 1), avoid) }
+end
+
+const function is_target(mob: Instance): boolean
+	const target = mob:FindFirstChild("Target")
+	const value = if target and target:IsA("ObjectValue") then target.Value else nil
+	return value ~= nil and value.Name == Player.Name
+end
+
+--- Someone else can summon theirs at the same time, but the player's own one targets them or appears next to them
 const function find_new(before: { [Instance]: boolean? }): Model?
 	const pos = State.Root.Position
 	local nearest: Model?
@@ -98,7 +122,7 @@ const function find_new(before: { [Instance]: boolean? }): Model?
 			continue
 		end
 
-		const distance = (bear:GetPivot().Position - pos).Magnitude
+		const distance = if is_target(bear) then -1 else (bear:GetPivot().Position - pos).Magnitude
 		if distance < nearestd then
 			nearest = bear
 			nearestd = distance
@@ -119,19 +143,14 @@ const function get_health(bear: Instance): number
 end
 
 --- Adds mobs that chase the player, there are spiders in this field
-const function update_bodies(bodies: { [BasePart]: number? }, body: BasePart)
+const function update_bodies(bodies: { [BasePart]: number? }, body: BasePart, radius: number)
 	table.clear(bodies)
-	bodies[body] = AVOID_RADIUS
+	bodies[body] = radius
 
 	for mob in Items.Mob do
-		const target = mob:FindFirstChild("Target")
 		const root = mob:FindFirstChild("HumanoidRootPart")
-
-		if target and target:IsA("ObjectValue") and root and root:IsA("BasePart") then
-			const value = target.Value
-			if value and value.Name == Player.Name and not is_dead(mob) then
-				bodies[root] = MOB_RADIUS
-			end
+		if root and root:IsA("BasePart") and is_target(mob) and not is_dead(mob) then
+			bodies[root] = MOB_RADIUS
 		end
 	end
 end
@@ -156,7 +175,7 @@ const function in_danger(bodies: { [BasePart]: number? }): boolean
 	return false
 end
 
-const function get_fight(body: BasePart, bodies: { [BasePart]: number? }): Dodge.Fight?
+const function get_fight(body: BasePart, bodies: { [BasePart]: number? }, wanted: number): Dodge.Fight?
 	const field_pos, field_size = State.FieldPosition, State.FieldSize
 	if not field_pos or not field_size then
 		return nil
@@ -185,7 +204,7 @@ const function get_fight(body: BasePart, bodies: { [BasePart]: number? }): Dodge
 
 		X = boss_pos.X,
 		Z = boss_pos.Z,
-		Wanted = WANTED_RANGE,
+		Wanted = wanted,
 
 		MinX = field_pos.X - field_size.X / 2,
 		MaxX = field_pos.X + field_size.X / 2,
@@ -195,7 +214,7 @@ const function get_fight(body: BasePart, bodies: { [BasePart]: number? }): Dodge
 end
 
 --- Walks back to the field without running into Snowbear
-const function walk_back(body: BasePart)
+const function walk_back(body: BasePart, wanted: number)
 	const field_pos, field_size = State.FieldPosition, State.FieldSize
 	if not field_pos or not field_size then
 		return
@@ -203,7 +222,7 @@ const function walk_back(body: BasePart)
 
 	const pos, boss_pos = State.Root.Position, body.Position
 	const offset = Vector3.new(pos.X - boss_pos.X, 0, pos.Z - boss_pos.Z)
-	const spot = boss_pos + (if offset.Magnitude > 1 then offset.Unit else Vector3.xAxis) * WANTED_RANGE
+	const spot = boss_pos + (if offset.Magnitude > 1 then offset.Unit else Vector3.xAxis) * wanted
 	const half_x, half_z = field_size.X / 2, field_size.Z / 2
 
 	Pathfind(
@@ -228,6 +247,7 @@ const function fight(bear: Model, end_time: number, kills: number): (Result, Vec
 	const bodies: { [BasePart]: number? } = {}
 
 	local last_pos, health = body.Position, 1
+	local ranges = get_ranges(bear)
 	local died = false
 	local next_plan, next_path = 0, 0
 	local goal_x: number?, goal_z: number?
@@ -279,7 +299,7 @@ const function fight(bear: Model, end_time: number, kills: number): (Result, Vec
 
 		if Field.Find(State.Root.Position) ~= FIELD then
 			if now >= next_path then
-				walk_back(body)
+				walk_back(body, ranges.Wanted)
 				next_path = os.clock() + 1
 			end
 			continue
@@ -290,11 +310,12 @@ const function fight(bear: Model, end_time: number, kills: number): (Result, Vec
 		end
 
 		if now >= next_plan then
-			update_bodies(bodies, body)
+			ranges = get_ranges(bear)
+			update_bodies(bodies, body, ranges.Avoid)
 		end
 
 		if not in_danger(bodies) then
-			const options: Types.Context = { Origin = last_pos, Range = TOKEN_RANGE, SkipFlower = true }
+			const options: Types.Context = { Origin = last_pos, Range = ranges.Wanted + TOKEN_EXTRA, SkipFlower = true }
 			const avoid = AvoidContext(options)
 
 			for part, radius in bodies do
@@ -307,7 +328,7 @@ const function fight(bear: Model, end_time: number, kills: number): (Result, Vec
 			end
 
 			--false means that it was stopped, so check for danger again
-			if not Farm(options) or CheckRange(State.Root.Position, last_pos, MAX_RANGE) then
+			if not Farm(options) or CheckRange(State.Root.Position, last_pos, ranges.Wanted + RANGE_EXTRA) then
 				goal_x, goal_z = nil, nil
 				moved_at = os.clock()
 				continue
@@ -316,7 +337,7 @@ const function fight(bear: Model, end_time: number, kills: number): (Result, Vec
 
 		const root_pos = State.Root.Position
 		if now >= next_plan then
-			const data = get_fight(body, bodies)
+			const data = get_fight(body, bodies, ranges.Wanted)
 			if data then
 				goal_x, goal_z = Dodge.Plan(data, root_pos.X, root_pos.Z, goal_x, goal_z)
 			end
