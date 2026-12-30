@@ -15,7 +15,7 @@ Manager.Add("prioritytoken", function(context)
 	const field = if field_name then Bucket[field_name] else nil
 
 	if not field then
-		return false
+		return context.NoField == true
 	end
 
 	const root = State.Root
