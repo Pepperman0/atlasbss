@@ -1,4 +1,6 @@
+const Types = require("@s/types")
 const Manager = require("@s/core/manager")
+const Listeners = require("@s/core/listeners")
 
 const State = require("@s/state")
 const Context = State.Context
@@ -85,10 +87,15 @@ const KING_BEETLE: Kite.DodgeBoss = {
 	Speed = 20,
 	LungeSpeed = 60,
 	LungeTime = 1.2,
+	LungeDelay = 3.2,
 	--hits everything closer than 17
 	Avoid = 21,
 	Wanted = 28,
+	MaxWanted = 34,
 }
+
+const HASTE = "65867881"
+const HASTE_LISTENER = "boss_haste"
 
 const LEAD_DISTANCE = 28
 --still inside the hole, so it is open before the tunnel starts
@@ -103,6 +110,21 @@ const LOVE_MAX_WAIT = 600
 const losses: { [string]: number } = {}
 const retry_at: { [string]: number } = {}
 const waiting_since: { [string]: number? } = {}
+const haste_tokens: { [number]: Kite.KiteToken? } = {}
+
+const function on_token(name: string, t: unknown)
+	if name == "Spawn" then
+		const data = t :: Types.TokenSpawnData
+
+		if data.Icon and data.Dur and data.Pos and string.find(data.Icon, HASTE, 1, true) then
+			haste_tokens[data.ID] = { Pos = data.Pos, End = os.clock() + data.Dur }
+		end
+	elseif name == "Collect" then
+		haste_tokens[(t :: Types.TokenCollectData).ID] = nil
+	elseif name == "Destroy" then
+		haste_tokens[t :: number] = nil
+	end
+end
 
 const function get_target(model: Instance): Instance?
 	const target = model:FindFirstChild("Target")
@@ -199,7 +221,13 @@ const function fight(boss: Boss, model: Model): ("won" | "lost" | "cancelled", V
 				velocity = (last_pos - measured_pos) / (now - measured_at)
 				measured_pos, measured_at = last_pos, now
 			end
-			Kite.Dodge(last_pos, velocity, area, KING_BEETLE)
+
+			for id, token in haste_tokens do
+				if token.End <= now then
+					haste_tokens[id] = nil
+				end
+			end
+			Kite.Dodge(last_pos, velocity, area, KING_BEETLE, haste_tokens)
 		end
 	end
 
@@ -338,7 +366,13 @@ const function do_boss(boss: Boss)
 	local result, last_pos = "cancelled", State.Root.Position
 
 	if model then
+		table.clear(haste_tokens)
+		if not boss.Slow then
+			Listeners.Add(HASTE_LISTENER, Remotes.Events.CollectibleEvent.OnClientEvent:Connect(on_token))
+		end
+
 		result, last_pos = fight(boss, model)
+		Listeners.Disconnect(HASTE_LISTENER)
 	elseif not Context.Cancelled then
 		retry_at[name] = os.clock() + RETRY_TIME
 		console.Warn(name, "did not appear")
