@@ -15,7 +15,8 @@ Manager.Add("tokenlink", function(context)
 	const bucket = if field then field.TokenLink else nil
 
 	if not bucket then
-		return false
+		--there is no field yet when a toy is done first, and its rewards are farmed after this
+		return context.NoField == true
 	end
 
 	const root = State.Root
