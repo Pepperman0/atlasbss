@@ -3,6 +3,7 @@ export type CacheNumberMaps = { [string]: CacheNumberMap? }
 
 export type CacheTotals = {
 	GBCRem: number?,
+	Kills: CacheNumberMap?,
 }
 
 export type HiveBalloonData = {

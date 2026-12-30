@@ -199,9 +199,11 @@ const function on_event(name: string, t: unknown): ...unknown
 			--same flight time and size as the game's animation
 			const flight_time = math.pow((data.End - data.Start).Magnitude, 0.7) / 10 + 0.2
 			const size = 1 + ((data.Scale or 1) - 1) * 0.2
+			const land = clock() + flight_time
 
 			Snowballs[data.End] = {
-				End = clock() + flight_time + 0.2,
+				Land = land,
+				End = land + 0.2,
 				Radius = 16 * size + 3,
 			}
 			Context.Cancelled2 = true

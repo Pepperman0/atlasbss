@@ -71,6 +71,7 @@ export type SnowballEventData = {
 }
 
 export type SnowballData = {
+	read Land: number,
 	read End: number,
 	read Radius: number,
 }
