@@ -54,7 +54,6 @@ return UI.Tab("Combat", "rbxassetid://10734975692", {
 
 	UI.Folder("Bosses", {
 		UI.Switch("Wait For Baby Love", "baby_love", false),
-		UI.Switch("Farm Baby Love", "baby_love_farm", false, { Indent = true }),
 		UI.Switch("Auto Kill Tunnel Bear", "tunnel_bear", false),
 		UI.Switch("Auto Kill King Beetle", "king_beetle", false),
 		UI.Switch("Auto King Beetle Amulet", "amulet_kb", false),
