@@ -2,7 +2,7 @@
   <h1>
     <a href="https://gumtune.net"><img src=".github/assets/windy.png" alt="Atlas BSS" width="64" valign="middle" /></a> Atlas BSS
   </h1>
-
+this is a auto tad alt built specifically for my alt. it doesn't feature full progression but it's personalised to my alt that already has some progress. i'll probably make one from 0 to alt or tide some day after fine tuning this one 
   <p>
     <a href="https://github.com/Chris12089/atlasbss"><img src="https://img.shields.io/github/stars/Chris12089/atlasbss?style=flat&amp;label=%E2%98%85&amp;color=08C" alt="GitHub stars" /></a>
      <a href="https://github.com/Chris12089/atlasbss/releases"><img src="https://img.shields.io/github/downloads/Chris12089/atlasbss/total" alt="GitHub total downloads" /></a>
