@@ -319,7 +319,9 @@ end
 const function roll_discovery(bees: { Plan.PlanBee }, data: Types.ClientStatCache): boolean
 	const targets = Autopilot.State.Discover
 	const target = Plan.GetDiscoverySlot(bees)
-	const jelly = get_amount(data, "RoyalJelly")
+	const owned = get_amount(data, "RoyalJelly")
+	--the rest was bought for gear
+	const jelly = owned - Autopilot.State.Jelly
 	if
 		not Autopilot.State.Discovering
 		or not target
@@ -341,7 +343,7 @@ const function roll_discovery(bees: { Plan.PlanBee }, data: Types.ClientStatCach
 	if result and result.Gifted and table.find(targets, result.Type) then
 		Health.Succeed(Autopilot.DISCOVER)
 		Report.Event("Discovered a gifted", result.Type, "Bee for the star amulet")
-	elseif not Context.Cancelled and get_amount(Remotes.Cache(), "RoyalJelly") >= jelly then
+	elseif not Context.Cancelled and get_amount(Remotes.Cache(), "RoyalJelly") >= owned then
 		console.Error("Auto-Jelly didn't start")
 		Autopilot.Fail(Autopilot.DISCOVER)
 	end

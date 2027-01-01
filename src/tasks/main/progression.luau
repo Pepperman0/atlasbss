@@ -284,7 +284,7 @@ end
 const function buy_discovery_jelly(): boolean
 	const item = if Autopilot.IsSkipped(JELLY) then nil else Shop.Find(JELLY)
 	const data = Remotes.Cache()
-	if not item or (data.Eggs.RoyalJelly or 0) >= DISCOVERY_MIN then
+	if not item or (data.Eggs.RoyalJelly or 0) - Autopilot.State.Jelly >= DISCOVERY_MIN then
 		return false
 	end
 

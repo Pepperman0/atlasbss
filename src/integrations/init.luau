@@ -1,4 +1,4 @@
-const AUTOPILOT_URL = "https://raw.githubusercontent.com/Pepperman0/atlasbss/autopilot/release/autopilot.luau"
+const AUTOPILOT_URL = "https://raw.githubusercontent.com/Pepperman0/atlasbss/autopilot-12/release/autopilot.luau"
 
 const function GetUrl(subdomain: string, t: string?): string
 	if subdomain == "script.lua" then
