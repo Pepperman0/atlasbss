@@ -39,6 +39,7 @@ const always_on = {
 	"balloons",
 	"honey_tokens",
 	"blooms",
+	"leaves",
 	"badges_claim",
 	"auto_rejoin",
 	"webhook_disconnect",
@@ -73,6 +74,9 @@ const always_on = {
 	"quest_buckobee",
 	"quest_honeybee",
 	"quest_polarbear",
+	--only work on the side, the field is picked by what everything in it is worth
+	"quest_blackbear2",
+	"quest_rileybee",
 
 	--planters
 	"planters_enabled",

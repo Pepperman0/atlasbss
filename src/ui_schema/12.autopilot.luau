@@ -57,6 +57,9 @@ return UI.Tab("Autopilot", "rbxassetid://10723407389", {
 			Confirm = "Gifted, mutated and event bees that the target doesn't use will be replaced for good, even when other bees are left. Press again to confirm.",
 			ConfirmOn = "Enable",
 		}),
+		UI.Switch("Use Boosts", "autopilot_boost", true, {
+			Tooltip = "Uses spare glitter, dice, extracts and potions when they make more honey than they're worth.",
+		}),
 		UI.Switch("Learn The Best Fields", "autopilot_learn", true, {
 			Tooltip = "Tries every honey and material field for half an hour, then uses what really gave the most.",
 		}),

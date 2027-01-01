@@ -45,12 +45,12 @@ const ROLL_MAX = 50000
 const DISCOVERY_MIN = 200
 const DISCOVERY_MAX = 3200
 
---the blender uses about 120 jelly an hour for the gear that the target needs in the end
-const FUTURE_SLOTS = 30
+--most crafts take 10 jelly, but one swirled wax takes over 3000
 const FUTURE_SHARE = 0.15
 const FUTURE_INTERVAL = 2 * 3600
-const FUTURE_JELLY = 400
+const FUTURE_JELLY = 50000
 const FUTURE_MIN = 20
+const TICKET_INCOME = 10e9
 
 const CONDENSER = "Nectar Condenser"
 --a bit over what it costs
@@ -62,6 +62,10 @@ const REROLL_COOLDOWN = 3600
 --more barely changes anything, a better tier is worth more
 const MAX_ROLLS = 20
 const STAR_REROLL = "star_reroll"
+const TRANSLATED = {
+	{ Name = "Bucko Bee", Flag = "BuckoBeeTranslated", Gate = "Blue HQ" },
+	{ Name = "Riley Bee", Flag = "RileyBeeTranslated", Gate = "Red HQ" },
+}
 const MOON_CHARM = "MoonCharm"
 const MOON_COST = 100
 --the moon amulet gets better up to this many uses, after that only a lot of spare charms are worth it
@@ -135,9 +139,11 @@ end
 --- the blender works on it whenever it would be empty.
 const function get_all_crafts(): { Plan.PlanOffer }
 	const offers = get_craft_offers()
-	const future = if (Remotes.Cache().UnlockedCells or 25) >= FUTURE_SLOTS then Autopilot.GetFuture() else nil
-	if future then
-		table.insert(offers, future)
+	const futures = Autopilot.GetFutures()
+	table.move(futures, 1, #futures, #offers + 1, offers)
+	const boosts = Autopilot.GetBoostCrafts()
+	if boosts then
+		table.insert(offers, boosts)
 	end
 	return offers
 end
@@ -147,18 +153,20 @@ const function buy_future_jelly(): boolean
 	const item = if Autopilot.IsSkipped(JELLY) then nil else Shop.Find(JELLY)
 	const data = Remotes.Cache()
 	const state = Autopilot.State
-	if
-		not item
-		or state.Rolling
-		or state.Discovering
-		or os.clock() < next_future
-		or (data.UnlockedCells or 25) < FUTURE_SLOTS
-	then
+	if not item or state.Rolling or state.Discovering or os.clock() < next_future then
 		return false
 	end
 
-	const future = Autopilot.GetFuture()
-	const needed = if future then future.Needs.Raw[JELLY] or 0 else 0
+	const wanted = Autopilot.GetFutures()
+	const boosts = if #wanted == 0 then Autopilot.GetBoostCrafts() else nil
+	if boosts then
+		table.insert(wanted, boosts)
+	end
+
+	local needed = 0
+	for _, offer in wanted do
+		needed += offer.Needs.Raw[JELLY] or 0
+	end
 	const price = Shop.GetCost(item, data, 1) or 1e6
 	const amount = math.floor(
 		math.min(needed, FUTURE_JELLY, (Rates.GetIncome() or 0) * FUTURE_SHARE * FUTURE_INTERVAL / 3600 / price)
@@ -166,9 +174,7 @@ const function buy_future_jelly(): boolean
 	const cost = if amount >= FUTURE_MIN then Shop.GetCost(item, data, amount) else nil
 	if not cost or cost > Shop.GetHoney() then
 		return false
-	elseif
-		Report.Dry("buy future jelly", "buy", amount, "royal jelly for", if future then future.Name else "later")
-	then
+	elseif Report.Dry("buy future jelly", "buy", amount, "royal jelly for later crafts") then
 		return false
 	end
 
@@ -373,30 +379,47 @@ const function make_vial(goal: Plan.PlanOffer): boolean
 	return false
 end
 
---- The first translator goes to Bucko Bee, his quests give blue extracts
+--- Nectar fills up to a day at most, so vials for later are made whenever one is ready
+const function make_future_vial(): boolean
+	for _, future in Autopilot.GetFutures() do
+		if make_vial(future) then
+			return true
+		end
+	end
+	return false
+end
+
+--- The first translator goes to Bucko Bee, his quests give blue extracts and a lot of honey later. Riley Bee is next.
 const function give_translator(): boolean
 	const data = Remotes.Cache()
-	if
-		(data.Eggs.Translator or 0) <= 0
-		or data.Flags ~= nil and table.find(data.Flags, "BuckoBeeTranslated") ~= nil
-		or Autopilot.IsSkipped("Translator")
-		or not Remotes.IsGateOpen("Blue HQ", data)
-	then
+	if (data.Eggs.Translator or 0) <= 0 or Autopilot.IsSkipped("Translator") then
 		return false
 	end
 
-	const npc = workspace.NPCs:FindFirstChild("Bucko Bee")
+	local name: string?
+	for _, bee in TRANSLATED do
+		const done = data.Flags ~= nil and table.find(data.Flags, bee.Flag) ~= nil
+		if not done and Remotes.IsGateOpen(bee.Gate, data) then
+			name = bee.Name
+			break
+		end
+	end
+	if not name then
+		return false
+	end
+
+	const npc = workspace.NPCs:FindFirstChild(name)
 	const platform = if npc then npc:FindFirstChild("Platform") else nil
 	if not npc or not platform or not platform:IsA("BasePart") then
 		return false
 	end
 
-	if Report.Dry("translator", "give the translator to Bucko Bee") then
+	if Report.Dry("translator", "give the translator to", name) then
 		return false
 	end
 
 	Autopilot.Skip("Translator", FAIL_COOLDOWN)
-	if not Move(platform.Position, "Bucko Bee") then
+	if not Move(platform.Position, name) then
 		return true
 	end
 
@@ -415,6 +438,11 @@ end
 --- Crafts only get tickets until the mask is made, after that every ticket goes to mythic eggs
 const function get_spare_tickets(): number
 	const data = Remotes.Cache()
+	--a mythic egg is worth a few hours of jelly at most then, but nothing else makes the blender faster
+	if (Rates.GetIncome() or 0) >= TICKET_INCOME and #Autopilot.GetFutures() > 0 then
+		return data.Eggs.Ticket or 0
+	end
+
 	const mask = Shop.Find(DIAMOND_MASK)
 	if Autopilot.State.EventBee or mask and Shop.Owns(mask, data) then
 		return 0
@@ -508,6 +536,7 @@ Manager.Add("progression", function(): boolean
 	end
 
 	Codes.RedeemNext()
+	Autopilot.UseBoost()
 
 	const goal = state.Goal
 	if
@@ -518,6 +547,7 @@ Manager.Add("progression", function(): boolean
 		or state.Rolling and buy_rolling_jelly()
 		or state.Discovering and buy_discovery_jelly()
 		or goal and (make_vial(goal) or buy_materials())
+		or make_future_vial()
 		or buy_future_jelly()
 		or reroll_star()
 		or make_moon()

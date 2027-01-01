@@ -27,6 +27,9 @@ const PLACE_ATTEMPTS = 2
 const REFUSED_COOLDOWN = 1800
 
 local next_try = 0
+const TREATS = { "Blueberry", "Strawberry", "Pineapple" }
+const KEEP_TREATS = 600
+
 local done_at: number?
 const refused_until: { [string]: number? } = {}
 --crafts asked for by quests
@@ -165,9 +168,17 @@ const function get_next(offers: { Plan.PlanOffer }, tickets: number): Plan.PlanC
 		end
 	end
 
-	return Plan.NextCraftFor(offers, owned, recipes, MAX_BATCH, is_slow_craft)
-		--better than an empty blender
-		or Plan.NextCraftFor(offers, owned, recipes, MAX_BATCH, is_ticket_craft)
+	const craft = Plan.NextCraftFor(offers, owned, recipes, MAX_BATCH, is_slow_craft)
+	if craft then
+		return craft
+	end
+
+	--better than an empty blender, but fifty gumdrops for one glue would eat every treat that the next extracts need
+	const left = table.clone(owned)
+	for _, treat in TREATS do
+		left[treat] = math.max(0, (left[treat] or 0) - KEEP_TREATS)
+	end
+	return Plan.NextCraftFor(offers, left, recipes, MAX_BATCH, is_ticket_craft)
 end
 
 const function go_to(): boolean

@@ -211,6 +211,18 @@ export type PlanIncome = {
 const UNKNOWN_HOURS = 240
 const CRAFT_HOURS = 300 / 3600
 
+--tickets finish these ten at a time, so they hardly block the blender
+const QUICK_CRAFTS: { [string]: boolean? } = { Gumdrops = true, MoonCharm = true }
+
+--- How long the blender is busy with everything an offer still misses
+function Plan.GetCraftHours(offer: PlanOffer): number
+	local hours = 0
+	for _, craft in offer.Needs.Crafts do
+		hours += craft.Amount * CRAFT_HOURS * (if QUICK_CRAFTS[craft.Type] then 0.1 else 1)
+	end
+	return hours
+end
+
 --- Hours until every material is there, farming and blending happen next to each other
 const function get_material_hours(
 	offer: PlanOffer,
@@ -476,6 +488,73 @@ function Plan.GetRewardValue(name: string, amount: number, income: number): numb
 	return math.min((ITEM_VALUES[name] or 0) * amount, income * MAX_REWARD_HOURS)
 end
 
+export type PlanBoost = {
+	--in the inventory, and the name that the server knows it by
+	read Item: string,
+	read Name: string,
+	read Seconds: number,
+	--how much more honey it makes while it lasts
+	read Gain: number,
+	--always kept, quests ask for these
+	read Keep: number,
+	--picks fields by itself, useless while a good field is boosted already
+	read Random: boolean?,
+}
+
+--Seconds and the bonuses are from the game files. What they add up to in honey is worked out from those, dice count
+--for the chance that one of the blue fields gets it.
+const BOOSTS: { PlanBoost } = {
+	{ Item = "SuperSmoothie", Name = "Super Smoothie", Seconds = 1200, Gain = 1.2, Keep = 0 },
+	{ Item = "PurplePotion", Name = "Purple Potion", Seconds = 900, Gain = 0.7, Keep = 0 },
+	{ Item = "Glitter", Name = "Glitter", Seconds = 905, Gain = 0.45, Keep = 3 },
+	{ Item = "LoadedDice", Name = "Loaded Dice", Seconds = 900, Gain = 0.5, Keep = 1, Random = true },
+	{ Item = "BlueExtract", Name = "Blue Extract", Seconds = 600, Gain = 0.2, Keep = 5 },
+	{ Item = "SmoothDice", Name = "Smooth Dice", Seconds = 900, Gain = 0.3, Keep = 10, Random = true },
+	{ Item = "Enzymes", Name = "Enzymes", Seconds = 600, Gain = 0.1, Keep = 5 },
+	{ Item = "Glue", Name = "Glue", Seconds = 600, Gain = 0.1, Keep = 5 },
+	{ Item = "FieldDice", Name = "Field Dice", Seconds = 900, Gain = 0.08, Keep = 30, Random = true },
+}
+Plan.Boosts = BOOSTS
+--the gains are estimates
+const BOOST_MARGIN = 1.5
+
+--- Item that is worth more in the field right now than it costs
+function Plan.GetBoost(
+	spare: { [string]: number? },
+	income: number,
+	is_boosted: boolean,
+	is_ready: (PlanBoost) -> boolean
+): PlanBoost?
+	for _, boost in BOOSTS do
+		const price = ITEM_VALUES[boost.Item] or math.huge
+		if
+			(spare[boost.Item] or 0) > boost.Keep
+			and not (boost.Random and is_boosted)
+			and boost.Gain * income * boost.Seconds / 3600 > price * BOOST_MARGIN
+			and is_ready(boost)
+		then
+			return boost
+		end
+	end
+	return nil
+end
+
+--what the blender makes when nothing else needs it
+const BOOST_STOCK: { [string]: number } = { Glitter = 6, BlueExtract = 12, Enzymes = 9 }
+
+--- Boosts to craft while the blender would be empty, nil when they aren't worth their jelly yet
+function Plan.GetBoostCrafts(income: number): { PlanItem }?
+	const items: { PlanItem } = {}
+	for _, boost in BOOSTS do
+		const stock = BOOST_STOCK[boost.Item]
+		const price = ITEM_VALUES[boost.Item] or math.huge
+		if stock and boost.Gain * income * boost.Seconds / 3600 > price * BOOST_MARGIN then
+			table.insert(items, { Type = boost.Item, Amount = stock + boost.Keep })
+		end
+	end
+	return if #items > 0 then items else nil
+end
+
 --- Honey for the next quest of Bucko Bee or Riley Bee, from the game files. It grows with every quest.
 function Plan.GetPoolHoney(done: number): number
 	if done % 100 == 0 then
@@ -559,8 +638,19 @@ function Plan.GetWantedMobs(missing: { [string]: number? }): { [string]: boolean
 end
 
 --slow to craft or farm, so the best use of a planter
-const PLANTER_ITEMS =
-	{ "Glue", "Enzymes", "Oil", "BlueExtract", "RedExtract", "Neonberry", "SoftWax", "Gumdrops", "Stinger" }
+const PLANTER_ITEMS: { [string]: number } = {
+	--roughly what a planter gives in a day, a guess. What takes longest to get is grown first.
+	Glue = 8,
+	Enzymes = 12,
+	Oil = 12,
+	BlueExtract = 12,
+	RedExtract = 12,
+	Neonberry = 10,
+	Bitterberry = 60,
+	SoftWax = 10,
+	Gumdrops = 200,
+	Stinger = 15,
+}
 
 --- Item one planter should grow for
 function Plan.GetPlanterItem(
@@ -568,10 +658,16 @@ function Plan.GetPlanterItem(
 	spare: { [string]: number? },
 	wants_mutation: boolean
 ): string?
-	for _, item in PLANTER_ITEMS do
-		if missing[item] then
-			return item
+	local best: string?
+	local most = 0
+	for item, daily in PLANTER_ITEMS do
+		const days = (missing[item] or 0) / daily
+		if days > most or days == most and best and item < best then
+			best, most = item, days
 		end
+	end
+	if best then
+		return best
 	end
 
 	if wants_mutation then
@@ -812,6 +908,10 @@ function Plan.GetSpareBees(bees: { PlanBee }, mode: PlanSpareMode?): { PlanBee }
 		take(0, function(bee)
 			return bee.Rarity ~= "Mythic" and not is_planned(bee.Type)
 		end)
+		--more than the hive has a place for, even when they're gifted
+		take(0, function(bee)
+			return bee.Rarity ~= "Mythic" and quotas[bee.Type] ~= nil
+		end)
 	end
 
 	return spare
@@ -1015,6 +1115,34 @@ function Plan.GetMissingMythics(bees: { PlanBee }, rarities: { [string]: string?
 	return math.max(0, current.Fillers - owned), all + math.max(0, wanted - owned)
 end
 
+--- If a mythic bee of a type the target has no use for still fits in. They make more honey than what they replace, but
+--- too many of them leave no slots for the ones that matter.
+function Plan.HasRoomForOthers(bees: { PlanBee }): boolean
+	const current, main = target, filler
+	if not current or not main then
+		return true
+	end
+
+	local planned = current.Fillers
+	for name, amount in current.Final do
+		planned += if name ~= main then amount or 0 else 0
+	end
+
+	const counts = count_types(bees)
+	local others = 0
+	for _, bee in bees do
+		if bee.Rarity == "Mythic" and bee.Type ~= main then
+			const quota = current.Final[bee.Type] or 0
+			if quota == 0 then
+				others += 1
+			elseif counts[bee.Type] > quota then
+				others += 1 - quota / counts[bee.Type]
+			end
+		end
+	end
+	return others + 1 <= current.SlotsMax - planned
+end
+
 --a few of them are enough to start with the helpers
 const MYTHICS_FOR_FINAL = 5
 --- The growth hive becomes the final one when it has some mythic bees or nothing left to replace.
@@ -1044,6 +1172,50 @@ function Plan.SetPhase(bees: { PlanBee })
 	end
 end
 
+--- Bee to roll over while looking for new gifted types. Without a spare one it's a common bee there are many of,
+--- jelly brings the type back afterwards.
+function Plan.GetDiscoverySlot(bees: { PlanBee }): PlanBee?
+	const spare = Plan.GetSpareBees(bees, "Mythic")[1]
+	if spare then
+		return spare
+	end
+
+	const counts = count_types(bees)
+	const gifted: { [string]: number } = {}
+	for _, bee in bees do
+		if bee.Gifted then
+			gifted[bee.Type] = (gifted[bee.Type] or 0) + 1
+		end
+	end
+
+	local best: PlanBee?
+	local most = 0
+	for _, bee in bees do
+		--a second gifted one of the same type is still better than the last bee of a type
+		const score = if not is_protected(bee)
+			then counts[bee.Type] * 100 - bee.Level
+			elseif
+				bee.Gifted
+				and gifted[bee.Type] > 1
+				and not bee.Beequip
+				and next(bee.Mutations) == nil
+				and (RARITY_RANK[bee.Rarity] or 6) < 5
+			then 50 + gifted[bee.Type]
+			else 0
+		if score > most then
+			best, most = bee, score
+		end
+	end
+	return best
+end
+
+--types that only a star treat can turn into a new gifted type, empty when that isn't needed
+local treat_types: { [string]: boolean? } = {}
+
+function Plan.SetTreatTypes(types: { [string]: boolean? })
+	treat_types = types
+end
+
 const GIFT_RANK: { [string]: number? } = { Event = 1, Rare = 2, Epic = 3, Legendary = 4, Mythic = 5 }
 
 --- Planned bees that aren't gifted yet, most useful first.
@@ -1057,7 +1229,7 @@ function Plan.GetGiftOrder(bees: { PlanBee }): { PlanBee }
 		if bee.Gifted then
 			has_gifted[bee.Type] = true
 			counts[bee.Type] = (counts[bee.Type] or 0) + 1
-		elseif is_planned(bee.Type) then
+		elseif is_planned(bee.Type) or treat_types[bee.Type] then
 			table.insert(left, bee)
 		end
 	end
@@ -1088,7 +1260,9 @@ function Plan.GetGiftOrder(bees: { PlanBee }): { PlanBee }
 			rank += 5
 		end
 
-		if has_gifted[bee.Type] then
+		if treat_types[bee.Type] and not has_gifted[bee.Type] then
+			rank = -1
+		elseif has_gifted[bee.Type] then
 			rank += 100
 		elseif bee.Type == filler or bee.Type == "Tadpole" or bee.Type == "Stubborn" or bee.Type == "Music" then
 			rank = 0

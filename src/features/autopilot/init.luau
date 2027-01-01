@@ -21,6 +21,8 @@ const Health = require("@s/features/autopilot/health")
 const Rates = require("@s/features/autopilot/rates")
 const Fights = require("@s/features/autopilot/fights")
 const Amulets = require("@s/features/autopilot/amulets")
+const Boosts = require("@s/features/autopilot/boosts")
+const Wax = require("@s/features/autopilot/wax")
 const PlanterItems = require("@s/utils/constants/planters/planter_items")
 
 const Format = require("@s/utils/format")
@@ -32,6 +34,7 @@ const LOG_INTERVAL = 1800
 const SUMMARY_INTERVAL = 6 * 3600
 const SLOT = "Hive Slot"
 const EGG = "Basic"
+const BOOSTS = "Boosts"
 const LEVELS = "Bee Levels"
 --hatched by the hive task, so no basic egg has to be bought
 const FREE_EGGS = { "Mythic", "GiftedDiamond", "GiftedGold", "GiftedSilver", "Gold", "Silver", "Basic" }
@@ -48,10 +51,16 @@ const ROLL_IDLE_HONEY = 5e9
 --every supreme star amulet has one of six passives
 const PASSIVE_ROLLS = 6
 const MAX_SLOT_HOURS = 120
+const IDLE_SHARE = 0.5
+const FUTURE_SLOTS = 30
+--hours of blending that other gear may take away from it
+const MAX_OTHER_CRAFTS = 30
 --one in a hundred diamond ones has a passive, and half of those are guiding stars
 const DIAMOND_ROLLS = 200
 --rolling gifted bees of new types over a spare one, the star amulet needs them
 const DISCOVER = "Gifted Types"
+--before that jelly finds new ones faster than tickets
+const TREAT_TYPES = 20
 const SUPREME_COST = 10e9
 --quests ask for treats all the time
 const KEEP_ITEMS: { [string]: number? } = {
@@ -103,6 +112,9 @@ export type AutopilotState = {
 	Jelly: number,
 	--items the goal needs, owned or not
 	Reserved: { [string]: number },
+	--items that any planned gear needs, and if all of it has its materials
+	Needed: { [string]: number },
+	Supplied: boolean,
 	--ids of mobs that drop something the goal needs
 	Mobs: { [string]: boolean? },
 	--item one planter should grow for
@@ -111,6 +123,8 @@ export type AutopilotState = {
 
 const Autopilot: AutopilotState = {
 	Focus = "Gear",
+	Needed = {},
+	Supplied = false,
 	Discover = {},
 	Discovering = false,
 	Left = 0,
@@ -231,6 +245,25 @@ type HiveState = Plan.PlanIncome & {
 const ZONES = { 5, 10, 15, 20, 25, 30, 35 }
 const ZONE_GAIN = 0.25
 
+--the same until a bee or gear changes, and working it out for 40 items every 15 seconds would cost a phone something
+const gear_gains: { [string]: number? } = {}
+local gains_rate = 0
+
+const function get_gear_gain(name: string, state: HiveState): number
+	if gains_rate ~= state.Rate then
+		gains_rate = state.Rate
+		table.clear(gear_gains)
+	end
+
+	const known = gear_gains[name]
+	if known then
+		return known
+	end
+	const gain = Model.GetGearGain(name, state.Bees, state.Owned, state.Bonus, state.Rate)
+	gear_gains[name] = gain
+	return gain
+end
+
 --- Every gear that can be worked towards right now
 const function find_gear(recipes: { [string]: Plan.PlanRecipe? }, state: HiveState): { Plan.PlanOffer }
 	const data = Remotes.Cache()
@@ -247,8 +280,7 @@ const function find_gear(recipes: { [string]: Plan.PlanRecipe? }, state: HiveSta
 	for _, gear in Plan.GetGearCandidates(state.Owned, skip) do
 		const offer = get_offer(gear.Name, recipes)
 		if offer then
-			offer.Gain =
-				Rates.Correct(gear.Name, Model.GetGearGain(gear.Name, state.Bees, state.Owned, state.Bonus, state.Rate))
+			offer.Gain = Rates.Correct(gear.Name, get_gear_gain(gear.Name, state))
 			table.insert(offers, offer)
 		end
 	end
@@ -266,17 +298,23 @@ const function GetOffer(name: string): Plan.PlanOffer?
 	return get_offer(name, Blender.GetRecipes())
 end
 
---- Gear the target needs in the end, even when it can't be bought yet. Crafting for it takes longer than the honey.
-const function GetFuture(): Plan.PlanOffer?
+--- All gear the target needs in the end that still misses materials, even when it can't be bought yet. Crafting for it
+--- takes longer than the honey, so it starts early and runs next to everything else.
+const function GetFutures(): { Plan.PlanOffer }
 	const data = Remotes.Cache()
+	const futures: { Plan.PlanOffer } = {}
+	if (data.UnlockedCells or 25) < FUTURE_SLOTS then
+		return futures
+	end
+
 	for _, name in GetTarget().Must do
 		const item = if is_skipped(name) then nil else Shop.Find(name)
 		const offer = if item and not Shop.Owns(item, data) then get_offer(name, Blender.GetRecipes()) else nil
 		if offer and not Plan.HasMaterials(offer) then
-			return offer
+			table.insert(futures, offer)
 		end
 	end
-	return nil
+	return futures
 end
 
 const function get_egg_price(): number
@@ -500,12 +538,20 @@ const function find_amulets(state: HiveState, offers: { Plan.PlanOffer }): Plan.
 		or count >= types
 		or not StateConfig.autopilot_jelly
 		or is_skipped(DISCOVER)
-		or #Plan.GetSpareBees(state.Bees, "Mythic") == 0
+		or not Plan.GetDiscoverySlot(state.Bees)
 	then
+		Plan.SetTreatTypes({})
 		return nil
 	end
 
 	const known = Remotes.StatTools.GetDiscoveredGiftedTypesMap(data) or {}
+	const treats: { [string]: boolean? } = {}
+	for _, bee in state.Bees do
+		if not known[bee.Type] and (bee.Rarity == "Mythic" or bee.Rarity == "Event") and count >= TREAT_TYPES then
+			treats[bee.Type] = true
+		end
+	end
+	Plan.SetTreatTypes(treats)
 	const found, jelly = Plan.GetDiscovery(known, count, types, Remotes.GetBeeRarities())
 	if #found == 0 then
 		return nil
@@ -572,9 +618,74 @@ const function GetSpareItems(): { [string]: number? }
 	return spare
 end
 
+--how much a field makes for a blue hive until it was measured
+const COLOR_SHARE: { [string]: number } = { Blue = 1, White = 0.6, Red = 0.5 }
+--one stack of a field boost adds 100% to a bonus that is already about 200%
+const BOOST_GAIN, WIND_GAIN = 0.45, 0.3
+--a boost has to last long enough to walk there and use it
+const MIN_BOOST_TIME = 90
+--quests that only come once lead to the next one, and the last ones of a chain have the best rewards
+const CHAIN_HOURS = 0.5
+--goo only comes from the few tokens that make it
+const GOO_SHARE = 0.03
+--a new field has to be this much better than the one the bees are already in
+const STAY = 1.1
+
+const function get_color(field: string): string
+	return if table.find(Field.ListBlue(), field)
+		then "Blue"
+		elseif table.find(Field.ListRed(), field) then "Red"
+		else "White"
+end
+
+--- Boosts and winds that are on a field right now
+const function get_boost(field: string): number
+	local boost = 1
+	for _, suffix in { "Boost", "Winds" } do
+		const tile = Remotes.GetBuffTile(`{field} {suffix}`)
+		const left = if tile then tile.TimerDur - (workspace:GetServerTimeNow() - tile.TimerStart) else 0
+		if tile and left > MIN_BOOST_TIME then
+			boost += if suffix == "Boost" then BOOST_GAIN * tile.Combo else WIND_GAIN
+		end
+	end
+	return boost
+end
+
+--- Glitter and extracts for boosting, made when nothing else needs the blender
+const function GetBoostCrafts(): Plan.PlanOffer?
+	const wanted = Plan.GetBoostCrafts(Rates.GetIncome() or 0)
+	if not wanted or not Autopilot.Supplied then
+		return nil
+	end
+
+	const needs = Plan.GetNeeds(wanted, Remotes.Cache().Eggs :: { [string]: number? }, Blender.GetRecipes())
+	return { Name = BOOSTS, Honey = 0, Needs = needs, Items = wanted, Total = 0 }
+end
+
+--- Uses a boost when the field that was picked is being farmed
+const function UseBoost(): boolean
+	if not StateConfig.autopilot_boost or Autopilot.Stage == "Support" or is_skipped(BOOSTS) then
+		return false
+	end
+
+	--gear is worth a lot more than a few boosted minutes, so nothing that any of it needs is used up
+	const spare = GetSpareItems()
+	for name, amount in Autopilot.Needed do
+		spare[name] = math.max(0, (spare[name] or 0) - amount)
+	end
+	const field = Autopilot.Field
+	const is_boosted = field ~= nil and get_boost(field) >= 1 + BOOST_GAIN
+	return Boosts.Use(field, is_boosted, spare, Rates.GetIncome() or 0)
+end
+
 --- Until the mask is made, everything for the next gear is saved and not only for the goal.
 --- The mask needs over 100k treats, so those are only kept once it's one of the next things to get.
-const function update_reserved(goal: Plan.PlanOffer?, side: Plan.PlanOffer?, recipes: { [string]: Plan.PlanRecipe? })
+const function update_reserved(
+	goal: Plan.PlanOffer?,
+	side: Plan.PlanOffer?,
+	futures: { Plan.PlanOffer },
+	recipes: { [string]: Plan.PlanRecipe? }
+)
 	const data = Remotes.Cache()
 	const list: { { Plan.PlanItem } } = {}
 	const added: { [string]: boolean? } = {}
@@ -589,6 +700,10 @@ const function update_reserved(goal: Plan.PlanOffer?, side: Plan.PlanOffer?, rec
 
 	add(goal)
 	add(side)
+	--boosts and gifting must not use up what the target needs later
+	for _, future in futures do
+		add(future)
+	end
 
 	if not HasMask(data) then
 		for _, offer in Autopilot.Offers do
@@ -660,39 +775,6 @@ const function get_treat_field(bees: { Plan.PlanBee }, quest_treat: string?): (s
 		end
 	end
 	return nil, nil
-end
-
---how much a field makes for a blue hive until it was measured
-const COLOR_SHARE: { [string]: number } = { Blue = 1, White = 0.6, Red = 0.5 }
---one stack of a field boost adds 100% to a bonus that is already about 200%
-const BOOST_GAIN, WIND_GAIN = 0.45, 0.3
---a boost has to last long enough to walk there and use it
-const MIN_BOOST_TIME = 90
---quests that only come once lead to the next one, and the last ones of a chain have the best rewards
-const CHAIN_HOURS = 0.5
---goo only comes from the few tokens that make it
-const GOO_SHARE = 0.03
---a new field has to be this much better than the one the bees are already in
-const STAY = 1.1
-
-const function get_color(field: string): string
-	return if table.find(Field.ListBlue(), field)
-		then "Blue"
-		elseif table.find(Field.ListRed(), field) then "Red"
-		else "White"
-end
-
---- Boosts and winds that are on a field right now
-const function get_boost(field: string): number
-	local boost = 1
-	for _, suffix in { "Boost", "Winds" } do
-		const tile = Remotes.GetBuffTile(`{field} {suffix}`)
-		const left = if tile then tile.TimerDur - (workspace:GetServerTimeNow() - tile.TimerStart) else 0
-		if tile and left > MIN_BOOST_TIME then
-			boost += if suffix == "Boost" then BOOST_GAIN * tile.Combo else WIND_GAIN
-		end
-	end
-	return boost
 end
 
 type QuestReward = { Category: string?, Type: string?, Amount: unknown, Chance: unknown }
@@ -1023,6 +1105,21 @@ const function Refresh(force: boolean?)
 	const last_goal = Autopilot.Goal
 	const left, ready = get_left(target, income, ranked)
 	Autopilot.Left, Autopilot.Ready = left, ready
+	--gear that would be nice to have can't use up what the target still has to craft for weeks
+	const needed_later = GetFutures()
+	if #needed_later > 0 then
+		for i = #ranked, 1, -1 do
+			const offer = ranked[i]
+			if
+				not table.find(target.Must, offer.Name)
+				and not Plan.HasMaterials(offer)
+				and Plan.GetCraftHours(offer) > MAX_OTHER_CRAFTS
+			then
+				table.remove(ranked, i)
+			end
+		end
+	end
+
 	ranked = Plan.KeepWorth(ranked, left, function(offer)
 		return offer.Name == EGG
 			or offer.Name == MYTHIC
@@ -1031,7 +1128,11 @@ const function Refresh(force: boolean?)
 			or table.find(target.Must, offer.Name) ~= nil
 			--a small share of the work that is still left, not worth thinking about
 			or offer.Total < income.Income * 0.25
-			or target.NeedsPassive and Amulets.IsGenerator(offer.Name) and Amulets.GetPassive(data) ~= target.Passives[1]
+			--honey isn't what's missing anymore, and a better hive also finishes quests and materials sooner
+			or offer.Total < (honey - left) * IDLE_SHARE
+			or target.NeedsPassive and (offer == discover or Amulets.IsGenerator(offer.Name)) and Amulets.GetPassive(
+				data
+			) ~= target.Passives[1]
 			or ready and table.find(target.SupportGear, offer.Name) ~= nil
 	end)
 	ranked = Plan.RankOffers(ranked, income, if last_goal then last_goal.Name else nil, can_get, FieldAvailable)
@@ -1106,7 +1207,26 @@ const function Refresh(force: boolean?)
 			const item = if is_skipped(`{name}Bee`) then nil else Shop.Find(`{name}Bee`)
 			return item ~= nil and Shop.CanBuy(item, data) and Shop.GetTicketPrice(item, data) ~= nil
 		end)
-	update_reserved(goal, side, recipes)
+	--materials for gear that is locked behind quests are farmed once its honey is there
+	const futures = GetFutures()
+	const future = if slots >= Plan.SLOTS_BEFORE_GEAR then futures[1] else nil
+	update_reserved(goal, side, futures, recipes)
+
+	const needed: { [string]: number } = {}
+	local supplied = #futures == 0
+	for _, offer in offers do
+		supplied = supplied and Plan.HasMaterials(offer)
+		for _, item in offer.Items or {} do
+			needed[item.Type] = (needed[item.Type] or 0) + item.Amount
+		end
+		for _, craft in offer.Needs.Crafts do
+			const recipe = recipes[craft.Type]
+			for _, ingredient in if recipe then recipe.Ingredients else {} do
+				needed[ingredient.Type] = (needed[ingredient.Type] or 0) + ingredient.Amount * craft.Amount
+			end
+		end
+	end
+	Autopilot.Needed, Autopilot.Supplied = needed, supplied
 
 	--jelly is bought for these, so it must not end up in a roll
 	const buying: { { Plan.PlanItem } } = {}
@@ -1126,10 +1246,15 @@ const function Refresh(force: boolean?)
 		Report.Dry(`donate {donation.Item}`, "donate", donation.Amount, donation.Item, "to the Wind Shrine")
 	end
 
+	const waiting = if goal and next(goal.Needs.Raw) ~= nil
+		then goal
+		elseif future and honey >= future.Total then future
+		else goal
+
 	local field, reason
-	if goal then
+	if waiting then
 		field, reason = Plan.GetMaterialField(
-			goal,
+			waiting,
 			honey,
 			FieldAvailable,
 			if StateConfig.autopilot_learn then Rates.GetItem else nil
@@ -1156,11 +1281,18 @@ const function Refresh(force: boolean?)
 		missing = Plan.GetMissing(goal)
 	end
 	Autopilot.Mobs = Plan.GetWantedMobs(missing)
-	Autopilot.PlanterItem = Plan.GetPlanterItem(
-		missing,
-		GetSpareItems(),
-		StateConfig.autopilot_mutate and Plan.GetMutationTarget(bees) ~= nil
-	)
+	--planters grow for everything at once, what takes the longest comes first
+	for _, later in futures do
+		for name, amount in Plan.GetMissing(later) do
+			missing[name] = (missing[name] or 0) + (amount or 0)
+		end
+	end
+	Autopilot.PlanterItem = Wax.GetItem(missing, FieldAvailable)
+		or Plan.GetPlanterItem(
+			missing,
+			GetSpareItems(),
+			StateConfig.autopilot_mutate and Plan.GetMutationTarget(bees) ~= nil
+		)
 
 	--cheap levels are bought like everything else, higher ones only get what the plan doesn't need
 	local wanted_level = math.clamp(math.floor(level) + 1, 2, 25)
@@ -1236,7 +1368,9 @@ return {
 	SLOT = SLOT,
 	LEVELS = LEVELS,
 	DISCOVER = DISCOVER,
-	GetFuture = GetFuture,
+	GetFutures = GetFutures,
+	GetBoostCrafts = GetBoostCrafts,
+	UseBoost = UseBoost,
 
 	Refresh = Refresh,
 	GetField = GetField,

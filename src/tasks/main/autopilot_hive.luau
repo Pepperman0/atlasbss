@@ -30,7 +30,7 @@ const MYTHIC_ITEMS = { "GiftedMythic", "Mythic", "MythicJelly" }
 const EVENT_BEES = { "Festive", "Bear", "Digital" }
 const ROLL_BATCH = 1000
 const DISCOVERY_BATCH = 200
-const TREAT_TYPES = 27
+const TREAT_TYPES = 20
 const SUPREME_TYPES = 40
 --one in a hundred causes a mutation on a radioactive bee
 const BITTERBERRY_BATCH = 100
@@ -266,7 +266,8 @@ const function roll_mythics(bees: { Plan.PlanBee }, replaceable: { Plan.PlanBee 
 
 	--with only a few slots left, mythics of other types would fill them and the hive could never be finished
 	const missing = Plan.GetMissingMythics(bees, Bees.GetPlannedRarities())
-	const result = Bees.RollToTypes(target, targets, jelly, false, false, #replaceable <= missing + 1)
+	const ignore_others = #replaceable <= missing + 1 or not Plan.HasRoomForOthers(bees)
+	const result = Bees.RollToTypes(target, targets, jelly, false, false, ignore_others)
 	if result and table.find(targets, result.Type) then
 		Health.Succeed("roll_mythic")
 		Report.Event(target.Type, "Bee became a", `{if result.Gifted then "gifted " else ""}{result.Type} Bee`)
@@ -316,7 +317,7 @@ end
 --- Finds gifted types that were never seen before. The bee isn't worth keeping, only the type counts.
 const function roll_discovery(bees: { Plan.PlanBee }, data: Types.ClientStatCache): boolean
 	const targets = Autopilot.State.Discover
-	const target = Plan.GetSpareBees(bees, "Mythic")[1]
+	const target = Plan.GetDiscoverySlot(bees)
 	const jelly = get_amount(data, "RoyalJelly")
 	if
 		not Autopilot.State.Discovering
