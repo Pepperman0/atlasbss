@@ -41,6 +41,7 @@ require("@s/tasks/main/nectar_condenser")
 require("@s/tasks/main/stacker")
 require("@s/tasks/main/rbc_start")
 require("@s/tasks/main/combo_field")
+require("@s/tasks/main/badges")
 require("@s/tasks/main/follow")
 require("@s/tasks/main/field_boost")
 require("@s/tasks/main/field_winds")
@@ -48,7 +49,6 @@ require("@s/tasks/main/guiding")
 require("@s/tasks/main/gummy_beacon")
 require("@s/tasks/main/planter_field")
 require("@s/tasks/main/quests")
-require("@s/tasks/main/badges")
 require("@s/tasks/main/set_field")
 
 -- farm
@@ -123,6 +123,7 @@ export type TaskName =
 	| "stacker"
 	| "rbc_start"
 	| "combo_field"
+	| "badges"
 	| "follow"
 	| "field_boost"
 	| "field_winds"
@@ -130,7 +131,6 @@ export type TaskName =
 	| "gummy_beacon"
 	| "planter_field"
 	| "quests"
-	| "badges"
 	| "set_field"
 	| "convert"
 	| "mask"

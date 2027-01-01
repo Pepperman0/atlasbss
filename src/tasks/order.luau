@@ -31,6 +31,7 @@ return {
 		"stacker",
 		"rbc_start",
 		"combo_field",
+		"badges",
 		"follow",
 		"field_boost",
 		"field_winds",
@@ -38,7 +39,6 @@ return {
 		"gummy_beacon",
 		"planter_field",
 		"quests",
-		"badges",
 		"set_field",
 	},
 
