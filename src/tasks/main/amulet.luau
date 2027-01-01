@@ -8,6 +8,9 @@ const WaitWhile = Services.WaitWhile
 
 const Remotes = require("@s/remotes")
 const SecureCall = require("@s/remotes/secure_call")
+const StateConfig = require("@s/core/config").State
+const Plan = require("@s/features/autopilot/plan")
+const Targets = require("@s/features/autopilot/targets")
 
 const ScreenGui = Player.PlayerGui.ScreenGui
 const PopUp = ScreenGui.RewardsPopUp
@@ -53,6 +56,14 @@ const function get_score(info: string): number
 	return score
 end
 
+--- Autopilot knows which passives and colors its target needs
+const function score(info: string): number
+	if StateConfig.autopilot then
+		return Plan.ScoreAmulet(info, Targets.Get(StateConfig.autopilot_target).Passives)
+	end
+	return get_score(info)
+end
+
 const function is_better(name: string, old_info: string, new_info: string): boolean
 	if old_info == "None" or old_info == "" then
 		return true
@@ -61,11 +72,17 @@ const function is_better(name: string, old_info: string, new_info: string): bool
 	for _, amulet in Remotes.Cache().Amulets or {} do
 		const old = if amulet then amulet.Type else nil
 		if old and get_group(old) == get_group(name) and get_tier(old) ~= get_tier(name) then
+			--a better tier without the passive that the target needs would be a step back
+			const target = if StateConfig.autopilot then Targets.Get(StateConfig.autopilot_target) else nil
+			const passive = if target and target.NeedsPassive then target.Passives[1] else nil
+			if passive and string.find(old_info, passive, 1, true) and not string.find(new_info, passive, 1, true) then
+				return false
+			end
 			return get_tier(name) > get_tier(old)
 		end
 	end
 
-	return get_score(new_info) > get_score(old_info)
+	return score(new_info) > score(old_info)
 end
 
 Manager.Add("amulet", function(): boolean

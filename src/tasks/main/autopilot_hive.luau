@@ -29,6 +29,9 @@ const STAR_JELLY_TYPES = 20
 const MYTHIC_ITEMS = { "GiftedMythic", "Mythic", "MythicJelly" }
 const EVENT_BEES = { "Festive", "Bear", "Digital" }
 const ROLL_BATCH = 1000
+const DISCOVERY_BATCH = 200
+const TREAT_TYPES = 27
+const SUPREME_TYPES = 40
 --one in a hundred causes a mutation on a radioactive bee
 const BITTERBERRY_BATCH = 100
 
@@ -227,14 +230,17 @@ const function hatch_mythics(
 	--baby love and hyper pop need one gifted tadpole, after that new mythics are worth more than gifted ones
 	local tadpoles, gifted = 0, 0
 	for _, bee in bees do
-		if bee.Type == "Tadpole" then
+		if bee.Type == Plan.GetFiller() then
 			tadpoles += 1
 			gifted += if bee.Gifted then 1 else 0
 		end
 	end
 
 	const can_gift = Config.autopilot_gift and get_amount(data, "StarTreat") == 0 and Plan.GetGiftOrder(bees)[1] ~= nil
-	if can_gift and (tadpoles > 0 and gifted == 0 or not target) then
+	--the last types for the supreme star amulet are event and mythic bees, jelly can't gift those
+	const types = Remotes.StatTools.GetDiscoveredGiftedTypesCount(data) or 0
+	const needs_types = types >= TREAT_TYPES and types < SUPREME_TYPES
+	if can_gift and (tadpoles > 0 and gifted == 0 or needs_types or not target) then
 		return buy_with_tickets("StarTreat", data)
 	end
 
@@ -258,7 +264,9 @@ const function roll_mythics(bees: { Plan.PlanBee }, replaceable: { Plan.PlanBee 
 	const console = assert(State.Console)
 	console.Status(nil, "Rolling", jelly, "royal jelly for", names)
 
-	const result = Bees.RollToTypes(target, targets, jelly, false)
+	--with only a few slots left, mythics of other types would fill them and the hive could never be finished
+	const missing = Plan.GetMissingMythics(bees, Bees.GetPlannedRarities())
+	const result = Bees.RollToTypes(target, targets, jelly, false, false, #replaceable <= missing + 1)
 	if result and table.find(targets, result.Type) then
 		Health.Succeed("roll_mythic")
 		Report.Event(target.Type, "Bee became a", `{if result.Gifted then "gifted " else ""}{result.Type} Bee`)
@@ -301,6 +309,39 @@ const function roll_gifted(bees: { Plan.PlanBee }, data: Types.ClientStatCache):
 	elseif not Context.Cancelled and get_amount(Remotes.Cache(), "RoyalJelly") >= jelly then
 		console.Error("Auto-Jelly didn't start")
 		Autopilot.Fail("roll_gifted")
+	end
+	return true
+end
+
+--- Finds gifted types that were never seen before. The bee isn't worth keeping, only the type counts.
+const function roll_discovery(bees: { Plan.PlanBee }, data: Types.ClientStatCache): boolean
+	const targets = Autopilot.State.Discover
+	const target = Plan.GetSpareBees(bees, "Mythic")[1]
+	const jelly = get_amount(data, "RoyalJelly")
+	if
+		not Autopilot.State.Discovering
+		or not target
+		or #targets == 0
+		or jelly < DISCOVERY_BATCH
+		or Autopilot.IsSkipped(Autopilot.DISCOVER)
+	then
+		return false
+	end
+
+	if Report.Dry("roll discovery", "roll", jelly, "royal jelly over a", target.Type, "Bee for a new gifted type") then
+		return false
+	end
+
+	const console = assert(State.Console)
+	console.Status(nil, "Rolling", jelly, "royal jelly for a new gifted type")
+
+	const result = Bees.RollToTypes(target, targets, jelly, true, true)
+	if result and result.Gifted and table.find(targets, result.Type) then
+		Health.Succeed(Autopilot.DISCOVER)
+		Report.Event("Discovered a gifted", result.Type, "Bee for the star amulet")
+	elseif not Context.Cancelled and get_amount(Remotes.Cache(), "RoyalJelly") >= jelly then
+		console.Error("Auto-Jelly didn't start")
+		Autopilot.Fail(Autopilot.DISCOVER)
 	end
 	return true
 end
@@ -524,7 +565,7 @@ Manager.Add("autopilot_hive", function(): boolean
 		end
 	end
 
-	Plan.SetPhase(#bees)
+	Plan.SetPhase(bees)
 	const spare = Plan.GetSpareBees(bees)
 	const replaceable = Plan.GetSpareBees(bees, Autopilot.GetSpareMode())
 	if
@@ -534,6 +575,7 @@ Manager.Add("autopilot_hive", function(): boolean
 		or hatch_mythics(bees, spare, replaceable, data)
 		or roll_helpers(bees, spare[1] or get_last_resort(replaceable), data)
 		or roll_gifted(bees, data)
+		or roll_discovery(bees, data)
 		or roll_mythics(bees, replaceable, data)
 		or gift(bees)
 		or mutate(bees)

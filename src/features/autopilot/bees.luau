@@ -262,7 +262,16 @@ const function Roll(bee: Plan.PlanBee, targets: { [string]: boolean? }, budget: 
 end
 
 --- Rolls one bee with all royal jelly until it becomes one of `targets`, any mythic stops it too
-const function RollToTypes(bee: Plan.PlanBee, targets: { string }, amount: number, gifted: boolean): Plan.PlanBee?
+--- `throwaway` means that only finding the type matters and the slot can be used again.
+--- `ignore_others` keeps rolling when a mythic shows up that the target has no use for.
+const function RollToTypes(
+	bee: Plan.PlanBee,
+	targets: { string },
+	amount: number,
+	gifted: boolean,
+	throwaway: boolean?,
+	ignore_others: boolean?
+): Plan.PlanBee?
 	if Report.IsDry() then
 		return nil
 	end
@@ -274,7 +283,7 @@ const function RollToTypes(bee: Plan.PlanBee, targets: { string }, amount: numbe
 		RollToGifted = gifted,
 		--a rarer bee would stop the roll otherwise
 		RollToBeeTypeStopRarity = "Mythic",
-		RollToBeeTypeIgnoreHigher = false,
+		RollToBeeTypeIgnoreHigher = ignore_others == true,
 	}
 	for name, value in wanted do
 		Remotes.Event.PlayerSettingsEvent(name, value)
@@ -291,7 +300,8 @@ const function RollToTypes(bee: Plan.PlanBee, targets: { string }, amount: numbe
 		result = UseUntil(bee.X, bee.Y, "RoyalJelly", amount, false)
 		if result then
 			const hit = table.find(targets, result.Type) ~= nil and (result.Gifted or not gifted)
-			leftovers[`{bee.X},{bee.Y}`] = if hit or result.Rarity == "Mythic" then nil else result.Type
+			const keep = hit and not (throwaway and not Plan.IsPlanned(result.Type))
+			leftovers[`{bee.X},{bee.Y}`] = if keep or result.Rarity == "Mythic" then nil else result.Type
 		end
 	end
 

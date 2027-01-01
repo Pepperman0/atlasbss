@@ -42,6 +42,15 @@ const MASK_SLOTS = 40
 --a walk to the shop and the hive is only worth it for a good amount
 const ROLL_BATCH = 1000
 const ROLL_MAX = 50000
+const DISCOVERY_MIN = 200
+const DISCOVERY_MAX = 3200
+
+--the blender uses about 120 jelly an hour for the gear that the target needs in the end
+const FUTURE_SLOTS = 30
+const FUTURE_SHARE = 0.15
+const FUTURE_INTERVAL = 2 * 3600
+const FUTURE_JELLY = 400
+const FUTURE_MIN = 20
 
 const CONDENSER = "Nectar Condenser"
 --a bit over what it costs
@@ -60,6 +69,7 @@ const MOON_USES = 40
 const MOON_SPARE = 1000
 
 local next_check = 0
+local next_future = 0
 
 const function can_afford(offer: Plan.PlanOffer): boolean
 	return Shop.GetHoney() >= offer.Honey and Plan.HasMaterials(offer)
@@ -91,6 +101,9 @@ const function buy(offer: Plan.PlanOffer?): boolean
 		Autopilot.Fail(offer.Name)
 	else
 		Health.Succeed(offer.Name)
+		if done then
+			Rates.AddPurchase(offer.Name, offer.Gain or 0)
+		end
 	end
 	return true
 end
@@ -116,6 +129,54 @@ const function get_craft_offers(): { Plan.PlanOffer }
 		table.insert(offers, math.min(2, #offers + 1), mask)
 	end
 	return offers
+end
+
+--- Crafts for gear that is still locked only get what everything else leaves over. It takes months of blending, so
+--- the blender works on it whenever it would be empty.
+const function get_all_crafts(): { Plan.PlanOffer }
+	const offers = get_craft_offers()
+	const future = if (Remotes.Cache().UnlockedCells or 25) >= FUTURE_SLOTS then Autopilot.GetFuture() else nil
+	if future then
+		table.insert(offers, future)
+	end
+	return offers
+end
+
+--- Jelly for those crafts, only for a part of the income. Enough for a blender that never stops once that is cheap.
+const function buy_future_jelly(): boolean
+	const item = if Autopilot.IsSkipped(JELLY) then nil else Shop.Find(JELLY)
+	const data = Remotes.Cache()
+	const state = Autopilot.State
+	if
+		not item
+		or state.Rolling
+		or state.Discovering
+		or os.clock() < next_future
+		or (data.UnlockedCells or 25) < FUTURE_SLOTS
+	then
+		return false
+	end
+
+	const future = Autopilot.GetFuture()
+	const needed = if future then future.Needs.Raw[JELLY] or 0 else 0
+	const price = Shop.GetCost(item, data, 1) or 1e6
+	const amount = math.floor(
+		math.min(needed, FUTURE_JELLY, (Rates.GetIncome() or 0) * FUTURE_SHARE * FUTURE_INTERVAL / 3600 / price)
+	)
+	const cost = if amount >= FUTURE_MIN then Shop.GetCost(item, data, amount) else nil
+	if not cost or cost > Shop.GetHoney() then
+		return false
+	elseif
+		Report.Dry("buy future jelly", "buy", amount, "royal jelly for", if future then future.Name else "later")
+	then
+		return false
+	end
+
+	next_future = os.clock() + FUTURE_INTERVAL
+	if not Shop.Buy(item, amount) and not Context.Cancelled then
+		Autopilot.Fail(JELLY)
+	end
+	return true
 end
 
 --- Buys one missing material that a shop sells for honey, `spendable` is what's left after the plan
@@ -204,6 +265,35 @@ const function buy_rolling_jelly(): boolean
 	end
 
 	if Report.Dry("buy rolling jelly", "buy", amount, "royal jelly to roll bees") then
+		return false
+	end
+
+	if not Shop.Buy(item, amount) and not Context.Cancelled then
+		Autopilot.Fail(JELLY)
+	end
+	return true
+end
+
+--- Smaller batches than for mythic bees, a new gifted type often only takes a few hundred
+const function buy_discovery_jelly(): boolean
+	const item = if Autopilot.IsSkipped(JELLY) then nil else Shop.Find(JELLY)
+	const data = Remotes.Cache()
+	if not item or (data.Eggs.RoyalJelly or 0) >= DISCOVERY_MIN then
+		return false
+	end
+
+	local amount = DISCOVERY_MAX
+	while amount >= DISCOVERY_MIN do
+		const cost = Shop.GetCost(item, data, amount)
+		if cost and cost <= Shop.GetHoney() then
+			break
+		end
+		amount //= 2
+	end
+
+	if amount < DISCOVERY_MIN then
+		return false
+	elseif Report.Dry("buy discovery jelly", "buy", amount, "royal jelly for new gifted types") then
 		return false
 	end
 
@@ -426,10 +516,12 @@ Manager.Add("progression", function(): boolean
 		or give_translator()
 		or buy_diamond_egg()
 		or state.Rolling and buy_rolling_jelly()
+		or state.Discovering and buy_discovery_jelly()
 		or goal and (make_vial(goal) or buy_materials())
+		or buy_future_jelly()
 		or reroll_star()
 		or make_moon()
-		or not Blender.Run(get_craft_offers(), get_spare_tickets())
+		or not Blender.Run(get_all_crafts(), get_spare_tickets())
 	then
 		--something may have become possible
 		next_check = 0
@@ -470,6 +562,7 @@ refresh()
 Config.OnChange("autopilot", refresh)
 Config.OnChange("autopilot_mode", refresh)
 Config.OnChange("autopilot_main", refresh)
+Config.OnChange("autopilot_target", refresh)
 Config.OnChange("autopilot_dry", refresh)
 Config.OnChange("autopilot_bosses", function()
 	--applies the settings again

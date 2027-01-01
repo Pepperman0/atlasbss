@@ -9,6 +9,7 @@ const Quests = require("@s/features/quests")
 const StateQuests = Quests.State
 const QuestTasks = StateQuests.Tasks
 
+const Autopilot = require("@s/features/autopilot")
 const Field = require("@s/movement/field")
 const FieldNames = Field.FieldNames
 
@@ -90,8 +91,13 @@ Manager.Add("quests", function(context)
 	Quests.Refresh()
 	table.clear(QuestTasks)
 
+	--autopilot picks the field that's worth the most with every quest in it, not one quest at a time
+	const planned = if StateConfig.autopilot then Autopilot.GetField() else nil
+
 	for _, quest in StateQuests.List do
-		const field = get_quest_field(quest)
+		const field = if planned
+			then if Autopilot.IsQuestField(quest, planned) then planned else nil
+			else get_quest_field(quest)
 		if not field then
 			continue
 		end

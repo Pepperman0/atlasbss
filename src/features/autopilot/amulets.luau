@@ -4,7 +4,9 @@ const Context = State.Context
 
 const Remotes = require("@s/remotes")
 const Move = require("@s/movement").Move
+const StateConfig = require("@s/core/config").State
 const Plan = require("@s/features/autopilot/plan")
+const Targets = require("@s/features/autopilot/targets")
 const Report = require("@s/features/autopilot/report")
 
 const Services = require("@s/services")
@@ -46,6 +48,35 @@ const function GetStarTier(data: Types.ClientStatCache): number
 	return best
 end
 
+const PASSIVES = { "Guiding Star", "Pop Star", "Star Shower", "Gummy Star", "Scorching Star", "Star Saw" }
+
+const function find_passives(value: unknown, found: { [string]: boolean? }, depth: number)
+	if type(value) == "string" and table.find(PASSIVES, value) then
+		found[value] = true
+	elseif type(value) == "table" and depth > 0 then
+		for _, child in value :: { [unknown]: unknown } do
+			find_passives(child, found, depth - 1)
+		end
+	end
+end
+
+--- Passive of the star amulet, the one the target wants most when there are two
+const function GetPassive(data: Types.ClientStatCache): string?
+	const found: { [string]: boolean? } = {}
+	for _, amulet in data.Amulets or {} do
+		if amulet and amulet.Type and string.find(amulet.Type, "Star Amulet", 1, true) then
+			find_passives(amulet, found, 6)
+		end
+	end
+
+	for _, name in Targets.Get(StateConfig.autopilot_target).Passives do
+		if found[name] then
+			return name
+		end
+	end
+	return (next(found))
+end
+
 const function HasMoon(data: Types.ClientStatCache): boolean
 	for _, amulet in data.Amulets or {} do
 		if amulet and amulet.Type == "Moon Amulet" then
@@ -77,11 +108,32 @@ const function GetOffers(data: Types.ClientStatCache, honey: number): { Plan.Pla
 	for tier = current + 1, #Plan.StarTiers do
 		const offer = get_offer(tier, data, honey)
 		if offer then
-			offer.Gain = Plan.GetStarGain(current, tier)
 			table.insert(offers, offer)
 		end
 	end
 	return offers
+end
+
+--- Cost and gifted types of the next tier, enough types or not
+const function GetNextTier(data: Types.ClientStatCache): (number?, number, number)
+	const tier = GetStarTier(data) + 1
+	const info = Plan.StarTiers[tier]
+	const toy = if info then get_toy(`{info.Name} Star Amulet Generator`) else nil
+	const cost = if toy then get_value(toy, "CostAmount") else nil
+	const types = if toy then get_value(toy, "GiftedReq") else nil
+	if not cost or not types then
+		return nil, 0, 0
+	end
+	return tier, cost, types
+end
+
+const function GetTier(name: string): number
+	for i, tier in Plan.StarTiers do
+		if name == `{tier.Name} Star Amulet Generator` then
+			return i
+		end
+	end
+	return 0
 end
 
 --- The same tier again, for better stats
@@ -132,6 +184,9 @@ end
 return {
 	MOON = MOON,
 	GetStarTier = GetStarTier,
+	GetPassive = GetPassive,
+	GetNextTier = GetNextTier,
+	GetTier = GetTier,
 	HasMoon = HasMoon,
 	GetOffers = GetOffers,
 	GetReroll = GetReroll,

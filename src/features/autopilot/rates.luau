@@ -120,6 +120,60 @@ const function GetIncome(): number?
 	return GetRecent()
 end
 
+--how much of the promised gain earlier purchases really brought, saved with the rest
+const GAINS = "@Gains"
+const MIN_SHARE, MAX_SHARE = 0.5, 1.5
+
+--- Corrects a gain from the model with what similar gear did on this account
+const function Correct(name: string, gain: number): number
+	const learned = fields[GAINS]
+	const share = if learned then learned.Items[name] or learned.Honey / math.max(learned.Hours, 1) else 1
+	return gain * math.clamp(if share > 0 then share else 1, MIN_SHARE, MAX_SHARE)
+end
+
+type Purchase = { Name: string, Gain: number, Before: number, Time: number }
+const waiting: { Purchase } = {}
+--one before it has to be over before the next one can be measured
+const MEASURE_SECONDS = 2 * 3600
+
+--- Remembers the income before something was bought, so the real gain can be checked later
+const function AddPurchase(name: string, gain: number)
+	const before = GetIncome()
+	if before and gain >= 0.05 then
+		table.insert(waiting, { Name = name, Gain = gain, Before = before, Time = os.clock() })
+	end
+end
+
+const function check_purchases()
+	const first = waiting[1]
+	if not first or os.clock() - first.Time < MEASURE_SECONDS then
+		return
+	end
+
+	--more than one at once can only be judged together
+	const now = GetRecent()
+	local promised = 1
+	for _, purchase in waiting do
+		promised *= 1 + purchase.Gain
+	end
+	table.clear(waiting)
+	if not now or promised <= 1 then
+		return
+	end
+
+	const real = now / math.max(first.Before, 1) - 1
+	const share = math.clamp(real / (promised - 1), MIN_SHARE, MAX_SHARE)
+	const learned = fields[GAINS] or { Hours = 1, Honey = 1, Items = {} }
+	fields[GAINS] = learned
+	--`Hours` counts the purchases and `Honey` adds up their shares, half of the old ones are forgotten after a while
+	if learned.Hours >= 12 then
+		learned.Hours /= 2
+		learned.Honey /= 2
+	end
+	learned.Hours += 1
+	learned.Honey += share
+end
+
 --- Where the time went since the last call, biggest first
 const function GetTimes(): string
 	const names: { string } = {}
@@ -203,6 +257,7 @@ const function Start()
 				if first and income and now - first.Time >= INCOME_SECONDS then
 					fields[INCOME] = { Hours = 1, Honey = income, Items = {} }
 				end
+				check_purchases()
 				save()
 			end
 		end
@@ -223,6 +278,8 @@ return {
 	GetRecent = GetRecent,
 	GetIncome = GetIncome,
 	GetTimes = GetTimes,
+	Correct = Correct,
+	AddPurchase = AddPurchase,
 	Start = Start,
 	Stop = Stop,
 }

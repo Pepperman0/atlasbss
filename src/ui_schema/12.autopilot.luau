@@ -9,38 +9,42 @@ return UI.Tab("Autopilot", "rbxassetid://10723407389", {
 		UI.Switch("Dry Run", "autopilot_dry", false, {
 			Tooltip = "Farms, fights and plants like normal, but only logs what it would buy, craft, hatch, feed, roll or donate.",
 		}),
-		UI.Dropdown("Mode", "autopilot_mode", { "Auto", "Grow", "Support" }, "Auto", { Width = 200 }),
-		UI.TextBox("Main Account (username)", "autopilot_main", "", { Width = 200 }),
 		UI.Dropdown(
-			"Bosses To Fight",
-			"autopilot_bosses",
+			"Target",
+			"autopilot_target",
+			{ "Tad Alt", "Fuzzy Alt", "Guiding Alt", "Tide Account" },
+			"Tad Alt",
 			{
-				"King Beetle",
-				"Tunnel Bear",
-				"Ant Challenge",
-				"Vicious Bee",
-				"Mondo Chick",
-				"Coconut Crab",
-				"Windy Bee",
-				"Snowbear",
-			},
-			{
-				["King Beetle"] = true,
-				["Tunnel Bear"] = true,
-				["Ant Challenge"] = true,
-				["Vicious Bee"] = true,
-				["Mondo Chick"] = true,
-				["Coconut Crab"] = true,
-				["Windy Bee"] = true,
-				Snowbear = true,
-			},
-			{
-				Multiple = true,
-				Width = 250,
+				Width = 200,
+				Tooltip = "What this account becomes. Changing it later keeps every bee and item the new target can use.",
 			}
 		),
+		UI.Dropdown("Mode", "autopilot_mode", { "Auto", "Grow", "Support" }, "Auto", { Width = 200 }),
+		UI.TextBox("Main Account (username)", "autopilot_main", "", { Width = 200 }),
+		UI.Dropdown("Bosses To Fight", "autopilot_bosses", {
+			"King Beetle",
+			"Tunnel Bear",
+			"Ant Challenge",
+			"Vicious Bee",
+			"Mondo Chick",
+			"Coconut Crab",
+			"Windy Bee",
+			"Snowbear",
+		}, {
+			["King Beetle"] = true,
+			["Tunnel Bear"] = true,
+			["Ant Challenge"] = true,
+			["Vicious Bee"] = true,
+			["Mondo Chick"] = true,
+			["Coconut Crab"] = true,
+			["Windy Bee"] = true,
+			Snowbear = true,
+		}, {
+			Multiple = true,
+			Width = 250,
+		}),
 		UI.Switch("Roll Spare Bees With Royal Jelly", "autopilot_jelly", true, {
-			Tooltip = "Turns spare bees into ones the hive needs, and into tadpoles after the Diamond Mask and 45 slots.",
+			Tooltip = "Turns spare bees into ones the hive needs, and into mythic bees once that's worth it. Never replaces a mythic.",
 		}),
 		UI.Switch("Gift Bees", "autopilot_gift", true, {
 			Tooltip = "Feeds spare favorite treats until a bee is gifted and uses star treats.",
@@ -50,7 +54,7 @@ return UI.Tab("Autopilot", "rbxassetid://10723407389", {
 		}),
 		UI.Switch("Equip Beequips", "autopilot_beequips", true),
 		UI.Switch("Replace Gifted And Event Bees Outside The Plan", "autopilot_replace_all", false, {
-			Confirm = "Gifted, mutated and event bees that a tadpole hive doesn't use will be replaced for good. Press again to confirm.",
+			Confirm = "Gifted, mutated and event bees that the target doesn't use will be replaced for good, even when other bees are left. Press again to confirm.",
 			ConfirmOn = "Enable",
 		}),
 		UI.Switch("Learn The Best Fields", "autopilot_learn", true, {

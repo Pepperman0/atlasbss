@@ -10,6 +10,8 @@ const Quests = require("@s/features/quests")
 const WindShrine = require("@s/features/wind_shrine")
 
 const Plan = require("@s/features/autopilot/plan")
+const Model = require("@s/features/autopilot/model")
+const Targets = require("@s/features/autopilot/targets")
 const Bees = require("@s/features/autopilot/bees")
 const Shop = require("@s/features/autopilot/shop")
 const Blender = require("@s/features/autopilot/blender")
@@ -20,8 +22,6 @@ const Rates = require("@s/features/autopilot/rates")
 const Fights = require("@s/features/autopilot/fights")
 const Amulets = require("@s/features/autopilot/amulets")
 const PlanterItems = require("@s/utils/constants/planters/planter_items")
-
-const CoreStats = require("@s/services").LocalPlayer.CoreStats
 
 const Format = require("@s/utils/format")
 const FormatNum = Format.FormatNum
@@ -41,6 +41,18 @@ const TREAT_BOND = 10
 const TREAT_PRICE = 10000
 const JELLY = "RoyalJelly"
 const MASK = "Diamond Mask"
+--rolling jelly for one more mythic bee, ranked like everything else that can be bought
+const MYTHIC = "Mythic Bee"
+--enough for a round of rolling with honey that nothing else can use
+const ROLL_IDLE_HONEY = 5e9
+--every supreme star amulet has one of six passives
+const PASSIVE_ROLLS = 6
+const MAX_SLOT_HOURS = 120
+--one in a hundred diamond ones has a passive, and half of those are guiding stars
+const DIAMOND_ROLLS = 200
+--rolling gifted bees of new types over a spare one, the star amulet needs them
+const DISCOVER = "Gifted Types"
+const SUPREME_COST = 10e9
 --quests ask for treats all the time
 const KEEP_ITEMS: { [string]: number? } = {
 	Blueberry = 300,
@@ -67,8 +79,14 @@ export type AutopilotState = {
 	Stage: Types.PlanStage?,
 	Goal: Types.PlanOffer?,
 	Side: Types.PlanOffer?,
-	--the hive comes first once the mask is owned
+	--what most of the honey goes to
 	Focus: "Gear" | "Hive",
+	--gifted types to look for, and if that's what jelly is for right now
+	Discover: { string },
+	Discovering: boolean,
+	--honey the target still takes, as far as it can be planned
+	Left: number,
+	Ready: boolean,
 	--event bee that tickets are saved for
 	EventBee: string?,
 	--honey that materials of an offer may cost
@@ -91,8 +109,20 @@ export type AutopilotState = {
 	PlanterItem: string?,
 }
 
-const Autopilot: AutopilotState =
-	{ Focus = "Gear", Funds = {}, Jelly = 0, Spare = 0, Offers = {}, Rolling = false, Reserved = {}, Mobs = {} }
+const Autopilot: AutopilotState = {
+	Focus = "Gear",
+	Discover = {},
+	Discovering = false,
+	Left = 0,
+	Ready = false,
+	Funds = {},
+	Jelly = 0,
+	Spare = 0,
+	Offers = {},
+	Rolling = false,
+	Reserved = {},
+	Mobs = {},
+}
 --purchases that failed, so they don't block the rest
 const skipped: { [string]: number? } = {}
 
@@ -108,6 +138,25 @@ const function get_level(bees: { Plan.PlanBee }): number
 		total += bee.Level
 	end
 	return if #bees > 0 then total / #bees else 0
+end
+
+const function GetTarget(): Targets.Target
+	return Targets.Get(StateConfig.autopilot_target)
+end
+
+local planned_target: Targets.Target?
+
+const function update_target()
+	const target = GetTarget()
+	if target ~= planned_target then
+		planned_target = target
+		Plan.SetTarget(target, Model.Gear)
+	end
+end
+
+--- What the star amulet adds, as far as it's known
+const function get_bonus(data: Types.ClientStatCache): Model.ModelBonus
+	return Model.GetStarBonus(Amulets.GetStarTier(data), Amulets.GetPassive(data))
 end
 
 --- Honey for the treats that bring every bee to `target`
@@ -171,8 +220,19 @@ const function Fail(name: string)
 	Skip(name, Health.Fail(name))
 end
 
+type HiveState = Plan.PlanIncome & {
+	Bees: { Plan.PlanBee },
+	Bonus: Model.ModelBonus,
+	--what the model makes of the hive right now
+	Rate: number,
+}
+
+--the first bee in a new zone also unlocks fields, shops and quests
+const ZONES = { 5, 10, 15, 20, 25, 30, 35 }
+const ZONE_GAIN = 0.25
+
 --- Every gear that can be worked towards right now
-const function find_gear(recipes: { [string]: Plan.PlanRecipe? }, state: Plan.PlanIncome): { Plan.PlanOffer }
+const function find_gear(recipes: { [string]: Plan.PlanRecipe? }, state: HiveState): { Plan.PlanOffer }
 	const data = Remotes.Cache()
 	const skip: { [string]: boolean? } = {}
 	const offers: { Plan.PlanOffer } = {}
@@ -187,7 +247,8 @@ const function find_gear(recipes: { [string]: Plan.PlanRecipe? }, state: Plan.Pl
 	for _, gear in Plan.GetGearCandidates(state.Owned, skip) do
 		const offer = get_offer(gear.Name, recipes)
 		if offer then
-			offer.Gain = Plan.GetGearGain(gear, state)
+			offer.Gain =
+				Rates.Correct(gear.Name, Model.GetGearGain(gear.Name, state.Bees, state.Owned, state.Bonus, state.Rate))
 			table.insert(offers, offer)
 		end
 	end
@@ -203,6 +264,19 @@ const function GetOffer(name: string): Plan.PlanOffer?
 		return nil
 	end
 	return get_offer(name, Blender.GetRecipes())
+end
+
+--- Gear the target needs in the end, even when it can't be bought yet. Crafting for it takes longer than the honey.
+const function GetFuture(): Plan.PlanOffer?
+	const data = Remotes.Cache()
+	for _, name in GetTarget().Must do
+		const item = if is_skipped(name) then nil else Shop.Find(name)
+		const offer = if item and not Shop.Owns(item, data) then get_offer(name, Blender.GetRecipes()) else nil
+		if offer and not Plan.HasMaterials(offer) then
+			return offer
+		end
+	end
+	return nil
 end
 
 const function get_egg_price(): number
@@ -221,7 +295,7 @@ const function has_free_egg(data: Types.ClientStatCache): boolean
 end
 
 --- An egg for an empty slot, or the next slot when there is none. An empty slot doesn't make any honey.
-const function find_bee(recipes: { [string]: Plan.PlanRecipe? }, state: Plan.PlanIncome): Plan.PlanOffer?
+const function find_bee(recipes: { [string]: Plan.PlanRecipe? }, state: HiveState): Plan.PlanOffer?
 	const data = Remotes.Cache()
 	const slots = data.UnlockedCells or 25
 	const count = #state.Levels
@@ -241,12 +315,13 @@ const function find_bee(recipes: { [string]: Plan.PlanRecipe? }, state: Plan.Pla
 	end
 
 	if offer then
-		offer.Gain = Plan.GetBeeGain(state)
+		offer.Gain = Model.GetBeeGain("Bubble", state.Bees, state.Owned, state.Bonus, state.Rate)
+			+ (if table.find(ZONES, count + 1) then ZONE_GAIN else 0)
 	end
 	return offer
 end
 
---- Every slot that is missing for a tadpole hive
+--- Every slot that the target still needs
 const function get_slot_cost(data: Types.ClientStatCache): number
 	const missing = Plan.SLOTS_BEFORE_GEAR - (data.UnlockedCells or 25)
 	const item = if missing > 0 then Shop.Find(SLOT) else nil
@@ -254,14 +329,14 @@ const function get_slot_cost(data: Types.ClientStatCache): number
 end
 
 --- Treats for the next level that every bee should have
-const function find_levels(state: Plan.PlanIncome): Plan.PlanOffer?
+const function find_levels(state: HiveState): Plan.PlanOffer?
 	local lowest = math.huge
 	for _, level in state.Levels do
 		lowest = math.min(lowest, level)
 	end
 
 	const target = lowest + 1
-	if target > Plan.CHEAP_LEVEL or Report.IsDry() then
+	if target > 25 or Report.IsDry() then
 		return nil
 	end
 
@@ -271,11 +346,11 @@ const function find_levels(state: Plan.PlanIncome): Plan.PlanOffer?
 		Honey = cost,
 		Total = cost,
 		Needs = { Crafts = {}, Raw = {} },
-		Gain = Plan.GetLevelGain(state, target),
+		Gain = Model.GetLevelGain(target, state.Bees, state.Owned, state.Bonus, state.Rate),
 	}
 end
 
-const function get_income(bees: { Plan.PlanBee }): Plan.PlanIncome
+const function get_state(bees: { Plan.PlanBee }): HiveState
 	const levels: { number } = {}
 	for _, bee in bees do
 		table.insert(levels, bee.Level)
@@ -289,12 +364,17 @@ const function get_income(bees: { Plan.PlanBee }): Plan.PlanIncome
 			owned[gear.Name] = true
 		end
 	end
+
+	const bonus = get_bonus(data)
+	const rate = Model.GetRate(bees, owned, bonus)
 	return {
 		Honey = Shop.GetHoney(),
-		Income = Rates.GetIncome() or Plan.GuessIncome(levels, owned),
-		Capacity = CoreStats.Capacity.Value,
+		Income = Rates.GetIncome() or Model.GuessIncome(rate),
 		Levels = levels,
 		Owned = owned,
+		Bees = bees,
+		Bonus = bonus,
+		Rate = rate,
 	}
 end
 
@@ -316,9 +396,155 @@ const function can_get(name: string): boolean
 	return is_sold == true
 end
 
---- Which bees may be replaced by a mythic
+--- Mythic bees are missing and every slot has a bee that should stay
+const function is_full(data: Types.ClientStatCache, bees: { Plan.PlanBee }): boolean
+	return Plan.GetPhase() == "Final"
+		and #bees >= (data.UnlockedCells or 25)
+		and Plan.GetMissingMythics(bees, Bees.GetPlannedRarities()) > 0
+		and #Plan.GetSpareBees(bees, "Mythic") == 0
+end
+
+--- Another slot is better than giving up a gifted bee, unless it takes weeks
+const function can_add_slot(data: Types.ClientStatCache): boolean
+	const item = if (data.UnlockedCells or 25) < Plan.SLOTS_MAX then Shop.Find(SLOT) else nil
+	const price = if item then Shop.GetCost(item, data) else nil
+	return price ~= nil and price < math.max(Rates.GetIncome() or 0, 1) * MAX_SLOT_HOURS + Shop.GetHoney()
+end
+
+--- Which bees may be replaced by a mythic. Gifted and event bees only go when there is nothing else left and the
+--- target can't be finished without their slot.
 const function GetSpareMode(): Plan.PlanSpareMode
-	return if StateConfig.autopilot_replace_all then "Everything" else "Mythic"
+	if StateConfig.autopilot_replace_all then
+		return "Everything"
+	end
+
+	const data = Remotes.Cache()
+	const bees = Bees.Get(data)
+	return if is_full(data, bees) and not can_add_slot(data) then "Everything" else "Mythic"
+end
+
+--- One more mythic bee over the worst spare one, at the price of the jelly it takes on average
+const function find_mythic(state: HiveState, slots: number): Plan.PlanOffer?
+	const bees = state.Bees
+	const rarities = Bees.GetPlannedRarities()
+	const useful, all = Plan.GetMissingMythics(bees, rarities)
+	if
+		not StateConfig.autopilot_jelly
+		or is_skipped(JELLY)
+		or is_skipped("roll_mythic")
+		or all <= 0
+		or #bees < math.min(slots, Plan.SLOTS_BEFORE_GEAR)
+	then
+		return nil
+	end
+
+	const spare = Plan.GetSpareBees(bees, GetSpareMode())[1]
+	const filler = Plan.GetFiller()
+	if not spare or not filler then
+		return nil
+	end
+
+	const with: { Model.ModelBee } = {}
+	for _, bee in bees do
+		table.insert(with, if bee == spare then { Type = filler, Level = bee.Level, Gifted = false } else bee)
+	end
+
+	const jelly = Plan.GetMythicJelly(#Plan.GetMythicTargets(bees, rarities))
+	const cost = jelly * get_jelly_price()
+	return {
+		Name = MYTHIC,
+		Honey = cost,
+		Total = cost,
+		Needs = { Crafts = {}, Raw = {} },
+		Gain = math.max(0, Model.GetRate(with, state.Owned, state.Bonus) / state.Rate - 1)
+			--the account isn't useful without them
+			+ (if useful > 0 then 0.02 else 0),
+	}
+end
+
+--- Star amulets that can be made, a better passive, and the gifted types that unlock the next one.
+--- Returns the offer for those types.
+const function find_amulets(state: HiveState, offers: { Plan.PlanOffer }): Plan.PlanOffer?
+	const data = Remotes.Cache()
+	const target = GetTarget()
+	const tier, passive = Amulets.GetStarTier(data), Amulets.GetPassive(data)
+
+	const function get_gain(to: number, new: string?): number
+		return Model.GetRate(state.Bees, state.Owned, Model.GetStarBonus(to, new)) / state.Rate - 1
+	end
+
+	for _, offer in Amulets.GetOffers(data, state.Honey) do
+		if not is_skipped(offer.Name) then
+			offer.Gain = get_gain(Amulets.GetTier(offer.Name), nil)
+			table.insert(offers, offer)
+		end
+	end
+
+	--only the supreme one always has a passive, for the others it's one in a hundred
+	const wanted = target.Passives[1]
+	const reroll = if tier >= 4 and passive ~= wanted then Amulets.GetReroll(data, state.Honey) else nil
+	if reroll and not is_skipped(reroll.Name) then
+		const rolls = if tier == 5 then PASSIVE_ROLLS else DIAMOND_ROLLS
+		if tier == 5 or target.NeedsPassive and wanted == "Guiding Star" then
+			reroll.Total = reroll.Honey * rolls
+			reroll.Gain = math.max(get_gain(tier, wanted), 0.01)
+			table.insert(offers, reroll)
+		end
+	end
+
+	const next_tier, cost, types = Amulets.GetNextTier(data)
+	const count = Remotes.StatTools.GetDiscoveredGiftedTypesCount(data) or 0
+	Autopilot.Discover = {}
+	if
+		not next_tier
+		or count >= types
+		or not StateConfig.autopilot_jelly
+		or is_skipped(DISCOVER)
+		or #Plan.GetSpareBees(state.Bees, "Mythic") == 0
+	then
+		return nil
+	end
+
+	const known = Remotes.StatTools.GetDiscoveredGiftedTypesMap(data) or {}
+	const found, jelly = Plan.GetDiscovery(known, count, types, Remotes.GetBeeRarities())
+	if #found == 0 then
+		return nil
+	end
+
+	const offer: Plan.PlanOffer = {
+		Name = DISCOVER,
+		Honey = jelly * get_jelly_price(),
+		Total = jelly * get_jelly_price() + cost,
+		Needs = { Crafts = {}, Raw = {} },
+		Gain = get_gain(next_tier, nil),
+	}
+	Autopilot.Discover = found
+	table.insert(offers, offer)
+	return offer
+end
+
+--- Honey until the target is useful, or until everything is done once it is
+const function get_left(target: Targets.Target, state: HiveState, offers: { Plan.PlanOffer }): (number, boolean)
+	const data = Remotes.Cache()
+	const bees = state.Bees
+	const useful, all = Plan.GetMissingMythics(bees, Bees.GetPlannedRarities())
+	--while several kinds are missing a roll is a lot cheaper, so this is a bit too high early on
+	const mythic = Plan.GetMythicJelly(2) * get_jelly_price()
+
+	local left = useful * mythic + get_slot_cost(data) + get_level_cost(data, target.Level)
+	for _, offer in offers do
+		if table.find(target.Must, offer.Name) then
+			left += offer.Total
+		end
+	end
+	if target.NeedsPassive and Amulets.GetPassive(data) ~= target.Passives[1] then
+		left += PASSIVE_ROLLS * SUPREME_COST
+	end
+
+	if left <= 0 then
+		return all * mythic, true
+	end
+	return left, false
 end
 
 const function HasMask(data: Types.ClientStatCache): boolean
@@ -436,6 +662,147 @@ const function get_treat_field(bees: { Plan.PlanBee }, quest_treat: string?): (s
 	return nil, nil
 end
 
+--how much a field makes for a blue hive until it was measured
+const COLOR_SHARE: { [string]: number } = { Blue = 1, White = 0.6, Red = 0.5 }
+--one stack of a field boost adds 100% to a bonus that is already about 200%
+const BOOST_GAIN, WIND_GAIN = 0.45, 0.3
+--a boost has to last long enough to walk there and use it
+const MIN_BOOST_TIME = 90
+--quests that only come once lead to the next one, and the last ones of a chain have the best rewards
+const CHAIN_HOURS = 0.5
+--goo only comes from the few tokens that make it
+const GOO_SHARE = 0.03
+--a new field has to be this much better than the one the bees are already in
+const STAY = 1.1
+
+const function get_color(field: string): string
+	return if table.find(Field.ListBlue(), field)
+		then "Blue"
+		elseif table.find(Field.ListRed(), field) then "Red"
+		else "White"
+end
+
+--- Boosts and winds that are on a field right now
+const function get_boost(field: string): number
+	local boost = 1
+	for _, suffix in { "Boost", "Winds" } do
+		const tile = Remotes.GetBuffTile(`{field} {suffix}`)
+		const left = if tile then tile.TimerDur - (workspace:GetServerTimeNow() - tile.TimerStart) else 0
+		if tile and left > MIN_BOOST_TIME then
+			boost += if suffix == "Boost" then BOOST_GAIN * tile.Combo else WIND_GAIN
+		end
+	end
+	return boost
+end
+
+type QuestReward = { Category: string?, Type: string?, Amount: unknown, Chance: unknown }
+
+const function get_quest_value(quest: Types.QuestData, income: number): number
+	const name = quest.Name
+	const info = if name then Remotes.QuestData[name] else nil
+	const counts = Remotes.Cache().Totals.QuestPoolCounts or {}
+	const pool = if quest.Repeatable and quest.NPC then counts[quest.NPC] else nil
+	local value = 0
+
+	if quest.NPC == "Bucko Bee" or quest.NPC == "Riley Bee" then
+		value = Plan.GetPoolHoney(pool or 0) + Plan.GetRewardValue("BlueExtract", 1, income)
+	elseif info and type(info.Rewards) == "table" then
+		for _, reward in (info.Rewards :: any) :: { QuestReward } do
+			const amount = if type(reward.Amount) == "number" then reward.Amount else 1
+			const chance = if type(reward.Chance) == "number" then math.min(reward.Chance, 1) else 1
+			const item = if reward.Category == "Honey" then "Honey" else reward.Type
+			if item then
+				value += Plan.GetRewardValue(item, amount, income) * chance
+			end
+		end
+	else
+		value = income * 0.25
+	end
+
+	if not quest.Repeatable then
+		value += income * CHAIN_HOURS
+	end
+
+	const target = GetTarget()
+	if quest.NPC and quest.NPC == target.QuestPool then
+		--has to be done by the time everything else for the gear is there
+		const left = math.max(0, (target.Quests or 0) - (pool or 0))
+		const hours = math.max(Autopilot.Left / math.max(income, 1), 1)
+		value += income * (if left > 0 then math.clamp(left * 1.5 / hours, 0.25, 3) else 0)
+	end
+	return value
+end
+
+const function get_quests(income: number): ({ Plan.PlanQuest }, { [string]: number? })
+	const list: { Plan.PlanQuest } = {}
+	const hours: { [string]: number? } = {}
+	if not StateConfig.quest_enabled then
+		return list, hours
+	end
+
+	Quests.Refresh()
+	for _, quest in Quests.State.List do
+		const amount, progress = quest.Amount, quest.Progress
+		const id = quest.Name or quest.Title
+		local left = 0.25
+		if quest.Type == "Farm" or quest.Type == "Goo" then
+			const done = if progress then math.clamp(progress[1] or 0, 0, 1) else 0
+			--about as much honey as pollen without big bonuses
+			left = (amount or 0) * (1 - done) / math.max(income, 1)
+			left /= if quest.Type == "Goo" then GOO_SHARE else 1
+		end
+
+		table.insert(list, {
+			Id = id,
+			Value = get_quest_value(quest, income),
+			Field = quest.Field,
+			Color = quest.Color,
+			Hours = left,
+		})
+		hours[id] = (hours[id] or 0) + left
+	end
+	return list, hours
+end
+
+--- If farming here helps a quest
+const function IsQuestField(quest: Types.QuestData, field: string): boolean
+	if quest.Field then
+		return quest.Field == field
+	end
+	return quest.Color ~= nil and (quest.Color == "Any" or quest.Color == get_color(field))
+end
+
+--- The field that makes the most with its boosts and with every quest it helps
+const function get_best_field(income: number): (string?, string?)
+	const quests, hours = get_quests(income)
+	local base = 0
+	for _, field in HONEY_FIELDS do
+		base = math.max(base, Rates.GetHoney(field) or 0)
+	end
+	if base <= 0 then
+		base = income
+	end
+
+	local best: string?, reason: string?
+	local most = 0
+	for field in Field.FieldNames do
+		if not FieldAvailable(field) then
+			continue
+		end
+
+		const color = get_color(field)
+		const honey = Rates.GetHoney(field) or base * (COLOR_SHARE[color] or 0.5)
+		const boost = get_boost(field)
+		const with_quests = Plan.GetFieldValue(field, color, honey, quests, hours)
+		const value = with_quests * boost * (if field == Autopilot.Field then STAY else 1)
+		if value > most then
+			best, most = field, value
+			reason = if with_quests > honey * 1.05 then "quests" elseif boost > 1 then "a boost" else nil
+		end
+	end
+	return best, reason
+end
+
 const function get_honey_field(): string?
 	if StateConfig.autopilot_learn then
 		return Plan.GetHoneyField(HONEY_FIELDS, last_honey_field, FieldAvailable, Rates.GetHoney)
@@ -488,7 +855,7 @@ const function update_labels(bees: { Plan.PlanBee })
 
 	set_label(
 		"autopilot_stage",
-		`Stage: {Autopilot.Stage or "?"}, {if Autopilot.Focus == "Hive" then "hive first" else "gear first"}`
+		`Stage: {Autopilot.Stage or "?"}, {Plan.GetPhase()} hive{if Autopilot.Ready then ", target reached" else ""}`
 	)
 	set_label(
 		"autopilot_goal",
@@ -505,7 +872,7 @@ const function update_labels(bees: { Plan.PlanBee })
 	set_label("autopilot_needs", `Missing: {if goal then describe_needs(goal) else "nothing"}`)
 	set_label(
 		"autopilot_hive",
-		`Hive: {#bees} bees, level {math.floor(get_level(bees))}, {counts.Tadpole or 0} tadpoles, {filled}/{total} helpers`
+		`Hive: {#bees} bees, level {math.floor(get_level(bees))}, {counts[Plan.GetFiller() or ""] or 0} {Plan.GetFiller() or "mythic"}s, {filled}/{total} helpers`
 	)
 
 	const recent = Rates.GetRecent()
@@ -618,7 +985,8 @@ const function Refresh(force: boolean?)
 	const data = Remotes.Cache()
 	const bees = Bees.Get(data)
 	const level = get_level(bees)
-	Plan.SetPhase(#bees)
+	update_target()
+	Plan.SetPhase(bees)
 	Fights.SetLevel(level)
 	const stage = Plan.GetStage(bees, StateConfig.autopilot_mode, StateConfig.autopilot_main ~= "")
 
@@ -631,16 +999,13 @@ const function Refresh(force: boolean?)
 	apply_settings(stage, level, #bees)
 
 	const recipes = Blender.GetRecipes()
-	const income = get_income(bees)
+	const income = get_state(bees)
+	const target = GetTarget()
 	const honey = income.Honey
 	const slots = data.UnlockedCells or 25
 
 	local ranked = find_gear(recipes, income)
-	for _, offer in Amulets.GetOffers(data, honey) do
-		if not is_skipped(offer.Name) then
-			table.insert(ranked, offer)
-		end
-	end
+	const discover = find_amulets(income, ranked)
 	const bee = find_bee(recipes, income)
 	if bee then
 		table.insert(ranked, bee)
@@ -650,26 +1015,39 @@ const function Refresh(force: boolean?)
 		table.insert(ranked, levels_offer)
 	end
 
-	const last_goal = Autopilot.Goal
-	ranked = Plan.RankOffers(ranked, income, if last_goal then last_goal.Name else nil, can_get, FieldAvailable)
-	Autopilot.Focus = if HasMask(data) then "Hive" else "Gear"
-	if Autopilot.Focus == "Hive" then
-		const cost = Plan.GetHiveCost(bees, get_slot_cost(data))
-		--past 45 slots jelly comes first, as long as there are bees to roll
-		const rolls = slots >= Plan.SLOTS_BEFORE_GEAR and cost > 0 and #Plan.GetSpareBees(bees, GetSpareMode()) > 0
-		if rolls and bee and bee.Name == SLOT then
-			table.remove(ranked, table.find(ranked, bee))
-		end
-		ranked = Plan.FocusHive(ranked, income.Income, cost, function(offer)
-			return offer.Name == EGG or offer.Name == SLOT or offer.Name == LEVELS
-		end)
+	const mythic = find_mythic(income, slots)
+	if mythic then
+		table.insert(ranked, mythic)
 	end
+
+	const last_goal = Autopilot.Goal
+	const left, ready = get_left(target, income, ranked)
+	Autopilot.Left, Autopilot.Ready = left, ready
+	ranked = Plan.KeepWorth(ranked, left, function(offer)
+		return offer.Name == EGG
+			or offer.Name == MYTHIC
+			or offer.Name == SLOT and (slots < Plan.SLOTS_BEFORE_GEAR or is_full(data, bees))
+			or offer.Name == LEVELS and level < target.Level
+			or table.find(target.Must, offer.Name) ~= nil
+			--a small share of the work that is still left, not worth thinking about
+			or offer.Total < income.Income * 0.25
+			or target.NeedsPassive and Amulets.IsGenerator(offer.Name) and Amulets.GetPassive(data) ~= target.Passives[1]
+			or ready and table.find(target.SupportGear, offer.Name) ~= nil
+	end)
+	ranked = Plan.RankOffers(ranked, income, if last_goal then last_goal.Name else nil, can_get, FieldAvailable)
 	local goal: Plan.PlanOffer?, side: Plan.PlanOffer?, funds = Plan.ChoosePurchase(ranked, honey)
+	Autopilot.Focus = if goal and (goal == mythic or goal == levels_offer or goal == bee) then "Hive" else "Gear"
 
 	--gear is the only thing that needs materials
 	const offers: { Plan.PlanOffer } = {}
 	for _, offer in ranked do
-		if costs[offer.Name] and offer.Name ~= EGG and offer.Name ~= SLOT and #offers < MAX_OFFERS then
+		if
+			offer ~= mythic
+			and costs[offer.Name]
+			and offer.Name ~= EGG
+			and offer.Name ~= SLOT
+			and #offers < MAX_OFFERS
+		then
 			table.insert(offers, offer)
 		end
 	end
@@ -696,18 +1074,25 @@ const function Refresh(force: boolean?)
 		soon += goal.Total
 	end
 
-	const rolling = if StateConfig.autopilot_jelly and not is_skipped(JELLY)
-		then Plan.ShouldRollMythics(
-			bees,
-			slots,
-			HasMask(data),
-			goal,
-			honey - soon,
-			GetSpareMode(),
-			can_roll_gifted(bees)
-		)
-		else nil
-	if rolling == "Focus" then
+	local rolling: ("Focus" | "Idle")?
+	if mythic and goal == mythic then
+		rolling = "Focus"
+		goal, side = nil, nil
+	elseif
+		(mythic or slots >= Plan.SLOTS_BEFORE_GEAR and can_roll_gifted(bees))
+		and StateConfig.autopilot_jelly
+		and not is_skipped(JELLY)
+		and honey - soon >= ROLL_IDLE_HONEY
+	then
+		rolling = "Idle"
+	end
+	if side == mythic or side == discover then
+		side = nil
+	end
+
+	--jelly for new gifted types is bought and used in small batches, so there's nothing to save for
+	Autopilot.Discovering = goal ~= nil and goal == discover
+	if Autopilot.Discovering then
 		goal, side = nil, nil
 	end
 
@@ -754,8 +1139,15 @@ const function Refresh(force: boolean?)
 		field, reason = get_treat_field(bees, quest_treat)
 	end
 	if not field then
+		--fields that were never measured get half an hour each, quests and boosts come after that
 		last_honey_field = get_honey_field()
 		field = last_honey_field
+		if not field or Rates.GetHoney(field) or not StateConfig.autopilot_learn then
+			const best, why = get_best_field(income.Income)
+			if best then
+				field, reason = best, why
+			end
+		end
 	end
 	Autopilot.Field, Autopilot.FieldFor = field, reason
 
@@ -771,14 +1163,14 @@ const function Refresh(force: boolean?)
 	)
 
 	--cheap levels are bought like everything else, higher ones only get what the plan doesn't need
-	local target = math.clamp(math.floor(level) + 1, 2, 25)
-	local levels = stage ~= "Early" and not rolling and honey - planned >= get_level_cost(data, target)
+	local wanted_level = math.clamp(math.floor(level) + 1, 2, 25)
+	local levels = stage ~= "Early" and not rolling and honey - planned >= get_level_cost(data, wanted_level)
 	if levels_offer and (levels_offer == goal or levels_offer == side) then
-		target, levels = math.min(table.unpack(income.Levels)) + 1, honey >= levels_offer.Honey
+		wanted_level, levels = math.min(table.unpack(income.Levels)) + 1, honey >= levels_offer.Honey
 	end
 	Config.Set("hive_lvl_up", not Report.IsDry())
 	Config.Set("hive_buy_treats", levels and not Report.IsDry())
-	Config.Set("hive_target_lvl", target)
+	Config.Set("hive_target_lvl", wanted_level)
 
 	update_labels(bees)
 	log_status(bees)
@@ -801,7 +1193,7 @@ end
 
 --- Bug runs are for materials, without gear that needs any the time is better spent on honey
 const function NeedsBugRuns(): boolean
-	return not StateConfig.autopilot or Autopilot.Focus == "Gear" or next(Autopilot.Mobs) ~= nil
+	return not StateConfig.autopilot or next(Autopilot.Mobs) ~= nil
 end
 
 --- Mobs that are too strong for the bees are left alone, even when a quest wants them
@@ -830,6 +1222,7 @@ const function GetField(): string?
 end
 
 const function Reset()
+	update_target()
 	last_refresh = 0
 	applied = nil
 	table.clear(skipped)
@@ -842,9 +1235,13 @@ return {
 	State = Autopilot,
 	SLOT = SLOT,
 	LEVELS = LEVELS,
+	DISCOVER = DISCOVER,
+	GetFuture = GetFuture,
 
 	Refresh = Refresh,
 	GetField = GetField,
+	IsQuestField = IsQuestField,
+	GetTarget = GetTarget,
 	Skip = Skip,
 	Fail = Fail,
 	GetPlanterQuest = GetPlanterQuest,

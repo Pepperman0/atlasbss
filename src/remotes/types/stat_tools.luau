@@ -4,6 +4,7 @@ export type StatTools = {
 	CountBees: (data: Types.ClientStatCache?, filter: unknown?) -> number,
 	CheckReqs: (data: Types.ClientStatCache?, requirements: { Types.StatReq }) -> boolean,
 	GetDiscoveredGiftedTypesCount: (data: Types.ClientStatCache?) -> number?,
+	GetDiscoveredGiftedTypesMap: (data: Types.ClientStatCache?) -> { [string]: boolean? }?,
 	GetTotalPlaytime: (data: Types.ClientStatCache?, include_offline: boolean?) -> number?,
 }
 

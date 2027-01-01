@@ -11,6 +11,8 @@ const Cache = Remotes.Cache
 
 export type QuestData = {
 	Title: string,
+	--name in the game files, titles can be the same for two quests
+	Name: string?,
 	Description: string,
 	Theme: string?,
 
@@ -266,6 +268,7 @@ const function Refresh()
 					const quest: QuestData = {
 						Type = quest_type,
 						Title = display_name or quest_data.Name,
+						Name = v.Name,
 						Description = description,
 						Theme = quest_data.Theme,
 						NPC = quest_data.NPC,
@@ -298,6 +301,7 @@ const function Refresh()
 						end
 
 						quest.Amount = amount
+						quest.Progress = task_prog
 
 						if is_zone then
 							quest.Type2 = "Field"

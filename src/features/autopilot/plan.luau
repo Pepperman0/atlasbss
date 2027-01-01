@@ -41,65 +41,15 @@ const Plan = {}
 Plan.SLOTS_BEFORE_GEAR = 45
 Plan.SLOTS_MAX = 50
 
---Later gear replaces earlier gear in the same line. What is bought next depends on how fast it pays for itself.
---Pollen and capacity are from the game files, `Value` is a guess of how much more honey it makes than nothing in that
---line and `Gain` is the same for gear that doesn't replace anything.
+--What is bought, in order, and what is worn while supporting. Both come from the target.
 export type PlanGear = {
 	read Name: string,
 	read Line: string?,
-	--collected per second on a blue field
-	read Pollen: number?,
-	read Capacity: number?,
-	read Value: number?,
-	read Gain: number?,
 }
 
-const gear: { PlanGear } = {
-	{ Name = "Backpack", Line = "Bag", Capacity = 3500 },
-	{ Name = "Magnet", Line = "Tool", Pollen = 22 },
-	{ Name = "Canister", Line = "Bag", Capacity = 10000 },
-	{ Name = "Vacuum", Line = "Tool", Pollen = 32 },
-	{ Name = "Belt Pocket", Line = "Belt", Value = 1.02 },
-	{ Name = "Basic Boots", Line = "Boots", Value = 1.05 },
-	{ Name = "Helmet", Line = "Hat", Value = 1.03 },
-	{ Name = "Super-Scooper", Line = "Tool", Pollen = 40 },
-	{ Name = "Compressor", Line = "Bag", Capacity = 50000 },
-	{ Name = "Electro-Magnet", Line = "Tool", Pollen = 72 },
-	{ Name = "Port-O-Hive", Line = "Bag", Capacity = 150000 },
-	{ Name = "Honey Dipper", Line = "Tool", Pollen = 109 },
-	{ Name = "Basic Sprinkler", Line = "Sprinkler", Value = 1.08 },
-	{ Name = "Belt Bag", Line = "Belt", Value = 1.04 },
-	{ Name = "Hiking Boots", Line = "Boots", Value = 1.1 },
-	{ Name = "Propeller Hat", Line = "Hat", Value = 1.06 },
-	{ Name = "PlasticPlanter", Gain = 0.05 },
-	{ Name = "Bubble Wand", Line = "Tool", Pollen = 256 },
-	{ Name = "Mondo Belt Bag", Line = "Belt", Value = 1.08 },
-	{ Name = "Blue Port-O-Hive", Line = "Bag", Capacity = 200000, Value = 1.05 },
-	{ Name = "Beekeeper's Boots", Line = "Boots", Value = 1.15 },
-	{ Name = "Beekeeper's Mask", Line = "Hat", Value = 1.15 },
-	{ Name = "Silver Soakers", Line = "Sprinkler", Value = 1.14 },
-	{ Name = "CandyPlanter", Gain = 0.03 },
-	--less blue pollen than the wand, the light pillar makes up for it
-	{ Name = "Porcelain Dipper", Line = "Tool", Pollen = 300 },
-	{ Name = "Porcelain Port-O-Hive", Line = "Bag", Capacity = 500000, Value = 1.05 },
-	{ Name = "Blue ClayPlanter", Gain = 0.04 },
-	{ Name = "Bubble Mask", Line = "Hat", Value = 1.35 },
-	{ Name = "Cobalt Guard", Gain = 0.06 },
-	{ Name = "Golden Gushers", Line = "Sprinkler", Value = 1.2 },
-	{ Name = "Red ClayPlanter", Gain = 0.03 },
-	{ Name = "TackyPlanter", Gain = 0.04 },
-	{ Name = "Crimson Guard", Gain = 0.04 },
-	{ Name = "Diamond Mask", Line = "Hat", Value = 1.9 },
-	{ Name = "Diamond Drenchers", Line = "Sprinkler", Value = 1.28 },
-	{ Name = "PesticidePlanter", Gain = 0.04 },
-	{ Name = "Petal Belt", Line = "Belt", Value = 1.3 },
-	{ Name = "Coconut Canister", Line = "Bag", Capacity = 1000000, Value = 1.15 },
-	{ Name = "Gummy Boots", Line = "Boots", Value = 1.4 },
-}
+local gear: { PlanGear } = {}
 Plan.Gear = gear
-
---worn while supporting a main
-Plan.SupportGear = { "Bubble Wand", "Diamond Mask", "Gummy Boots", "Hasty Guard", "Crimson Guard" }
+Plan.SupportGear = {} :: { string }
 
 const material_fields: { [string]: { string }? } = {
 	Blueberry = { "Pine Tree Forest", "Bamboo Field", "Blue Flower Field" },
@@ -245,18 +195,6 @@ const function can_buy_now(offer: PlanOffer): boolean
 end
 Plan.HasMaterials = can_buy_now
 
---per second and bee, about 3 from gathering and the rest is a guess for tokens, bombs and converting
-const BEE_POLLEN = 10
-const BEE_LEVEL_GAIN = 0.05
---they also boost each other, every guide puts bees before gear
-const BEE_SYNERGY = 2
-const FIRST_TOOL_POLLEN = 5
-const FIRST_BAG = 200
---walking to the hive and converting
-const TRIP_SECONDS = 60
---the first bee in a new zone also unlocks fields, shops and quests
-const ZONES = { 5, 10, 15, 20, 25, 30, 35 }
-const ZONE_GAIN = 0.08
 --nothing is completely useless, the whole list gets bought in the end
 const MIN_GAIN = 0.005
 
@@ -264,76 +202,10 @@ export type PlanIncome = {
 	--honey in the bank and per hour
 	Honey: number,
 	Income: number,
-	--bag size right now, with every bonus
-	Capacity: number,
 	--levels of every bee
 	Levels: { number },
 	Owned: { [string]: boolean? },
 }
-
-const function get_bee_pollen(levels: { number }, least: number?): number
-	local total = 0
-	for _, level in levels do
-		total += BEE_POLLEN * (1 + BEE_LEVEL_GAIN * (math.max(level, least or 1) - 1))
-	end
-	return total
-end
-
-const function get_owned_gear(owned: { [string]: boolean? }, line: string): PlanGear?
-	local best: PlanGear?
-	for _, item in gear do
-		if item.Line == line and owned[item.Name] then
-			best = item
-		end
-	end
-	return best
-end
-
-const function get_tool_pollen(owned: { [string]: boolean? }): number
-	const tool = get_owned_gear(owned, "Tool")
-	return if tool and tool.Pollen then tool.Pollen else FIRST_TOOL_POLLEN
-end
-
---- Honey per hour before anything was measured, without any bonuses
-function Plan.GuessIncome(levels: { number }, owned: { [string]: boolean? }): number
-	return (get_bee_pollen(levels) + get_tool_pollen(owned)) * 3600 * 0.5
-end
-
---- Part of the time that is spent in the field, a bigger bag only helps when it fills up fast
-const function get_field_time(capacity: number, income: number): number
-	const seconds = capacity / math.max(income, 1) * 3600
-	return seconds / (seconds + TRIP_SECONDS)
-end
-
-function Plan.GetGearGain(item: PlanGear, state: PlanIncome): number
-	const old = if item.Line then get_owned_gear(state.Owned, item.Line) else nil
-	local factor = (item.Value or 1) / (if old then old.Value or 1 else 1) + (item.Gain or 0)
-
-	if item.Pollen then
-		const bees, tool = get_bee_pollen(state.Levels), get_tool_pollen(state.Owned)
-		factor *= (bees + item.Pollen) / (bees + tool)
-	elseif item.Capacity then
-		const bag = if old and old.Capacity then old.Capacity else FIRST_BAG
-		const capacity = math.max(state.Capacity, bag)
-		factor *= get_field_time(capacity * item.Capacity / bag, state.Income) / get_field_time(capacity, state.Income)
-	end
-
-	return factor - 1
-end
-
---- One more bee, slots and eggs both end up as one
-function Plan.GetBeeGain(state: PlanIncome): number
-	const count = #state.Levels
-	const bees, tool = get_bee_pollen(state.Levels), get_tool_pollen(state.Owned)
-	const gain = (if count > 0 then bees / count else BEE_POLLEN) / (bees + tool)
-	return gain * BEE_SYNERGY + (if table.find(ZONES, count + 1) then ZONE_GAIN else 0)
-end
-
---- Every bee on at least `target`
-function Plan.GetLevelGain(state: PlanIncome, target: number): number
-	const bees, tool = get_bee_pollen(state.Levels), get_tool_pollen(state.Owned)
-	return (get_bee_pollen(state.Levels, target) - bees) / (bees + tool)
-end
 
 --an item that nothing in the plan can get, a quest or an event has to give it
 const UNKNOWN_HOURS = 240
@@ -405,37 +277,19 @@ function Plan.RankOffers(
 	return sorted
 end
 
---gains are estimates and materials take time, so gear has to pay for itself long before the hive is done
-const PAYOFF_SHARE = 0.25
---a tadpole alt gets nearly nothing out of gear like the petal belt, and its materials can block honey for weeks
-const MAX_HIVE_GEAR = 5e9
+--gains are estimates, so something has to save a bit more time than it costs
+const WORTH = 1.25
 
---- What is left to buy once the mask is owned, still in order. The hive is the goal then, so other gear only stays
---- when it makes the hive ready sooner. `hive_cost` is the honey the next part of the hive still takes.
-function Plan.FocusHive(
-	offers: { PlanOffer },
-	income: number,
-	hive_cost: number,
-	is_bee: (PlanOffer) -> boolean
-): { PlanOffer }
-	const hours = hive_cost / math.max(income, 1)
+--- Takes out everything that would make the target later instead of sooner. `left` is the honey the target still
+--- needs without it. Honey that is made faster saves `left * gain / (1 + gain)`, that has to be more than the price.
+function Plan.KeepWorth(offers: { PlanOffer }, left: number, is_must: (PlanOffer) -> boolean): { PlanOffer }
 	const order: { PlanOffer } = {}
-	const last: { PlanOffer } = {}
-
 	for _, offer in offers do
-		const payoff = offer.Total / (math.max(income, 1) * math.max(offer.Gain or 0, MIN_GAIN))
-		if is_bee(offer) then
-			--more slots than the plan needs are for tadpoles that don't fit anymore, the support gear is worth more
-			table.insert(if hive_cost > 0 then order else last, offer)
-		elseif
-			offer.Total <= MAX_HIVE_GEAR and payoff <= hours * PAYOFF_SHARE
-			or hive_cost <= 0 and table.find(Plan.SupportGear, offer.Name)
-		then
+		const gain = math.max(offer.Gain or 0, MIN_GAIN)
+		if is_must(offer) or left * gain / (1 + gain) > offer.Total * WORTH then
 			table.insert(order, offer)
 		end
 	end
-
-	table.move(last, 1, #last, #order + 1, order)
 	return order
 end
 
@@ -545,6 +399,129 @@ function Plan.GetHoneyField(
 	return first_unknown or best
 end
 
+export type PlanQuest = {
+	--the same number for every task of one quest
+	Id: string,
+	--honey the whole reward is worth
+	Value: number,
+	--one field, or every field of a color
+	Field: string?,
+	Color: string?,
+	--hours of farming this task still takes in the right field
+	Hours: number,
+}
+
+--What quest rewards are worth in honey: the jelly or tickets they would cost otherwise. Only the jelly and ticket
+--prices are from the game files, the rest is worked out from recipes or a guess.
+const ITEM_VALUES: { [string]: number? } = {
+	RoyalJelly = 1e6,
+	Ticket = 5e6,
+	StarJelly = 175e6,
+	Glitter = 25e6,
+	MoonCharm = 1e6,
+	MagicBean = 5e6,
+	BlueExtract = 12e6,
+	RedExtract = 12e6,
+	Enzymes = 12e6,
+	Oil = 12e6,
+	Glue = 30e6,
+	Gumdrops = 50e3,
+	TropicalDrink = 60e6,
+	SoftWax = 40e6,
+	HardWax = 200e6,
+	CausticWax = 5e9,
+	SwirledWax = 4e9,
+	PurplePotion = 200e6,
+	SuperSmoothie = 1.5e9,
+	Mythic = 25e9,
+	Star = 25e9,
+	StarTreat = 5e9,
+	AtomicTreat = 500e6,
+	GiftedDiamond = 2e9,
+	Diamond = 2e9,
+	GiftedGold = 300e6,
+	GiftedSilver = 200e6,
+	Gold = 40e6,
+	Silver = 15e6,
+	SpiritPetal = 10e9,
+	Translator = 500e6,
+	FieldDice = 25e6,
+	SmoothDice = 100e6,
+	LoadedDice = 500e6,
+	Treat = 1e4,
+	Blueberry = 2e4,
+	Strawberry = 2e4,
+	Pineapple = 2e4,
+	SunflowerSeed = 2e4,
+	Stinger = 3e6,
+	JellyBeans = 2e6,
+	CloudVial = 5e6,
+	AntPass = 10e6,
+	Neonberry = 1e6,
+	Bitterberry = 0.5e6,
+	ComfortingVial = 500e6,
+	MotivatingVial = 500e6,
+	SatisfyingVial = 500e6,
+	RefreshingVial = 500e6,
+	InvigoratingVial = 500e6,
+}
+--a small account can't use a mythic egg for the honey it's worth later, so no reward counts for more than this
+const MAX_REWARD_HOURS = 24
+
+--- Honey that one reward is worth to an account with this income
+function Plan.GetRewardValue(name: string, amount: number, income: number): number
+	if name == "Honey" then
+		return amount
+	end
+	return math.min((ITEM_VALUES[name] or 0) * amount, income * MAX_REWARD_HOURS)
+end
+
+--- Honey for the next quest of Bucko Bee or Riley Bee, from the game files. It grows with every quest.
+function Plan.GetPoolHoney(done: number): number
+	if done % 100 == 0 then
+		return 25e6 * done
+	elseif done % 5 == 0 then
+		return math.floor(done ^ 0.95) * 2.5e6
+	end
+	return math.floor(done ^ 0.9) * 1e6
+end
+
+--part of the pollen in a field that has its color
+const OWN_COLOR, OTHER_COLOR = 0.75, 0.12
+
+--- Honey an hour a field is worth with the quests it finishes on the side. `honey` is what it makes by itself.
+--- `hours` are all hours a quest still takes, a reward only counts for the part that is done here.
+function Plan.GetFieldValue(
+	field: string,
+	color: string,
+	honey: number,
+	quests: { PlanQuest },
+	hours: { [string]: number? }
+): number
+	local value = honey
+	const best: { [string]: number? } = {}
+	for _, quest in quests do
+		local speed = 0
+		if quest.Field then
+			speed = if quest.Field == field then 1 else 0
+		elseif quest.Color == "Any" then
+			speed = 1
+		elseif quest.Color then
+			speed = if quest.Color == color then 1 else OTHER_COLOR / OWN_COLOR
+		end
+
+		if speed > 0 and quest.Hours > 0 then
+			--work on two tasks of the same quest at once counts twice, both have to be done anyway
+			const total = math.max(hours[quest.Id] or quest.Hours, quest.Hours)
+			best[quest.Id] = (best[quest.Id] or 0) + quest.Value * speed / total
+		end
+	end
+	for _, extra in best do
+		value += extra or 0
+	end
+	return value
+end
+
 --what mobs drop often enough to matter, by the id of their setting
 const mob_drops: { [string]: { string }? } = {
 	ladybug = { "Strawberry", "Gumdrops", "RedExtract", "Bitterberry", "MagicBean" },
@@ -623,59 +600,65 @@ const RARITY_RANK: { [string]: number? } = { Common = 1, Rare = 2, Epic = 3, Leg
 
 export type PlanPhase = "Growth" | "Final"
 
-const phases: { [string]: { [string]: number? } } = {
-	--a tadpole alt, every other slot becomes a tadpole
-	Final = {
-		Fuzzy = 6,
-		Buoyant = 4,
-		Shocked = 4,
-		Bucko = 2,
-		Hasty = 1,
-		Stubborn = 1,
-		Rage = 1,
-		Ninja = 1,
-		Festive = 1,
-		--for the emboldening song and hyper pop combos, a bee only counts for one of them
-		Music = 2,
-		Bumble = 1,
-	},
-	--honey first: blue bees that jelly and eggs give a lot, and everything the tadpole hive can use later
-	Growth = {
-		Fuzzy = 6,
-		Buoyant = 4,
-		Bubble = 6,
-		Frosty = 4,
-		Shocked = 4,
-		Bucko = 2,
-		Diamond = 2,
-		Cool = 2,
-		Bumble = 2,
-		Music = 2,
-		Hasty = 1,
-		Stubborn = 1,
-		Rage = 1,
-		Ninja = 1,
-		Commander = 1,
-		Festive = 1,
-	},
+export type PlanTarget = {
+	read Final: { [string]: number? },
+	read Filler: string?,
+	read Fillers: number,
+	read Growth: { [string]: number? },
+	read Combos: { PlanCombo },
+	read GrowthCombos: { PlanCombo },
+	read Slots: number,
+	read SlotsMax: number,
+	read Level: number,
+	read SupportGear: { string },
+	read Skip: { [string]: boolean? },
+	read Supports: boolean,
 }
 
+local target: PlanTarget?
+--the bee that fills every slot nothing else needs
+local filler: string? = nil
+--the growth hive had nothing left to replace, a new helper must not turn the final one back
+local out_of_spares = false
 --the hive of the current phase, other files keep a reference to this table
-const quotas: { [string]: number? } = table.clone(phases.Final)
-local phase: PlanPhase = "Final"
+const quotas: { [string]: number? } = {}
+local phase: PlanPhase = "Growth"
 
---- The honey hive turns into the tadpole hive once there are enough bees for it
-function Plan.SetPhase(count: number)
-	const wanted: PlanPhase = if count < Plan.SLOTS_BEFORE_GEAR then "Growth" else "Final"
-	if wanted == phase then
+const function load_phase(wanted: PlanPhase)
+	phase = wanted
+	table.clear(quotas)
+	if not target then
 		return
 	end
 
-	phase = wanted
-	table.clear(quotas)
-	for name, amount in phases[wanted] do
+	for name, amount in if wanted == "Growth" then target.Growth else target.Final do
 		quotas[name] = amount
 	end
+	Plan.Combos = if wanted == "Growth" then target.GrowthCombos else target.Combos
+end
+
+--- Everything after this plans for another account. Bees that are already there stay as long as they're useful.
+function Plan.SetTarget(new: PlanTarget, all_gear: { read [number]: PlanGear })
+	target = new
+	filler = new.Filler
+	out_of_spares = false
+	Plan.SLOTS_BEFORE_GEAR = new.Slots
+	Plan.SLOTS_MAX = new.SlotsMax
+	Plan.SUPPORT_LEVEL = new.Level
+	Plan.FILLERS = new.Fillers
+	Plan.SupportGear = new.SupportGear
+
+	table.clear(gear)
+	for _, item in all_gear do
+		if not new.Skip[item.Name] then
+			table.insert(gear, item)
+		end
+	end
+	load_phase("Growth")
+end
+
+function Plan.GetFiller(): string?
+	return filler
 end
 
 function Plan.GetPhase(): PlanPhase
@@ -700,14 +683,14 @@ const function count_types(bees: { PlanBee }): { [string]: number }
 end
 
 --event bees that help a tadpole hive
-const PLANNED_EVENTS: { [string]: boolean? } = { Festive = true, Bear = true, Digital = true }
+const PLANNED_EVENTS: { [string]: boolean? } = { Festive = true, Bear = true, Digital = true, Puppy = true }
 --tabby gets stronger the longer it's in the hive, so it's always the first
 const FIRST_EVENTS = { "Tabby", "Photon", "Cobalt", "Crimson", "Festive" }
-const HIVE_MYTHIC = "Tadpole"
 
 const function is_planned(name: string): boolean
-	return name == HIVE_MYTHIC
+	return name == filler
 		or quotas[name] ~= nil
+		or target ~= nil and target.Final[name] ~= nil
 		or PLANNED_EVENTS[name] == true
 		or phase == "Growth" and table.find(FIRST_EVENTS, name) ~= nil
 end
@@ -766,7 +749,7 @@ end
 --"Everything" also gives up gifted, mutated and event bees outside of the plan
 export type PlanSpareMode = "Duplicates" | "Mythic" | "Everything"
 
---- Bees that can be replaced, worst first
+--- Bees that can be replaced, worst first. Mythic bees never are, every one of them costs billions.
 function Plan.GetSpareBees(bees: { PlanBee }, mode: PlanSpareMode?): { PlanBee }
 	const counts = count_types(bees)
 	const sorted = table.clone(bees)
@@ -804,9 +787,6 @@ function Plan.GetSpareBees(bees: { PlanBee }, mode: PlanSpareMode?): { PlanBee }
 	take(1, unprotected)
 	if mode == "Mythic" or mode == "Everything" then
 		take(0, unprotected)
-		take(0, function(bee)
-			return bee.Rarity == "Mythic" and bee.Type ~= HIVE_MYTHIC and not is_changed(bee)
-		end)
 	end
 	if mode == "Mythic" then
 		--the hive bonus of a gifted type only counts once
@@ -818,6 +798,7 @@ function Plan.GetSpareBees(bees: { PlanBee }, mode: PlanSpareMode?): { PlanBee }
 		take(0, function(bee)
 			const extra = not is_planned(bee.Type)
 				and bee.Gifted
+				and bee.Rarity ~= "Mythic"
 				and gifted[bee.Type] > 1
 				and not bee.Beequip
 				and next(bee.Mutations) == nil
@@ -829,7 +810,7 @@ function Plan.GetSpareBees(bees: { PlanBee }, mode: PlanSpareMode?): { PlanBee }
 		end)
 	elseif mode == "Everything" then
 		take(0, function(bee)
-			return not is_planned(bee.Type)
+			return bee.Rarity ~= "Mythic" and not is_planned(bee.Type)
 		end)
 	end
 
@@ -839,10 +820,11 @@ end
 --- Mythic bees the hive still wants
 function Plan.GetMythicTargets(bees: { PlanBee }, rarities: { [string]: string? }): { string }
 	const counts = count_types(bees)
-	const targets = { HIVE_MYTHIC }
+	const targets: { string } = if filler then { filler } else {}
 
-	for name, amount in quotas do
-		if rarities[name] == "Mythic" and (counts[name] or 0) < (amount or 0) then
+	const current = target
+	for name, amount in if current then current.Final else quotas do
+		if name ~= filler and rarities[name] == "Mythic" and (counts[name] or 0) < (amount or 0) then
 			table.insert(targets, name)
 		end
 	end
@@ -885,6 +867,107 @@ function Plan.GetGiftedTargets(bees: { PlanBee }, rarities: { [string]: string? 
 	return targets, jelly
 end
 
+--- Gifted types that are worth looking for until `needed` are known, and the jelly that takes on average.
+--- A type counts for the star amulet forever, so the bee can be rolled over again right after.
+--- Returns nothing when jelly can't find enough of them.
+function Plan.GetDiscovery(
+	known: { [string]: boolean? },
+	count: number,
+	needed: number,
+	rarities: { [string]: string? }
+): ({ string }, number)
+	const targets: { string } = {}
+	const chances: { number } = {}
+	for name, rarity in rarities do
+		const chance = JELLY_ODDS[rarity or ""]
+		if chance and not known[name] then
+			table.insert(targets, name)
+			table.insert(chances, chance * GIFTED_ODDS)
+		end
+	end
+
+	--star treats have to find the ones that jelly can't
+	local missing = math.min(needed - count, #targets)
+	if missing <= 0 then
+		return {}, math.huge
+	end
+
+	--the common ones are found first, every one that's found makes the next one rarer
+	table.sort(chances, function(a: number, b: number)
+		return a > b
+	end)
+	local jelly = 0
+	local left = 0
+	for _, chance in chances do
+		left += chance
+	end
+	for _, chance in chances do
+		if missing <= 0 then
+			break
+		end
+		jelly += 1 / left
+		left -= chance
+		missing -= 1
+	end
+
+	table.sort(targets)
+	return targets, math.ceil(jelly)
+end
+
+--what one percent of a stat is worth next to one percent of blue pollen
+const STAT_WEIGHTS: { { read Text: string, read Weight: number } } = {
+	{ Text = "Blue Pollen", Weight = 1 },
+	{ Text = "Red Pollen", Weight = 0 },
+	{ Text = "White Pollen", Weight = 0.15 },
+	{ Text = "Ability Rate", Weight = 4 },
+	{ Text = "Critical Chance", Weight = 2 },
+	{ Text = "Critical Power", Weight = 0.3 },
+	{ Text = "Bee Gather", Weight = 0.5 },
+	{ Text = "Pollen From Bee", Weight = 0.5 },
+	{ Text = "Conver", Weight = 1.2 },
+	{ Text = "Capacity", Weight = 0.5 },
+	{ Text = "Attack", Weight = 0.2 },
+	{ Text = "Loot Luck", Weight = 0.3 },
+}
+const ANY_POLLEN = 1.3
+const OTHER_STAT = 0.25
+--a wanted passive is worth more than any set of stats, the second one a lot less
+const PASSIVE_SCORES = { 1000, 120, 60 }
+const OTHER_PASSIVE = 15
+
+--- How good an amulet is for the target. `info` is the text the game shows for it.
+function Plan.ScoreAmulet(info: string, passives: { string }): number
+	local score = 0
+	for line in string.gmatch(info, "[^\n]+") do
+		const passive = string.match(line, "Passive: ([^%(]+)")
+		if passive then
+			const name = string.gsub(passive, "%s+$", "")
+			const rank = table.find(passives, name)
+			score += if rank then PASSIVE_SCORES[rank] or OTHER_PASSIVE else OTHER_PASSIVE
+			continue
+		end
+
+		const multiplier = tonumber(string.match(line, "x(%d+%.?%d*)") or "")
+		const bonus = tonumber(string.match(line, "%+(%d+%.?%d*)") or "")
+		const value = if multiplier then (multiplier - 1) * 100 else bonus or 0
+
+		local weight = if string.find(line, "Field", 1, true) or string.find(line, "Patch", 1, true)
+			then OTHER_STAT
+			elseif string.find(line, "Pollen", 1, true) then ANY_POLLEN
+			else OTHER_STAT
+		if weight ~= OTHER_STAT or not string.find(line, "Pollen", 1, true) then
+			for _, stat in STAT_WEIGHTS do
+				if string.find(line, stat.Text, 1, true) then
+					weight = stat.Weight
+					break
+				end
+			end
+		end
+		score += value * weight
+	end
+	return score
+end
+
 --- Bee to roll over for a gifted helper, a spare one or the ungifted helper itself
 function Plan.GetGiftedSlot(bees: { PlanBee }, targets: { string }, mode: PlanSpareMode): PlanBee?
 	const spare = Plan.GetSpareBees(bees, mode)[1]
@@ -900,49 +983,65 @@ function Plan.GetGiftedSlot(bees: { PlanBee }, targets: { string }, mode: PlanSp
 	return nil
 end
 
-Plan.TADPOLES_FOR_SUPPORT = 7
-Plan.SUPPORT_LEVEL = 15
---a wanted mythic costs about 50b in royal jelly while fuzzy and buoyant bees are missing, 150b after that
-const ROLL_BEFORE_COST = 50e9
-const ROLL_FULL_COST = 150e9
+Plan.FILLERS = 7
+Plan.SUPPORT_LEVEL = 12
 
---enough for a round of rolling
-const ROLL_IDLE_HONEY = 5e9
+--a jelly gives one of the six mythic bees this often
+const MYTHIC_ODDS = 0.00004 / 6
 
---- "Focus" when honey is better spent on rolling tadpoles than on the next purchase,
---- "Idle" when there's honey left that nothing in the plan can use yet
-function Plan.ShouldRollMythics(
-	bees: { PlanBee },
-	slots: number,
-	has_mask: boolean,
-	goal: PlanOffer?,
-	idle_honey: number,
-	mode: PlanSpareMode,
-	gifted_left: boolean?
-): ("Focus" | "Idle")?
-	if slots < Plan.SLOTS_BEFORE_GEAR or #Plan.GetSpareBees(bees, mode) == 0 and not gifted_left then
-		return nil
-	end
-
-	const idle: "Idle"? = if idle_honey >= ROLL_IDLE_HONEY then "Idle" else nil
-	if not has_mask then
-		return idle
-	elseif not goal then
-		return "Focus"
-	end
-
-	const tadpoles = count_types(bees)[HIVE_MYTHIC] or 0
-	const worth_it = if tadpoles < Plan.TADPOLES_FOR_SUPPORT then ROLL_BEFORE_COST else ROLL_FULL_COST
-	return if goal.Total > worth_it then "Focus" else idle
+--- Royal jelly for one wanted mythic bee on average
+function Plan.GetMythicJelly(targets: number): number
+	return 1 / (MYTHIC_ODDS * math.max(targets, 1))
 end
 
---- Honey for the next part of the hive, slots first and jelly for the missing tadpoles after that
-function Plan.GetHiveCost(bees: { PlanBee }, slot_cost: number): number
-	if slot_cost > 0 then
-		return slot_cost
+--- Mythic bees that are still missing for a useful account, and for the whole hive
+function Plan.GetMissingMythics(bees: { PlanBee }, rarities: { [string]: string? }): (number, number)
+	const current, main = target, filler
+	if not current or not main then
+		return 0, 0
 	end
-	const tadpoles = count_types(bees)[HIVE_MYTHIC] or 0
-	return math.max(0, Plan.TADPOLES_FOR_SUPPORT - tadpoles) * ROLL_BEFORE_COST
+
+	const counts = count_types(bees)
+	local all, others = 0, 0
+	for name, amount in current.Final do
+		others += amount or 0
+		if rarities[name] == "Mythic" then
+			all += math.max(0, (amount or 0) - (counts[name] or 0))
+		end
+	end
+
+	const wanted = math.max(current.Fillers, current.Slots - others)
+	const owned = counts[main] or 0
+	return math.max(0, current.Fillers - owned), all + math.max(0, wanted - owned)
+end
+
+--a few of them are enough to start with the helpers
+const MYTHICS_FOR_FINAL = 5
+--- The growth hive becomes the final one when it has some mythic bees or nothing left to replace.
+--- It earns more until then, and the mythic bees are good for both.
+function Plan.SetPhase(bees: { PlanBee })
+	const current = target
+	if not current then
+		return
+	end
+
+	const final = current.Final
+	local mythics = 0
+	for _, bee in bees do
+		if bee.Rarity == "Mythic" and (bee.Type == filler or final[bee.Type]) then
+			mythics += 1
+		end
+	end
+
+	const full = #bees >= current.Slots and final ~= current.Growth
+	if full and phase == "Growth" and #Plan.GetSpareBees(bees, "Mythic") == 0 then
+		out_of_spares = true
+	end
+
+	const wanted: PlanPhase = if full and (mythics >= MYTHICS_FOR_FINAL or out_of_spares) then "Final" else "Growth"
+	if wanted ~= phase then
+		load_phase(wanted)
+	end
 end
 
 const GIFT_RANK: { [string]: number? } = { Event = 1, Rare = 2, Epic = 3, Legendary = 4, Mythic = 5 }
@@ -985,13 +1084,13 @@ function Plan.GetGiftOrder(bees: { PlanBee }): { PlanBee }
 		counts[bee.Type] = count
 
 		local rank = (GIFT_RANK[bee.Rarity] or 5) * 10
-		if bee.Type == HIVE_MYTHIC then
+		if bee.Type == filler then
 			rank += 5
 		end
 
 		if has_gifted[bee.Type] then
 			rank += 100
-		elseif bee.Type == HIVE_MYTHIC or bee.Type == "Stubborn" or bee.Type == "Music" then
+		elseif bee.Type == filler or bee.Type == "Tadpole" or bee.Type == "Stubborn" or bee.Type == "Music" then
 			rank = 0
 		end
 
@@ -1314,27 +1413,7 @@ export type PlanCombo = {
 	read Slots: { { read Type: string, read Gifted: boolean?, read DX: number, read DH: number } },
 }
 
---offsets are in half rows, the same way the game measures combos
-const combos: { PlanCombo } = {
-	{
-		Name = "Hyper Pop",
-		Mutation = "Energy",
-		Slots = {
-			{ Type = "Tadpole", Gifted = true, DX = 0, DH = 0 },
-			{ Type = "Stubborn", Gifted = true, DX = 0, DH = 2 },
-			{ Type = "Music", Gifted = true, DX = 1, DH = -1 },
-		},
-	},
-	{
-		Name = "Emboldening Song",
-		Slots = {
-			{ Type = "Buoyant", DX = 0, DH = 0 },
-			{ Type = "Bumble", DX = 0, DH = 2 },
-			{ Type = "Music", DX = 1, DH = -1 },
-		},
-	},
-}
-Plan.Combos = combos
+Plan.Combos = {} :: { PlanCombo }
 
 const function get_height(x: number, y: number): number
 	return if x % 2 == 0 then y * 2 + 1 else y * 2
@@ -1362,7 +1441,7 @@ function Plan.GetComboSwap(bees: { PlanBee }): PlanSwap?
 
 	const used: { [PlanBee]: boolean? } = {}
 
-	for _, combo in combos do
+	for _, combo in Plan.Combos do
 		const function fits(bee: PlanBee, slot: { read Type: string, read Gifted: boolean? }): boolean
 			return bee.Type == slot.Type
 				and not used[bee]
@@ -1484,23 +1563,14 @@ function Plan.ShouldDoAnts(level: number, passes: number, has_quest: boolean): b
 	return has_quest or level >= ANT_LEVEL or passes >= MAX_ANT_PASSES
 end
 
-const STAR_TIERS: { { read Name: string, read Value: number } } = {
-	{ Name = "Bronze", Value = 1.15 },
-	{ Name = "Silver", Value = 1.25 },
-	{ Name = "Gold", Value = 1.35 },
-	{ Name = "Diamond", Value = 1.5 },
-	{ Name = "Supreme", Value = 1.9 },
+const STAR_TIERS: { { read Name: string } } = {
+	{ Name = "Bronze" },
+	{ Name = "Silver" },
+	{ Name = "Gold" },
+	{ Name = "Diamond" },
+	{ Name = "Supreme" },
 }
 Plan.StarTiers = STAR_TIERS
-
---- How much better a star amulet of one tier is, 0 is no amulet
-function Plan.GetStarGain(from: number, to: number): number
-	const old = if from > 0 then STAR_TIERS[from].Value else 1
-	return STAR_TIERS[to].Value / old - 1
-end
-
---- Level worth buying with treats. Up to 6 it costs next to nothing, after that bees level by themselves.
-Plan.CHEAP_LEVEL = 6
 
 export type PlanStage = "Early" | "Mid" | "Late" | "Support"
 
@@ -1515,9 +1585,11 @@ function Plan.GetStage(bees: { PlanBee }, mode: string, has_main: boolean): Plan
 	end
 
 	const average = if count > 0 then levels / count else 0
-	const ready = count >= 45 and average >= Plan.SUPPORT_LEVEL and (counts.Tadpole or 0) >= Plan.TADPOLES_FOR_SUPPORT
+	const supports = target ~= nil and target.Supports
+	const fillers = counts[filler or ""] or 0
+	const ready = count >= Plan.SLOTS_BEFORE_GEAR and average >= Plan.SUPPORT_LEVEL and fillers >= Plan.FILLERS
 
-	if has_main and (mode == "Support" or mode == "Auto" and ready) then
+	if supports and has_main and (mode == "Support" or mode == "Auto" and ready) then
 		return "Support"
 	elseif count < 25 then
 		return "Early"
