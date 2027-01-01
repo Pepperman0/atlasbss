@@ -256,29 +256,41 @@ const function Roll(bee: Plan.PlanBee, targets: { [string]: boolean? }, budget: 
 	return current, used
 end
 
---- Rolls one bee with all royal jelly until it becomes one of `targets`
-const function RollToTypes(bee: Plan.PlanBee, targets: { string }, amount: number): Plan.PlanBee?
-	const data = Remotes.Cache()
-	disable_auto_jelly(data)
+--- Rolls one bee with all royal jelly until it becomes one of `targets`, any mythic stops it too
+const function RollToTypes(bee: Plan.PlanBee, targets: { string }, amount: number, gifted: boolean): Plan.PlanBee?
+	disable_auto_jelly(Remotes.Cache())
 
-	const settings = data.Settings :: { [string]: unknown }
-	const value = table.concat(targets, ",")
-	Remotes.Event.PlayerSettingsEvent(BEE_TYPE_SETTING, value)
-	Remotes.RefreshCache()
+	const wanted: { [string]: boolean | string } = {
+		[BEE_TYPE_SETTING] = table.concat(targets, ","),
+		RollToGifted = gifted,
+		--a rarer bee would stop the roll otherwise
+		RollToBeeTypeStopRarity = "Mythic",
+		RollToBeeTypeIgnoreHigher = false,
+	}
+	for name, value in wanted do
+		Remotes.Event.PlayerSettingsEvent(name, value)
+	end
 
-	--the jelly would be gone after one roll without it
+	--the jelly would be gone after one roll, or stop at the wrong bee, without them
+	const settings = Remotes.RefreshCache().Settings :: { [string]: unknown }
+	const applied = settings[BEE_TYPE_SETTING] == wanted[BEE_TYPE_SETTING]
+		and (settings.RollToGifted == true) == gifted
+		and (not gifted or settings.RollToBeeTypeStopRarity == "Mythic")
+
 	local result: Plan.PlanBee? = nil
-	const applied = (Remotes.Cache().Settings :: { [string]: unknown })[BEE_TYPE_SETTING]
-	if applied == value then
+	if applied then
 		result = UseUntil(bee.X, bee.Y, "RoyalJelly", amount, false)
 		if result then
-			const missed = table.find(targets, result.Type) == nil and result.Rarity ~= "Mythic"
-			leftovers[`{bee.X},{bee.Y}`] = if missed then result.Type else nil
+			const hit = table.find(targets, result.Type) ~= nil and (result.Gifted or not gifted)
+			leftovers[`{bee.X},{bee.Y}`] = if hit or result.Rarity == "Mythic" then nil else result.Type
 		end
 	end
 
-	settings[BEE_TYPE_SETTING] = value
-	disable_auto_jelly(data)
+	--always sent, the cache might not know that they were turned on
+	const current = Remotes.Cache().Settings :: { [string]: unknown }
+	current[BEE_TYPE_SETTING] = true
+	current.RollToGifted = true
+	disable_auto_jelly(Remotes.Cache())
 	Remotes.RefreshCache()
 	return result
 end

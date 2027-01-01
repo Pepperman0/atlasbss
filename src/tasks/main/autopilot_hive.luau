@@ -190,12 +190,42 @@ const function roll_mythics(bees: { Plan.PlanBee }, replaceable: { Plan.PlanBee 
 	const console = assert(State.Console)
 	console.Status(nil, "Rolling", jelly, "royal jelly for", table.concat(targets, ", "))
 
-	const result = Bees.RollToTypes(target, targets, jelly)
+	const result = Bees.RollToTypes(target, targets, jelly, false)
 	if result and table.find(targets, result.Type) then
 		console.Log(target.Type, "Bee became a", `{if result.Gifted then "gifted " else ""}{result.Type} Bee`)
 	elseif not Context.Cancelled and get_amount(Remotes.Cache(), "RoyalJelly") >= jelly then
 		console.Error("Auto-Jelly didn't start")
 		Autopilot.Skip("roll_mythic", FAIL_COOLDOWN)
+	end
+	return true
+end
+
+--- Rolls gifted helpers, one run goes for all of them at once
+const function roll_gifted(bees: { Plan.PlanBee }, data: Types.ClientStatCache): boolean
+	if not Config.autopilot_gift or not Config.autopilot_jelly or Autopilot.IsSkipped("roll_gifted") then
+		return false
+	end
+
+	const targets, average = Plan.GetGiftedTargets(bees, Bees.GetPlannedRarities())
+	const target = if #targets > 0 then Plan.GetGiftedSlot(bees, targets, Autopilot.GetSpareMode()) else nil
+	const jelly = get_amount(data, "RoyalJelly")
+	--outside of rolling the jelly has to be spare, twice the average is enough most of the time
+	const enough = if Autopilot.State.Rolling
+		then jelly >= ROLL_BATCH
+		else (Autopilot.GetSpareItems().RoyalJelly or 0) >= average * 2
+	if not target or not enough then
+		return false
+	end
+
+	const console = assert(State.Console)
+	console.Status(nil, "Rolling", jelly, "royal jelly for a gifted", table.concat(targets, ", "))
+
+	const result = Bees.RollToTypes(target, targets, jelly, true)
+	if result and result.Gifted and table.find(targets, result.Type) then
+		console.Log(target.Type, "Bee became a gifted", result.Type, "Bee")
+	elseif not Context.Cancelled and get_amount(Remotes.Cache(), "RoyalJelly") >= jelly then
+		console.Error("Auto-Jelly didn't start")
+		Autopilot.Skip("roll_gifted", FAIL_COOLDOWN)
 	end
 	return true
 end
@@ -404,6 +434,7 @@ Manager.Add("autopilot_hive", function(): boolean
 		or hatch_events(bees, replaceable, data)
 		or hatch_mythics(bees, spare, replaceable, data)
 		or roll_helpers(bees, spare[1] or get_last_resort(replaceable), data)
+		or roll_gifted(bees, data)
 		or roll_mythics(bees, replaceable, data)
 		or gift(bees)
 		or mutate(bees)

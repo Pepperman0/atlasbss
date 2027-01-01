@@ -184,6 +184,14 @@ const function HasMask(data: Types.ClientStatCache): boolean
 	return mask ~= nil and Shop.Owns(mask, data)
 end
 
+const function can_roll_gifted(bees: { Plan.PlanBee }): boolean
+	if not StateConfig.autopilot_gift then
+		return false
+	end
+	const targets = Plan.GetGiftedTargets(bees, Bees.GetPlannedRarities())
+	return #targets > 0 and Plan.GetGiftedSlot(bees, targets, GetSpareMode()) ~= nil
+end
+
 --- Everything in the inventory the current goal doesn't need
 const function GetSpareItems(): { [string]: number? }
 	const spare: { [string]: number? } = {}
@@ -415,7 +423,15 @@ const function Refresh(force: boolean?)
 	end
 
 	const rolling = if StateConfig.autopilot_jelly and not is_skipped(JELLY)
-		then Plan.ShouldRollMythics(bees, slots, HasMask(data), goal, honey - soon, GetSpareMode())
+		then Plan.ShouldRollMythics(
+			bees,
+			slots,
+			HasMask(data),
+			goal,
+			honey - soon,
+			GetSpareMode(),
+			can_roll_gifted(bees)
+		)
 		else nil
 	if rolling == "Focus" then
 		goal, side = nil, nil

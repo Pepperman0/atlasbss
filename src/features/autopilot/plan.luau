@@ -420,6 +420,55 @@ function Plan.GetMythicTargets(bees: { PlanBee }, rarities: { [string]: string? 
 	return targets
 end
 
+--chance of a jelly to be gifted
+const GIFTED_ODDS = 0.004
+--above this, favorite treats and star treats are the better way
+const MAX_GIFTED_JELLY = 11000
+
+--- Helpers that still need a gifted version and the jelly one of them takes on average.
+--- Returns nothing when only bees are left that are too rare to roll gifted.
+function Plan.GetGiftedTargets(bees: { PlanBee }, rarities: { [string]: string? }): ({ string }, number)
+	const gifted: { [string]: number } = {}
+	for _, bee in bees do
+		if bee.Gifted then
+			gifted[bee.Type] = (gifted[bee.Type] or 0) + 1
+		end
+	end
+
+	const targets: { string } = {}
+	local odds = 0
+	for name, amount in quotas do
+		const chance = JELLY_ODDS[rarities[name] or ""]
+		if chance and (gifted[name] or 0) < (amount or 0) then
+			table.insert(targets, name)
+			odds += chance * GIFTED_ODDS
+		end
+	end
+
+	const jelly = if odds > 0 then math.ceil(1 / odds) else math.huge
+	if jelly > MAX_GIFTED_JELLY then
+		return {}, math.huge
+	end
+
+	table.sort(targets)
+	return targets, jelly
+end
+
+--- Bee to roll over for a gifted helper, a spare one or the ungifted helper itself
+function Plan.GetGiftedSlot(bees: { PlanBee }, targets: { string }, mode: PlanSpareMode): PlanBee?
+	const spare = Plan.GetSpareBees(bees, mode)[1]
+	if spare and spare.Rarity ~= "Mythic" then
+		return spare
+	end
+
+	for _, bee in bees do
+		if table.find(targets, bee.Type) and not is_protected(bee) then
+			return bee
+		end
+	end
+	return nil
+end
+
 Plan.TADPOLES_FOR_SUPPORT = 7
 --a wanted mythic costs about 50b in royal jelly while fuzzy and buoyant bees are missing, 150b after that
 const ROLL_BEFORE_COST = 50e9
@@ -436,9 +485,10 @@ function Plan.ShouldRollMythics(
 	has_mask: boolean,
 	goal: PlanOffer?,
 	idle_honey: number,
-	mode: PlanSpareMode
+	mode: PlanSpareMode,
+	gifted_left: boolean?
 ): ("Focus" | "Idle")?
-	if slots < Plan.SLOTS_BEFORE_GEAR or #Plan.GetSpareBees(bees, mode) == 0 then
+	if slots < Plan.SLOTS_BEFORE_GEAR or #Plan.GetSpareBees(bees, mode) == 0 and not gifted_left then
 		return nil
 	end
 
