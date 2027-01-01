@@ -257,6 +257,9 @@ const function Run(offers: { Plan.PlanOffer }, tickets: number): boolean
 				Remotes.RefreshCache()
 			end
 		end
+	elseif Remotes.Cache().BlenderState then
+		--someone else already ordered something
+		next_try = os.clock() + RETRY_COOLDOWN
 	elseif not Context.Cancelled then
 		console.Error("The blender didn't accept", describe(craft))
 		refused_until[craft.Type] = os.clock() + REFUSED_COOLDOWN

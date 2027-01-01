@@ -107,32 +107,35 @@ if not l then
 local m = l
 	local n= debug.getupvalues(h)
 
-for o = 1, #n do
-		local p = n[o]
-		if typeof(p) == "Instance" and p:IsA"LuaSourceContainer"then
-			debug.setupvalue(h, o, i)
+local o= {}
+
+for p = 1, #n do
+		local q = n[p]
+		if typeof(q) == "Instance" and q:IsA"LuaSourceContainer"then
+			debug.setupvalue(h, p, i)
+			o[p] = q
 		end
 	end
 
-local o, p = pcall(getfenv, 0)
+local p, q = pcall(getfenv, 0)
 	setthreadidentity(2)
 
-local q = table.pack(...)
-	local r = table.pack(pcall(m, k, h, table.unpack(q, 1, q.n)))
+local r = table.pack(...)
+	local s = table.pack(pcall(m, k, h, table.unpack(r, 1, r.n)))
 	setthreadidentity(j)
 
-if o then
-		pcall(setfenv, 0, p)
+if p then
+		pcall(setfenv, 0, q)
 	end
 
-for s = 1, #n do
-		debug.setupvalue(h, s, n[s])
+for t, u in o do
+		debug.setupvalue(h, t, u)
 	end
 
-if not r[1] then
-		error(r[2], 2)
+if not s[1] then
+		error(s[2], 2)
 	end
-	return table.unpack(r, 2, r.n)
+	return table.unpack(s, 2, s.n)
 end
 end a.c=function()local c=a.cache.c if not c then c={c=b()}a.cache.c=c end return c.c end end do local function b()a.b()
 
@@ -10218,7 +10221,7 @@ a.ba(),
 nil,
 }
 end a.bb=function()local ab=a.cache.bb if not ab then ab={c=aa()}a.cache.bb=ab end return ab.c end end do local function aa()
-return "Atlas Autopilot #7"
+return "Atlas Autopilot #8"
 end a.bc=function()local ab=a.cache.bc if not ab then ab={c=aa()}a.cache.bc=ab end return ab.c end end do local function aa()
 const ab = a.ab()
 
@@ -55184,6 +55187,9 @@ if q() == 0 then
 ad.RefreshCache()
 			end
 		end
+	elseif ad.Cache().BlenderState then
+
+k = os.clock() + b
 	elseif not ac.Cancelled then
 		H.Error("The blender didn't accept", v(J))
 		m[J.Type] = os.clock() + j
