@@ -210,7 +210,8 @@ const Targets: { [string]: Target } = {
 		SlotsMax = 45,
 		Level = 9,
 		SupportGear = { "Bubble Wand", "Diamond Mask", "Hasty Guard", "Bomber Guard" },
-		Must = { "Diamond Mask" },
+		--the passive is the whole point, gear is only bought when it pays for itself
+		Must = {},
 		Skip = NEVER,
 		Passives = { "Guiding Star", "Scorching Star" },
 		NeedsPassive = true,

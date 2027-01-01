@@ -53,6 +53,8 @@ const PASSIVE_ROLLS = 6
 const MAX_SLOT_HOURS = 120
 const IDLE_SHARE = 0.5
 const FUTURE_SLOTS = 30
+--how many gifted types the best star amulet needs
+const SUPREME_TYPES = 40
 --hours of blending that other gear may take away from it
 const MAX_OTHER_CRAFTS = 30
 --one in a hundred diamond ones has a passive, and half of those are guiding stars
@@ -286,6 +288,18 @@ const function find_gear(recipes: { [string]: Plan.PlanRecipe? }, state: HiveSta
 	end
 
 	return offers
+end
+
+--- The last types for the best star amulets are event and mythic bees, jelly can't gift those
+const function NeedsTypes(data: Types.ClientStatCache): boolean
+	const types = Remotes.StatTools.GetDiscoveredGiftedTypesCount(data) or 0
+	return types >= TREAT_TYPES and types < SUPREME_TYPES
+end
+
+--- The target is useless without its star amulet passive and doesn't have it yet
+const function NeedsPassive(data: Types.ClientStatCache): boolean
+	const target = GetTarget()
+	return target.NeedsPassive == true and target.Supports and Amulets.GetPassive(data) ~= target.Passives[1]
 end
 
 --- Something that isn't owned yet, even when it's far down the list
@@ -1379,6 +1393,8 @@ return {
 	Skip = Skip,
 	Fail = Fail,
 	GetPlanterQuest = GetPlanterQuest,
+	NeedsTypes = NeedsTypes,
+	NeedsPassive = NeedsPassive,
 	GetOffer = GetOffer,
 	CanDoAnts = CanDoAnts,
 	CanFightMob = CanFightMob,

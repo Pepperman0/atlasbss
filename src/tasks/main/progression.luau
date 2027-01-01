@@ -327,6 +327,7 @@ const function buy_diamond_egg(): boolean
 
 	if
 		Autopilot.State.EventBee
+		or Autopilot.NeedsTypes(data) and Autopilot.NeedsPassive(data)
 		or not egg
 		or not tickets
 		or get_reserved_tickets(data) == 0

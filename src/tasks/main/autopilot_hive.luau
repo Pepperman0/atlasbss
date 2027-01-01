@@ -30,8 +30,6 @@ const MYTHIC_ITEMS = { "GiftedMythic", "Mythic", "MythicJelly" }
 const EVENT_BEES = { "Festive", "Bear", "Digital" }
 const ROLL_BATCH = 1000
 const DISCOVERY_BATCH = 200
-const TREAT_TYPES = 20
-const SUPREME_TYPES = 40
 --one in a hundred causes a mutation on a radioactive bee
 const BITTERBERRY_BATCH = 100
 
@@ -214,6 +212,13 @@ const function hatch_mythics(
 		end
 	end
 
+	--only a better star amulet can have the passive this account is made for, so nothing else gets tickets until then
+	const needs_types = Autopilot.NeedsTypes(data)
+	const can_gift = Config.autopilot_gift and get_amount(data, "StarTreat") == 0 and Plan.GetGiftOrder(bees)[1] ~= nil
+	if needs_types and can_gift and Autopilot.NeedsPassive(data) then
+		return buy_with_tickets("StarTreat", data)
+	end
+
 	--the mask needs five diamond eggs
 	const has_mask = Autopilot.HasMask(data)
 	if has_mask and spare[1] and get_amount(data, "Diamond") > 0 then
@@ -236,10 +241,6 @@ const function hatch_mythics(
 		end
 	end
 
-	const can_gift = Config.autopilot_gift and get_amount(data, "StarTreat") == 0 and Plan.GetGiftOrder(bees)[1] ~= nil
-	--the last types for the supreme star amulet are event and mythic bees, jelly can't gift those
-	const types = Remotes.StatTools.GetDiscoveredGiftedTypesCount(data) or 0
-	const needs_types = types >= TREAT_TYPES and types < SUPREME_TYPES
 	if can_gift and (tadpoles > 0 and gifted == 0 or needs_types or not target) then
 		return buy_with_tickets("StarTreat", data)
 	end
