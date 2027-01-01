@@ -10218,7 +10218,7 @@ a.ba(),
 nil,
 }
 end a.bb=function()local ab=a.cache.bb if not ab then ab={c=aa()}a.cache.bb=ab end return ab.c end end do local function aa()
-return "Atlas Autopilot #5"
+return "Atlas Autopilot #6"
 end a.bc=function()local ab=a.cache.bc if not ab then ab={c=aa()}a.cache.bc=ab end return ab.c end end do local function aa()
 const ab = a.ab()
 
@@ -55743,26 +55743,36 @@ const V= {}
 end
 
 const function V(W, X, Y)
-	const Z= {}
-	const _ = if W then J[W.Name] else nil
-	const am = if X then J[X.Name] else nil
-	if _ then
-		table.insert(Z, _)
-	end
-	if am then
-		table.insert(Z, am)
-	end
+	const Z = af.Cache()
+	const _= {}
+	const am= {}
 
-const an = af.Cache()
-	if (an.UnlockedCells or 25) >= ak.SLOTS_BEFORE_GEAR and (not W or W.Name ~= t) then
-		const ao = b.Find(t)
-		if ao and not b.Owns(ao, an) and b.CanBuy(ao, an) then
-local ap, aq =b.GetCost(ao, an)
-			table.insert(Z, aq)
+const function an(ao)
+		const ap = if ao then J[ao.Name] else nil
+		if ao and ap and not am[ao.Name] then
+			am[ao.Name] = true
+			table.insert(_, ap)
 		end
 	end
 
-A.Reserved = ak.GetReserved(Z, af.Cache().Eggs , Y)
+an(W)
+	an(X)
+
+if not S(Z) then
+		for ao, ap in A.Offers do
+			if ap.Total <= p then
+				an(ap)
+			end
+		end
+
+const ao = if am[t] then nil else b.Find(t)
+		if ao then
+local ap, aq =b.GetCost(ao, Z)
+			table.insert(_, aq)
+		end
+	end
+
+A.Reserved = ak.GetReserved(_, Z.Eggs , Y)
 end
 
 const function am(an, ao)

@@ -230,28 +230,39 @@ const function GetSpareItems(): { [string]: number? }
 	return spare
 end
 
+--- Until the mask is made, everything for the next gear is saved and not only for the goal.
+--- The mask alone needs over 100k treats, so gifting only gets what is really left over.
 const function update_reserved(goal: Plan.PlanOffer?, side: Plan.PlanOffer?, recipes: { [string]: Plan.PlanRecipe? })
+	const data = Remotes.Cache()
 	const list: { { Plan.PlanItem } } = {}
-	const goal_cost = if goal then costs[goal.Name] else nil
-	const side_cost = if side then costs[side.Name] else nil
-	if goal_cost then
-		table.insert(list, goal_cost)
-	end
-	if side_cost then
-		table.insert(list, side_cost)
+	const added: { [string]: boolean? } = {}
+
+	const function add(offer: Plan.PlanOffer?)
+		const cost = if offer then costs[offer.Name] else nil
+		if offer and cost and not added[offer.Name] then
+			added[offer.Name] = true
+			table.insert(list, cost)
+		end
 	end
 
-	--the mask needs over 100k treats, gifting would slow it down a lot
-	const data = Remotes.Cache()
-	if (data.UnlockedCells or 25) >= Plan.SLOTS_BEFORE_GEAR and (not goal or goal.Name ~= MASK) then
-		const mask = Shop.Find(MASK)
-		if mask and not Shop.Owns(mask, data) and Shop.CanBuy(mask, data) then
+	add(goal)
+	add(side)
+
+	if not HasMask(data) then
+		for _, offer in Autopilot.Offers do
+			if offer.Total <= MAX_IDLE_RESERVE then
+				add(offer)
+			end
+		end
+
+		const mask = if added[MASK] then nil else Shop.Find(MASK)
+		if mask then
 			const _, items = Shop.GetCost(mask, data)
 			table.insert(list, items)
 		end
 	end
 
-	Autopilot.Reserved = Plan.GetReserved(list, Remotes.Cache().Eggs :: { [string]: number? }, recipes)
+	Autopilot.Reserved = Plan.GetReserved(list, data.Eggs :: { [string]: number? }, recipes)
 end
 
 --- Quests decide what the wind shrine gets, spare treats are used when there's no quest
