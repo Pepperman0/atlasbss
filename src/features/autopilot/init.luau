@@ -272,7 +272,7 @@ const function find_gear(recipes: { [string]: Plan.PlanRecipe? }, state: HiveSta
 
 	for _, gear in Plan.Gear do
 		const item = Shop.Find(gear.Name)
-		if not item or is_skipped(gear.Name) or not Shop.CanBuy(item, data) then
+		if not item or is_skipped(gear.Name) or not Shop.CanBuy(item, data) or not Shop.CanReach(item, data) then
 			skip[gear.Name] = true
 		end
 	end

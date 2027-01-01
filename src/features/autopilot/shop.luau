@@ -35,6 +35,24 @@ const shop_spots: { [string]: Vector3? } = {
 	["Petal Shop"] = Shops["Petal Shop"],
 }
 
+--bees for the zone a shop is in, a shop that isn't here is tried without a check
+const SHOP_BEES: { [string]: number? } = {
+	ProShop = 10,
+	BlueHQ = 15,
+	RedHQ = 15,
+	Mountaintop = 25,
+	CoconutShop = 35,
+	["Petal Shop"] = 35,
+}
+const SHOP_GATES: { [string]: string? } = {
+	BlueHQ = "Blue HQ Gate",
+	RedHQ = "Red HQ Gate_2",
+	DapperPlanterShop = "Dapper Shop",
+	BadgeBearersGuild = "Badge Build Gate",
+	MasterRoomShop = "Master Room Gate",
+}
+const gate_reqs: { [string]: { Types.StatReq }? } = {}
+
 export type ShopItem = {
 	Name: string,
 	Shop: Instance,
@@ -110,6 +128,33 @@ const function CanBuy(item: ShopItem, data: Types.ClientStatCache): boolean
 
 	const reqs = Remotes.CallPackage("PurchaseRequirements", item.Pack, data)
 	return type(reqs) ~= "table" or Remotes.StatTools.CheckReqs(data, reqs)
+end
+
+--- False when a gate is still in the way. Saving for something behind it would only waste time.
+const function CanReach(item: ShopItem, data: Types.ClientStatCache): boolean
+	const shop = item.Shop.Name
+	if (Remotes.StatTools.CountBees() or 0) < (SHOP_BEES[shop] or 0) then
+		return false
+	end
+
+	const name = SHOP_GATES[shop]
+	if not name then
+		return true
+	end
+
+	const gates = workspace:FindFirstChild("Gates")
+	const gate = if gates then gates:FindFirstChild(name) else nil
+	const module = if gate then gate:FindFirstChild("Requirements") else nil
+	if not module then
+		return true
+	end
+
+	const reqs = gate_reqs[name] or require(module) :: { Types.StatReq }
+	gate_reqs[name] = reqs
+
+	--the character may wear something else than what the gate checks, so an error counts as open
+	const ok, open = pcall(Remotes.StatTools.CheckReqs, data, reqs)
+	return not ok or open ~= false
 end
 
 --- Honey and ingredients for `amount` of an item, nil when it isn't for sale
@@ -276,6 +321,7 @@ return {
 	Find = Find,
 	Owns = Owns,
 	CanBuy = CanBuy,
+	CanReach = CanReach,
 	GetCost = GetCost,
 	GetTicketPrice = GetTicketPrice,
 	GetHoney = GetHoney,

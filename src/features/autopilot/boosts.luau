@@ -4,6 +4,7 @@ const State = require("@s/state")
 const Remotes = require("@s/remotes")
 const Field = require("@s/movement/field")
 const Plan = require("@s/features/autopilot/plan")
+const Health = require("@s/features/autopilot/health")
 const Report = require("@s/features/autopilot/report")
 
 --the server needs a moment to take the item
@@ -29,6 +30,10 @@ end
 
 --- Uses one item. `spare` is what no goal needs, `income` the honey per hour. Returns true when something was used.
 const function Use(field: string?, is_boosted: boolean, spare: { [string]: number? }, income: number): boolean
+	if Health.IsDisabled("boosts") then
+		return false
+	end
+
 	const root = State.Root
 	if not field or State.FarmingFieldName ~= field or not root or Field.Find(root.Position) ~= field then
 		return false

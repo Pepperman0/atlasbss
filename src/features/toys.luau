@@ -112,8 +112,20 @@ const function get_printer_egg(data: Types.ClientStatCache): string?
 	return nil
 end
 
+--- The shower needs three discovered mythic bee types, without them it would only be a walk for nothing
+const function can_summon_meteors(toy: Instance, data: Types.ClientStatCache): boolean
+	const module = toy:FindFirstChild("Requirements")
+	if not module then
+		return true
+	end
+	const ok, met = pcall(Remotes.StatTools.CheckReqs, data, require(module) :: { Types.StatReq })
+	return not ok or met
+end
+
 const function GetCooldown(name: string, toy: Instance, data: Types.ClientStatCache): number
-	if not checks(name, data) or name == "Glue Dispenser" and (data.Eggs.Gumdrops or 0) <= 0 then
+	if name == "Mythic Meteor Shower" and not can_summon_meteors(toy, data) then
+		return 300
+	elseif not checks(name, data) or name == "Glue Dispenser" and (data.Eggs.Gumdrops or 0) <= 0 then
 		return 30
 	end
 

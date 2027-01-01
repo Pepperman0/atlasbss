@@ -93,6 +93,8 @@ const always_on = {
 	"windshrine",
 	"honeystorm",
 	"sprout_summoner",
+	--free once a day after three mythic bee types
+	"meteor",
 	"dispenser_blueberry",
 	"dispenser_honey",
 	"dispenser_strawberry",
@@ -241,6 +243,7 @@ return function(
 				"windshrine",
 				"honeystorm",
 				"sprout_summoner",
+				"meteor",
 				"memorymatch_basic",
 				"memorymatch_mega",
 				"memorymatch_night",

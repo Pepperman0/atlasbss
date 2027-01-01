@@ -27,7 +27,7 @@ type Check = {
 const checks: { Check } = {
 	{ Key = "shop", Name = "Buying", Events = { "ItemPackageEvent" } },
 	{ Key = "hatch", Name = "Hatching and feeding", Events = { "ConstructHiveCellFromEgg" }, Items = { "RoyalJelly" } },
-	{ Key = "roll_mythic", Name = "Tadpole rolls", Events = { "PlayerSettingsEvent", "AutoJellyCancel" } },
+	{ Key = "roll_mythic", Name = "Mythic rolls", Events = { "PlayerSettingsEvent", "AutoJellyCancel" } },
 	{ Key = "roll_gifted", Name = "Gifted rolls", Events = { "PlayerSettingsEvent", "AutoJellyCancel" } },
 	{ Key = "gift", Name = "Gifting", Events = { "AutoJellyCancel" }, Items = { "StarTreat", "Blueberry" } },
 	{
@@ -38,6 +38,7 @@ const checks: { Check } = {
 	},
 	{ Key = "beequip", Name = "Beequips", Events = { "BeequipEvent" } },
 	{ Key = "swap", Name = "Combos", Events = { "SwapHiveSlots" }, Items = { "Slot-Swapper" } },
+	{ Key = "boosts", Name = "Boost items", Events = { "PlayerActivesCommand" } },
 	{ Key = "blender", Name = "Blender", Events = { "BlenderCommand" }, Toy = "Blender" },
 	{ Key = "Nectar Condenser", Name = "Vials", Events = { "NectarCondenser" }, Toy = "Nectar Condenser" },
 	{
