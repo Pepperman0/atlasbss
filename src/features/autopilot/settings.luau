@@ -150,8 +150,25 @@ const always_off = {
 	"rbc_enabled",
 }
 
+--names in the bosses dropdown and the setting of each
+const BOSSES: { [string]: string } = {
+	["King Beetle"] = "king_beetle",
+	["Tunnel Bear"] = "tunnel_bear",
+	["Ant Challenge"] = "ant",
+	["Vicious Bee"] = "vicious",
+	["Mondo Chick"] = "mondo",
+	["Coconut Crab"] = "crab",
+	["Windy Bee"] = "windy",
+	Snowbear = "snowbear",
+}
+
 --- Every setting autopilot controls in a stage, `level` is the average bee level
-return function(stage: Plan.PlanStage, level: number, main: string): { [string]: Types.ConfigValue }
+return function(
+	stage: Plan.PlanStage,
+	level: number,
+	main: string,
+	bosses: { [string]: boolean? }
+): { [string]: Types.ConfigValue }
 	const settings: { [string]: Types.ConfigValue } = {}
 
 	for _, id in always_on do
@@ -189,6 +206,12 @@ return function(stage: Plan.PlanStage, level: number, main: string): { [string]:
 	settings.crab = level >= 11
 	settings.windy = level >= 12
 	settings.snowbear = IsBeesmas and level >= 9
+
+	for name, id in BOSSES do
+		if not bosses[name] then
+			settings[id] = false
+		end
+	end
 
 	settings.follow = "None"
 

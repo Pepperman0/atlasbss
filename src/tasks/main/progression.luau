@@ -395,5 +395,9 @@ Config.OnChange("autopilot", refresh)
 Config.OnChange("autopilot_mode", refresh)
 Config.OnChange("autopilot_main", refresh)
 Config.OnChange("autopilot_dry", refresh)
+Config.OnChange("autopilot_bosses", function()
+	--applies the settings again
+	Autopilot.Reset()
+end)
 
 return nil

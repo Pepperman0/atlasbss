@@ -460,7 +460,7 @@ const function apply_settings(stage: Plan.PlanStage, level: number)
 	end
 
 	applied = key
-	for id, value in GetSettings(stage, level, main) do
+	for id, value in GetSettings(stage, level, main, StateConfig.autopilot_bosses) do
 		if Config.Defaults[id] ~= nil or id == "follow" then
 			Config.Set(id, value)
 		end

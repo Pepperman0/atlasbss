@@ -11,6 +11,34 @@ return UI.Tab("Autopilot", "rbxassetid://10723407389", {
 		}),
 		UI.Dropdown("Mode", "autopilot_mode", { "Auto", "Grow", "Support" }, "Auto", { Width = 200 }),
 		UI.TextBox("Main Account (username)", "autopilot_main", "", { Width = 200 }),
+		UI.Dropdown(
+			"Bosses To Fight",
+			"autopilot_bosses",
+			{
+				"King Beetle",
+				"Tunnel Bear",
+				"Ant Challenge",
+				"Vicious Bee",
+				"Mondo Chick",
+				"Coconut Crab",
+				"Windy Bee",
+				"Snowbear",
+			},
+			{
+				["King Beetle"] = true,
+				["Tunnel Bear"] = true,
+				["Ant Challenge"] = true,
+				["Vicious Bee"] = true,
+				["Mondo Chick"] = true,
+				["Coconut Crab"] = true,
+				["Windy Bee"] = true,
+				Snowbear = true,
+			},
+			{
+				Multiple = true,
+				Width = 250,
+			}
+		),
 		UI.Switch("Roll Spare Bees With Royal Jelly", "autopilot_jelly", true, {
 			Tooltip = "Turns spare bees into missing helpers, and into tadpoles after the Diamond Mask and 45 slots.",
 		}),

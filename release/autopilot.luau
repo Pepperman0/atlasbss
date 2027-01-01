@@ -8827,6 +8827,34 @@ return ab.Tab("Autopilot", "rbxassetid://10723407389", {
 		}),
 		ab.Dropdown("Mode", "autopilot_mode", { "Auto", "Grow", "Support" }, "Auto", { Width = 200 }),
 		ab.TextBox("Main Account (username)", "autopilot_main", "", { Width = 200 }),
+		ab.Dropdown(
+			"Bosses To Fight",
+			"autopilot_bosses",
+			{
+				"King Beetle",
+				"Tunnel Bear",
+				"Ant Challenge",
+				"Vicious Bee",
+				"Mondo Chick",
+				"Coconut Crab",
+				"Windy Bee",
+				"Snowbear",
+			},
+			{
+				["King Beetle"] = true,
+				["Tunnel Bear"] = true,
+				["Ant Challenge"] = true,
+				["Vicious Bee"] = true,
+				["Mondo Chick"] = true,
+				["Coconut Crab"] = true,
+				["Windy Bee"] = true,
+				Snowbear = true,
+			},
+			{
+				Multiple = true,
+				Width = 250,
+			}
+		),
 		ab.Switch("Roll Spare Bees With Royal Jelly", "autopilot_jelly", true, {
 			Tooltip = "Turns spare bees into missing helpers, and into tadpoles after the Diamond Mask and 45 slots.",
 		}),
@@ -10190,7 +10218,7 @@ a.ba(),
 nil,
 }
 end a.bb=function()local ab=a.cache.bb if not ab then ab={c=aa()}a.cache.bb=ab end return ab.c end end do local function aa()
-return "Atlas Autopilot #4"
+return "Atlas Autopilot #5"
 end a.bc=function()local ab=a.cache.bc if not ab then ab={c=aa()}a.cache.bc=ab end return ab.c end end do local function aa()
 const ab = a.ab()
 
@@ -55232,50 +55260,72 @@ const ak = {
 	"rbc_enabled",
 }
 
-return function(al, b, c)
-const d= {}
+const al= {
+	["King Beetle"] = "king_beetle",
+	["Tunnel Bear"] = "tunnel_bear",
+	["Ant Challenge"] = "ant",
+	["Vicious Bee"] = "vicious",
+	["Mondo Chick"] = "mondo",
+	["Coconut Crab"] = "crab",
+	["Windy Bee"] = "windy",
+	Snowbear = "snowbear",
+}
 
-for e, f in ai do
-		d[f] = true
+return function(
+	b,
+	c,
+	d,
+	e
+)
+const f= {}
+
+for g, h in ai do
+		f[h] = true
 	end
-	for e, f in aj do
-		d[f] = ad
+	for g, h in aj do
+		f[h] = ad
 	end
-	for e, f in ak do
-		d[f] = false
+	for g, h in ak do
+		f[h] = false
 	end
 
-d.quest_claim = table.clone(ah)
-	d.quest_allowed_planters = ag(af)
-	d.quest_goo_method = "Passive"
+f.quest_claim = table.clone(ah)
+	f.quest_allowed_planters = ag(af)
+	f.quest_goo_method = "Passive"
 
-d.planters_method = "Nectar"
-	d.planters_nectar_preset = "Blue"
-	d.planters_nectar_harvest_at = 100
-	d.planters_nectar_allowed_planters = ag(ae)
+f.planters_method = "Nectar"
+	f.planters_nectar_preset = "Blue"
+	f.planters_nectar_harvest_at = 100
+	f.planters_nectar_allowed_planters = ag(ae)
 
-d.boosters_allowed = { ["Blue Field Booster"] = true }
-	d.convert_balloon_at = 45
-	d.sprouts_plant = false
+f.boosters_allowed = { ["Blue Field Booster"] = true }
+	f.convert_balloon_at = 45
+	f.sprouts_plant = false
 
-const e = al ~= "Early"
-	d.king_beetle = e
-	d.tunnel_bear = e and b >= 7
-	d.ant = e
-	d.vicious = e
-	d.vicious_max = math.clamp(math.floor(b) + 1, 1, 12)
-	d.mondo = e and b >= 8
-	d.mondo_loot = e
-	d.crab = b >= 11
-	d.windy = b >= 12
-	d.snowbear = ad and b >= 9
+const g = b ~= "Early"
+	f.king_beetle = g
+	f.tunnel_bear = g and c >= 7
+	f.ant = g
+	f.vicious = g
+	f.vicious_max = math.clamp(math.floor(c) + 1, 1, 12)
+	f.mondo = g and c >= 8
+	f.mondo_loot = g
+	f.crab = c >= 11
+	f.windy = c >= 12
+	f.snowbear = ad and c >= 9
 
-d.follow = "None"
+for h, i in al do
+		if not e[h] then
+			f[i] = false
+		end
+	end
 
-if al == "Support" then
+f.follow = "None"
 
-d.follow = c
-		for f, g in
+if b == "Support" then
+
+f.follow = d
+		for h, i in
 			{
 				"quest_enabled",
 				"ladybug",
@@ -55305,11 +55355,11 @@ d.follow = c
 				"memorymatch_winter",
 			}
 		do
-			d[g] = false
+			f[i] = false
 		end
 	end
 
-return d
+return f
 end
 end a.cI=function()local ab=a.cache.cI if not ab then ab={c=aa()}a.cache.cI=ab end return ab.c end end do local function aa()
 const ab = a.f()
@@ -55915,7 +55965,7 @@ const function at(au, av)
 	end
 
 D = ax
-	for ay, az in d(au, av, aw) do
+	for ay, az in d(au, av, aw, ae.autopilot_bosses) do
 		if ad.Defaults[ay] ~= nil or ay == "follow" then
 			ad.Set(ay, az)
 		end
@@ -59688,6 +59738,10 @@ ad.OnChange("autopilot", m)
 ad.OnChange("autopilot_mode", m)
 ad.OnChange("autopilot_main", m)
 ad.OnChange("autopilot_dry", m)
+ad.OnChange("autopilot_bosses", function()
+
+aq.Reset()
+end)
 
 return nil
 end a.c9=function()local ab=a.cache.c9 if not ab then ab={c=aa()}a.cache.c9=ab end return ab.c end end do local function aa()
