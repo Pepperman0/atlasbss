@@ -24,6 +24,7 @@ return {
 		"hidden_stickers",
 		"quests_priority",
 		"ant_challenge",
+		"snowbear",
 		"toys",
 		"dapper_shop",
 		"nectar_condenser",
