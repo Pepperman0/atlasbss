@@ -18,7 +18,13 @@ const ROLL_COOLDOWN = 1800
 const SWAP_COOLDOWN = 300
 
 --for empty slots, diamond eggs are needed for the mask and star eggs are better on a full hive
-const EMPTY_SLOT_EGGS = { "Mythic", "Gold", "Silver", "Basic" }
+const EMPTY_SLOT_EGGS = { "Mythic", "GiftedDiamond", "GiftedGold", "GiftedSilver", "Gold", "Silver", "Basic" }
+--a gifted bee is worth more than any spare one, and every new type counts for the star amulet
+const GIFTED_EGGS = { "GiftedDiamond", "GiftedGold", "GiftedSilver" }
+const STAR_EGG = "Star"
+const STAR_JELLY = "StarJelly"
+--types to collect with star jelly, the gold star amulet needs as many
+const STAR_JELLY_TYPES = 20
 --always a mythic bee, so worth replacing a spare bee for
 const MYTHIC_ITEMS = { "GiftedMythic", "Mythic", "MythicJelly" }
 const EVENT_BEES = { "Festive", "Bear", "Digital" }
@@ -70,21 +76,8 @@ const function fill_slot(bees: { Plan.PlanBee }, data: Types.ClientStatCache): b
 			return use(x, y, egg)
 		end
 	end
-
-	const item = if Autopilot.IsSkipped("Basic") then nil else Shop.Find("Basic")
-	const price = if item then Shop.GetCost(item, data, 1) else nil
-	if not item or not price or price > Shop.GetHoney() then
-		return false
-	end
-
-	if Report.Dry("buy Basic", "buy a Basic Egg for an empty slot") then
-		return false
-	end
-
-	if not Shop.Buy(item, 1) and not Context.Cancelled then
-		Autopilot.Fail("Basic")
-	end
-	return true
+	--basic eggs are bought by the plan, together with everything else
+	return false
 end
 
 --- Buys an egg or treat that only costs tickets
@@ -133,14 +126,26 @@ const function buy_event(name: string, data: Types.ClientStatCache): boolean
 	return true
 end
 
---- Event bees of the plan, there can only be one of each
+--- Event bees of the plan, there can only be one of each. The first ones go into an empty slot when there is one.
 const function hatch_events(bees: { Plan.PlanBee }, spare: { Plan.PlanBee }, data: Types.ClientStatCache): boolean
-	const target = spare[1]
-	if not target then
+	const empty_x, empty_y = Plan.GetEmptySlot(bees, data.UnlockedCells or 25)
+	const target = if empty_x then nil else spare[1]
+	const x, y = if target then target.X else empty_x, if target then target.Y else empty_y
+	if not x or not y then
 		return false
 	end
 
-	for _, name in EVENT_BEES do
+	const first = Autopilot.State.EventBee
+	const names = table.clone(EVENT_BEES)
+	if first then
+		const index = table.find(names, first)
+		if index then
+			table.remove(names, index)
+		end
+		table.insert(names, 1, first)
+	end
+
+	for _, name in names do
 		local owned = false
 		for _, bee in bees do
 			owned = owned or bee.Type == name
@@ -151,13 +156,42 @@ const function hatch_events(bees: { Plan.PlanBee }, spare: { Plan.PlanBee }, dat
 
 		for _, item in { `Gifted{name}Bee`, `{name}Bee` } do
 			if get_amount(data, item) > 0 then
-				return use(target.X, target.Y, item, target)
+				return use(x, y, item, target)
 			end
 		end
 
-		if buy_event(`{name}Bee`, data) then
+		if name == first and buy_with_tickets(`{name}Bee`, data) or buy_event(`{name}Bee`, data) then
 			return true
 		end
+	end
+	return false
+end
+
+const function hatch_gifted(
+	bees: { Plan.PlanBee },
+	spare: { Plan.PlanBee },
+	replaceable: { Plan.PlanBee },
+	data: Types.ClientStatCache
+): boolean
+	const target = spare[1]
+	if target then
+		for _, egg in GIFTED_EGGS do
+			if get_amount(data, egg) > 0 then
+				return use(target.X, target.Y, egg, target)
+			end
+		end
+
+		--gear and quests keep what they need, GetSpareItems leaves that out
+		const types = Remotes.StatTools.GetDiscoveredGiftedTypesCount(data) or 0
+		if types < STAR_JELLY_TYPES and (Autopilot.GetSpareItems()[STAR_JELLY] or 0) >= 1 then
+			return use(target.X, target.Y, STAR_JELLY, target)
+		end
+	end
+
+	--every star egg gives a gifted type the hive doesn't have, so they have to be mythic once the others are there
+	const last = replaceable[1]
+	if last and get_amount(data, STAR_EGG) > 0 and Plan.GetMissingGifted(bees, Remotes.GetBeeRarities()) == 0 then
+		return use(last.X, last.Y, STAR_EGG, last)
 	end
 	return false
 end
@@ -182,6 +216,11 @@ const function hatch_mythics(
 	if has_mask and spare[1] and get_amount(data, "Diamond") > 0 then
 		return use(spare[1].X, spare[1].Y, "Diamond", spare[1])
 	elseif not has_mask and get_amount(data, "Diamond") < 5 then
+		return false
+	end
+
+	--tickets go to the event bee first
+	if Autopilot.State.EventBee then
 		return false
 	end
 
@@ -392,14 +431,9 @@ const function roll_helpers(bees: { Plan.PlanBee }, target: Plan.PlanBee?, data:
 		return false
 	end
 
-	--helpers can wait when the gear needs the jelly and honey can't replace it
-	const goal = Autopilot.State.Goal
-	if goal and (goal.Needs.Raw.RoyalJelly or 0) > 0 and goal.Total > Shop.GetHoney() then
-		return false
-	end
-
 	const targets, budget = Plan.GetJellyTargets(bees, Bees.GetPlannedRarities())
-	if not next(targets) or get_amount(data, "RoyalJelly") < budget then
+	--jelly that was bought for gear would have to be bought again
+	if not next(targets) or get_amount(data, "RoyalJelly") - Autopilot.State.Jelly < budget then
 		return false
 	end
 
@@ -490,11 +524,13 @@ Manager.Add("autopilot_hive", function(): boolean
 		end
 	end
 
+	Plan.SetPhase(#bees)
 	const spare = Plan.GetSpareBees(bees)
 	const replaceable = Plan.GetSpareBees(bees, Autopilot.GetSpareMode())
 	if
 		fill_slot(bees, data)
 		or hatch_events(bees, replaceable, data)
+		or hatch_gifted(bees, spare, replaceable, data)
 		or hatch_mythics(bees, spare, replaceable, data)
 		or roll_helpers(bees, spare[1] or get_last_resort(replaceable), data)
 		or roll_gifted(bees, data)

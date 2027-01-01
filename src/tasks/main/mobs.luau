@@ -62,7 +62,7 @@ const function get_enabled(): { [string]: boolean? }
 		for _, quest in Quests.State.Priority do
 			const id = if quest.MonsterType then MobSettings[quest.MonsterType] else nil
 
-			if id then
+			if id and Autopilot.CanFightMob(id) then
 				enabled[id] = true
 			end
 		end

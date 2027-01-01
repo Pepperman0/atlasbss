@@ -11,6 +11,7 @@ const Player = Services.LocalPlayer
 const WaitWhile = Services.WaitWhile
 
 const Remotes = require("@s/remotes")
+const Autopilot = require("@s/features/autopilot")
 const Dodge = require("@s/features/dodge")
 const Materials = require("@s/features/materials").Run
 const Field = require("@s/movement/field")
@@ -334,6 +335,10 @@ Manager.Add("ant_challenge", function(): boolean
 	end
 
 	next_try = os.clock() + RETRY_COOLDOWN
+
+	if not Autopilot.CanDoAnts(get_passes()) then
+		return true
+	end
 
 	if get_passes() == 0 and not (StateConfig.ant_buy_pass and buy_pass()) then
 		return not Context.Cancelled

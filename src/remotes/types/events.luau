@@ -35,6 +35,7 @@ export type Events = {
 	WindShrineTrigger: () -> (),
 	NectarCondenser: (nectar: string) -> (),
 	BadgeEvent: (action: "Collect", name: string) -> (),
+	PromoCodeEvent: (code: string) -> (),
 
 	-- RemoteFunctions
 	WindShrineDonation: (item: string, amount: number) -> (),

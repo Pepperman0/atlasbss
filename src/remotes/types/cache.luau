@@ -7,6 +7,7 @@ export type CacheTotals = {
 	QuestPoolCounts: { [string]: number },
 	SharedJellyBeans: number?,
 	Purchases: { Eggs: CacheNumberMap, HiveSlots: number? },
+	ToyUses: CacheNumberMap?,
 }
 
 export type HiveBalloonData = {

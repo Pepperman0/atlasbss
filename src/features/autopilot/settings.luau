@@ -74,14 +74,6 @@ const always_on = {
 	"quest_honeybee",
 	"quest_polarbear",
 
-	--bug runs
-	"ladybug",
-	"beetle",
-	"spider",
-	"mantis",
-	"scorpion",
-	"werewolf",
-
 	--planters
 	"planters_enabled",
 	"planters_nectar_harvest_at_percentage",
@@ -162,12 +154,16 @@ const BOSSES: { [string]: string } = {
 	Snowbear = "snowbear",
 }
 
+const MOBS = { "ladybug", "beetle", "spider", "mantis", "scorpion", "werewolf" }
+
 --- Every setting autopilot controls in a stage, `level` is the average bee level
 return function(
 	stage: Plan.PlanStage,
 	level: number,
+	bees: number,
 	main: string,
-	bosses: { [string]: boolean? }
+	bosses: { [string]: boolean? },
+	learned: { [string]: number? }
 ): { [string]: Types.ConfigValue }
 	const settings: { [string]: Types.ConfigValue } = {}
 
@@ -194,18 +190,18 @@ return function(
 	settings.convert_balloon_at = 45
 	settings.sprouts_plant = false
 
-	--a bee swarm a bit under the boss level still wins with kiting
-	const mid = stage ~= "Early"
-	settings.king_beetle = mid
-	settings.tunnel_bear = mid and level >= 7
-	settings.ant = mid
-	settings.vicious = mid
-	settings.vicious_max = math.clamp(math.floor(level) + 1, 1, 12)
-	settings.mondo = mid and level >= 8
-	settings.mondo_loot = mid
-	settings.crab = level >= 11
-	settings.windy = level >= 12
-	settings.snowbear = IsBeesmas and level >= 9
+	for _, id in MOBS do
+		settings[id] = Plan.CanFight(id, level, bees, learned)
+	end
+	for _, id in BOSSES do
+		settings[id] = Plan.CanFight(id, level, bees, learned)
+	end
+
+	--passes are checked before every challenge
+	settings.ant = stage ~= "Early"
+	settings.vicious_max = math.clamp(math.floor(level), 1, 12)
+	settings.mondo_loot = stage ~= "Early"
+	settings.snowbear = settings.snowbear and IsBeesmas
 
 	for name, id in BOSSES do
 		if not bosses[name] then

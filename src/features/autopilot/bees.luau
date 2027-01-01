@@ -147,7 +147,7 @@ const function Use(x: number, y: number, item: string): Plan.PlanBee?
 		return nil
 	end
 
-	if item == "RoyalJelly" then
+	if item == "RoyalJelly" or item == "StarJelly" then
 		disable_auto_jelly(Remotes.Cache())
 	else
 		leftovers[`{x},{y}`] = nil

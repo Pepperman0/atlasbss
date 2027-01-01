@@ -181,6 +181,17 @@ const function GetBeeRarity(name: string): string?
 	return if type(bee) == "table" then bee.Rarity else nil
 end
 
+--- Every type that eggs can give, with its rarity
+const function GetBeeRarities(): { [string]: string? }
+	const rarities: { [string]: string? } = {}
+	for name, bee in SecureCall(BeeTypes.GetTypes, ReplicatedStorage.BeeTypes, BeeTypes) :: any do
+		if type(name) == "string" and type(bee) == "table" and not bee.Hidden then
+			rarities[name] = bee.Rarity
+		end
+	end
+	return rarities
+end
+
 --- Treat with a chance to gift the bee, nil for event bees
 const function GetFavoriteTreat(name: string): string?
 	const bee = SecureCall(BeeTypes.Get, ReplicatedStorage.BeeTypes, BeeTypes, name)
@@ -233,6 +244,7 @@ return {
 	RefreshCache = RefreshCache,
 	CallPackage = CallPackage,
 	GetBeeRarity = GetBeeRarity,
+	GetBeeRarities = GetBeeRarities,
 	GetMutationGroup = GetMutationGroup,
 	GetFavoriteTreat = GetFavoriteTreat,
 	CanEquipBeequip = CanEquipBeequip,

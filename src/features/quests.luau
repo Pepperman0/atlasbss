@@ -18,6 +18,7 @@ export type QuestData = {
 	Progress: { number }?,
 	Amount: number?,
 	NPC: string?,
+	Repeatable: boolean?,
 	Field: string?,
 	Color: string?,
 	Type2: string?,
@@ -139,8 +140,23 @@ const function is_current(quest: QuestData): boolean
 	return current ~= nil and quest.Title == current.Title and quest.Description == current.Description
 end
 
+--quests that only come once give eggs, jelly and translators, the repeatable ones mostly honey
+const CHAINS: { [string]: number? } = {
+	["Black Bear"] = 8,
+	["Mother Bear"] = 8,
+	["Panda Bear"] = 8,
+	["Science Bear"] = 8,
+	["Dapper Bear"] = 6,
+	Onett = 6,
+	["Spirit Bear"] = 6,
+}
+
 const function get_score(quest: QuestData): number
 	local score = 0
+
+	if StateConfig.autopilot and quest.NPC and not quest.Repeatable then
+		score += CHAINS[quest.NPC] or 0
+	end
 
 	if quest.Type == "Duped" then
 		score += 20
@@ -252,6 +268,8 @@ const function Refresh()
 						Title = display_name or quest_data.Name,
 						Description = description,
 						Theme = quest_data.Theme,
+						NPC = quest_data.NPC,
+						Repeatable = quest_data.Repeatable,
 					}
 
 					if quest_type == "Farm" or quest_type == "Goo" then
@@ -280,7 +298,6 @@ const function Refresh()
 						end
 
 						quest.Amount = amount
-						quest.NPC = quest_data.NPC
 
 						if is_zone then
 							quest.Type2 = "Field"
@@ -297,7 +314,6 @@ const function Refresh()
 							continue
 						end
 
-						quest.NPC = quest_data.NPC
 						quest.Field = field
 						table.insert(list, quest)
 					elseif quest_type == "Petals" then
@@ -309,11 +325,9 @@ const function Refresh()
 
 						if field and FieldNames[field] then
 							quest.Field = field
-							quest.NPC = quest_data.NPC
 							table.insert(list, quest)
 						elseif not field and color then
 							quest.Color = color
-							quest.NPC = quest_data.NPC
 							table.insert(list, quest)
 						end
 					elseif quest_type == "Items" and string.find(quest.Description, "Feed", 1, true) then
@@ -371,6 +385,16 @@ const function Refresh()
 
 	last_refresh = os.clock()
 	table.sort(list, compare)
+
+	if StateConfig.autopilot then
+		const order: { [QuestData]: number } = {}
+		for i, quest in priority do
+			order[quest] = i - get_score(quest) * 1000
+		end
+		table.sort(priority, function(a, b)
+			return order[a] < order[b]
+		end)
+	end
 
 	--nectar last
 	table.sort(planters, function(a, b)

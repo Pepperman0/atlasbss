@@ -40,7 +40,7 @@ return UI.Tab("Autopilot", "rbxassetid://10723407389", {
 			}
 		),
 		UI.Switch("Roll Spare Bees With Royal Jelly", "autopilot_jelly", true, {
-			Tooltip = "Turns spare bees into missing helpers, and into tadpoles after the Diamond Mask and 45 slots.",
+			Tooltip = "Turns spare bees into ones the hive needs, and into tadpoles after the Diamond Mask and 45 slots.",
 		}),
 		UI.Switch("Gift Bees", "autopilot_gift", true, {
 			Tooltip = "Feeds spare favorite treats until a bee is gifted and uses star treats.",

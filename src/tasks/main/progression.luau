@@ -26,6 +26,9 @@ const Health = require("@s/features/autopilot/health")
 const Rates = require("@s/features/autopilot/rates")
 const Report = require("@s/features/autopilot/report")
 const Watchdog = require("@s/features/autopilot/watchdog")
+const Amulets = require("@s/features/autopilot/amulets")
+const Codes = require("@s/features/autopilot/codes")
+const Fights = require("@s/features/autopilot/fights")
 
 const CHECK_INTERVAL = 10
 const FAIL_COOLDOWN = 600
@@ -44,6 +47,18 @@ const CONDENSER = "Nectar Condenser"
 --a bit over what it costs
 const VIAL_HOURS = 12.1
 
+--rerolls of the same star amulet only get a small part of what nothing else needs
+const REROLL_SHARE = 0.1
+const REROLL_COOLDOWN = 3600
+--more barely changes anything, a better tier is worth more
+const MAX_ROLLS = 20
+const STAR_REROLL = "star_reroll"
+const MOON_CHARM = "MoonCharm"
+const MOON_COST = 100
+--the moon amulet gets better up to this many uses, after that only a lot of spare charms are worth it
+const MOON_USES = 40
+const MOON_SPARE = 1000
+
 local next_check = 0
 
 const function can_afford(offer: Plan.PlanOffer): boolean
@@ -56,8 +71,14 @@ const function buy(offer: Plan.PlanOffer?): boolean
 		return false
 	end
 
-	const item = Shop.Find(offer.Name)
-	if not item then
+	--the hive task buys the treats
+	if offer.Name == Autopilot.LEVELS then
+		return false
+	end
+
+	const is_amulet = Amulets.IsGenerator(offer.Name)
+	const item = if is_amulet then nil else Shop.Find(offer.Name)
+	if not item and not is_amulet then
 		return false
 	end
 
@@ -65,7 +86,8 @@ const function buy(offer: Plan.PlanOffer?): boolean
 		return false
 	end
 
-	if not Shop.Buy(item) and not Context.Cancelled then
+	const done = if item then Shop.Buy(item) else Amulets.Use(offer.Name)
+	if not done and not Context.Cancelled then
 		Autopilot.Fail(offer.Name)
 	else
 		Health.Succeed(offer.Name)
@@ -145,11 +167,9 @@ const function buy_material(offer: Plan.PlanOffer, name: string, missing: number
 	return true
 end
 
-const function buy_materials(goal: Plan.PlanOffer): boolean
-	const honey = Shop.GetHoney()
-
+const function buy_materials(): boolean
 	for _, offer in get_craft_offers() do
-		const spendable = if offer == goal then honey - goal.Honey else honey - goal.Total - offer.Honey
+		const spendable = Autopilot.State.Funds[offer.Name] or 0
 		for name, missing in offer.Needs.Raw do
 			if buy_material(offer, name, missing, spendable) then
 				return true
@@ -209,7 +229,13 @@ const function buy_diamond_egg(): boolean
 	const data = Remotes.Cache()
 	const tickets = if egg then Shop.GetTicketPrice(egg, data) else nil
 
-	if not egg or not tickets or get_reserved_tickets(data) == 0 or (data.Eggs.Ticket or 0) < tickets then
+	if
+		Autopilot.State.EventBee
+		or not egg
+		or not tickets
+		or get_reserved_tickets(data) == 0
+		or (data.Eggs.Ticket or 0) < tickets
+	then
 		return false
 	end
 
@@ -300,10 +326,54 @@ end
 const function get_spare_tickets(): number
 	const data = Remotes.Cache()
 	const mask = Shop.Find(DIAMOND_MASK)
-	if mask and Shop.Owns(mask, data) then
+	if Autopilot.State.EventBee or mask and Shop.Owns(mask, data) then
 		return 0
 	end
 	return math.max(0, math.floor((data.Eggs.Ticket or 0) - get_reserved_tickets(data)))
+end
+
+--- Tries for better stats on the star amulet once there's a lot of honey that nothing needs
+const function reroll_star(): boolean
+	if Autopilot.IsSkipped(STAR_REROLL) then
+		return false
+	end
+
+	const data = Remotes.Cache()
+	const offer = Amulets.GetReroll(data, Shop.GetHoney())
+	if not offer or offer.Honey > Autopilot.State.Spare * REROLL_SHARE then
+		return false
+	elseif ((data.Totals.ToyUses or {})[offer.Name] or 0) >= MAX_ROLLS then
+		return false
+	end
+
+	if Report.Dry("reroll star", "reroll the star amulet for", FormatNum(offer.Honey), "honey") then
+		return false
+	end
+
+	Autopilot.Skip(STAR_REROLL, REROLL_COOLDOWN)
+	return Amulets.Use(offer.Name)
+end
+
+const function make_moon(): boolean
+	const data = Remotes.Cache()
+	const spare = Autopilot.GetSpareItems()[MOON_CHARM] or 0
+	const uses = (data.Totals.ToyUses or {})[Amulets.MOON] or 0
+	const needed = if not Amulets.HasMoon(data) or uses < MOON_USES then MOON_COST else MOON_SPARE
+
+	if spare < needed or Autopilot.IsSkipped(Amulets.MOON) then
+		return false
+	end
+
+	if Report.Dry("moon amulet", "make a moon amulet with", MOON_COST, "moon charms") then
+		return false
+	end
+
+	if Amulets.Use(Amulets.MOON) then
+		Health.Succeed(Amulets.MOON)
+	elseif not Context.Cancelled then
+		Autopilot.Fail(Amulets.MOON)
+	end
+	return true
 end
 
 const function equip_support_gear(): boolean
@@ -347,6 +417,8 @@ Manager.Add("progression", function(): boolean
 		return false
 	end
 
+	Codes.RedeemNext()
+
 	const goal = state.Goal
 	if
 		buy(goal)
@@ -354,7 +426,9 @@ Manager.Add("progression", function(): boolean
 		or give_translator()
 		or buy_diamond_egg()
 		or state.Rolling and buy_rolling_jelly()
-		or goal and (make_vial(goal) or buy_materials(goal))
+		or goal and (make_vial(goal) or buy_materials())
+		or reroll_star()
+		or make_moon()
 		or not Blender.Run(get_craft_offers(), get_spare_tickets())
 	then
 		--something may have become possible
@@ -375,6 +449,7 @@ const function refresh()
 		Report.Start()
 		Rates.Start()
 		Health.Check()
+		Fights.Start()
 
 		--has to run first, it enables the other tasks
 		Autopilot.Refresh(true)
@@ -382,6 +457,7 @@ const function refresh()
 	else
 		Report.Stop()
 		Rates.Stop()
+		Fights.Stop()
 	end
 
 	Watchdog(enabled)

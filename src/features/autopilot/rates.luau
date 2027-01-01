@@ -13,6 +13,9 @@ const SAVE_INTERVAL = 300
 const MAX_HOURS = 24
 const MIN_HOURS = 0.5
 const RECENT_HOURS = 1
+--saved next to the fields, a rejoin would start from nothing otherwise
+const INCOME = "@Income"
+const INCOME_SECONDS = 1800
 
 --only these stay in one field, quests and bosses give honey and items that have nothing to do with it
 const FARM_TASKS: { [string]: boolean? } = { set_field = true, quests = true }
@@ -107,6 +110,16 @@ const function GetRecent(): number?
 	return if elapsed >= 300 then recent_honey / elapsed * 3600 else nil
 end
 
+--- Honey per hour to plan with, from the last session until this one is long enough
+const function GetIncome(): number?
+	const first = recent[1]
+	const saved = fields[INCOME]
+	if saved and (not first or os.clock() - first.Time < INCOME_SECONDS) then
+		return saved.Honey
+	end
+	return GetRecent()
+end
+
 --- Where the time went since the last call, biggest first
 const function GetTimes(): string
 	const names: { string } = {}
@@ -185,6 +198,11 @@ const function Start()
 
 			if now - last_save >= SAVE_INTERVAL then
 				last_save = now
+				const first = recent[1]
+				const income = GetRecent()
+				if first and income and now - first.Time >= INCOME_SECONDS then
+					fields[INCOME] = { Hours = 1, Honey = income, Items = {} }
+				end
 				save()
 			end
 		end
@@ -203,6 +221,7 @@ return {
 	GetHoney = GetHoney,
 	GetItem = GetItem,
 	GetRecent = GetRecent,
+	GetIncome = GetIncome,
 	GetTimes = GetTimes,
 	Start = Start,
 	Stop = Stop,
