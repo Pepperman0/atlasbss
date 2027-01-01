@@ -2,6 +2,7 @@ const State = require("@s/state")
 const Tasks = require("@s/core/tasks")
 const StateConfig = require("@s/core/config").State
 const Player = require("@s/services").LocalPlayer
+const Busy = require("@s/features/autopilot/bees").Busy
 
 const CHECK_INTERVAL = 10
 const STUCK_TIME = 240
@@ -29,6 +30,7 @@ return function(enabled: boolean)
 			if
 				not State.Active
 				or not StateConfig.autofarm
+				or Busy.Active
 				or State.Humanoid.Health <= 0
 				or pollen ~= last_pollen
 				or honey ~= last_honey

@@ -19,7 +19,11 @@ const SWAP_COOLDOWN = 300
 --for empty slots, diamond eggs are needed for the mask and star eggs are better on a full hive
 const EMPTY_SLOT_EGGS = { "Mythic", "Gold", "Silver", "Basic" }
 --always a mythic bee, so worth replacing a spare bee for
-const MYTHIC_ITEMS = { "Mythic", "MythicJelly" }
+const MYTHIC_ITEMS = { "GiftedMythic", "Mythic", "MythicJelly" }
+const EVENT_BEES = { "Festive", "Bear", "Digital" }
+const ROLL_BATCH = 1000
+--one in a hundred causes a mutation on a radioactive bee
+const BITTERBERRY_BATCH = 100
 
 local next_check = 0
 
@@ -67,41 +71,243 @@ const function fill_slot(bees: { Plan.PlanBee }, data: Types.ClientStatCache): b
 	return true
 end
 
-const function hatch_mythics(spare: { Plan.PlanBee }, data: Types.ClientStatCache): boolean
+--- Buys an egg or treat that only costs tickets
+const function buy_with_tickets(name: string, data: Types.ClientStatCache): boolean
+	const item = if Autopilot.IsSkipped(name) then nil else Shop.Find(name)
+	const price = if item then Shop.GetTicketPrice(item, data) else nil
+	if not item or not price or get_amount(data, "Ticket") < price then
+		return false
+	end
+
+	if not Shop.Buy(item, 1) and not Context.Cancelled then
+		Autopilot.Skip(name, FAIL_COOLDOWN)
+	end
+	return true
+end
+
+--- Event bees cost event items, tickets are only spent on them once the mask has its diamond eggs
+const function buy_event(name: string, data: Types.ClientStatCache): boolean
+	const item = if Autopilot.IsSkipped(name) then nil else Shop.Find(name)
+	if not item or not Shop.CanBuy(item, data) then
+		return false
+	end
+
+	const honey, items = Shop.GetCost(item, data, 1)
+	if not honey or honey > Shop.GetHoney() * 0.1 then
+		return false
+	end
+
+	for _, part in items do
+		if part.Amount > get_amount(data, part.Type) or part.Type == "Ticket" and not Autopilot.HasMask(data) then
+			return false
+		end
+	end
+
+	if not Shop.Buy(item, 1) and not Context.Cancelled then
+		Autopilot.Skip(name, FAIL_COOLDOWN)
+	end
+	return true
+end
+
+--- Event bees of the plan, there can only be one of each
+const function hatch_events(bees: { Plan.PlanBee }, spare: { Plan.PlanBee }, data: Types.ClientStatCache): boolean
 	const target = spare[1]
 	if not target then
 		return false
 	end
 
-	for _, item in MYTHIC_ITEMS do
-		if get_amount(data, item) > 0 then
-			return use(target.X, target.Y, item)
+	for _, name in EVENT_BEES do
+		local owned = false
+		for _, bee in bees do
+			owned = owned or bee.Type == name
+		end
+		if owned then
+			continue
+		end
+
+		for _, item in { `Gifted{name}Bee`, `{name}Bee` } do
+			if get_amount(data, item) > 0 then
+				return use(target.X, target.Y, item)
+			end
+		end
+
+		if buy_event(`{name}Bee`, data) then
+			return true
+		end
+	end
+	return false
+end
+
+const function hatch_mythics(
+	bees: { Plan.PlanBee },
+	spare: { Plan.PlanBee },
+	replaceable: { Plan.PlanBee },
+	data: Types.ClientStatCache
+): boolean
+	const target = replaceable[1]
+	if target then
+		for _, item in MYTHIC_ITEMS do
+			if get_amount(data, item) > 0 then
+				return use(target.X, target.Y, item)
+			end
 		end
 	end
 
-	--the mask needs five of them
-	const mask = Shop.Find("Diamond Mask")
-	const has_mask = mask ~= nil and Shop.Owns(mask, data)
-	if has_mask and get_amount(data, "Diamond") > 0 then
-		return use(target.X, target.Y, "Diamond")
+	--the mask needs five diamond eggs
+	const has_mask = Autopilot.HasMask(data)
+	if has_mask and spare[1] and get_amount(data, "Diamond") > 0 then
+		return use(spare[1].X, spare[1].Y, "Diamond")
 	elseif not has_mask and get_amount(data, "Diamond") < 5 then
 		return false
 	end
 
-	const egg = if Autopilot.IsSkipped("Mythic") then nil else Shop.Find("Mythic")
-	const tickets = if egg then Shop.GetTicketPrice(egg, data) else nil
-	if not egg or not tickets or get_amount(data, "Ticket") < tickets then
+	--baby love and hyper pop need one gifted tadpole, after that new mythics are worth more than gifted ones
+	local tadpoles, gifted = 0, 0
+	for _, bee in bees do
+		if bee.Type == "Tadpole" then
+			tadpoles += 1
+			gifted += if bee.Gifted then 1 else 0
+		end
+	end
+
+	const can_gift = Config.autopilot_gift and get_amount(data, "StarTreat") == 0 and Plan.GetGiftOrder(bees)[1] ~= nil
+	if can_gift and (tadpoles > 0 and gifted == 0 or not target) then
+		return buy_with_tickets("StarTreat", data)
+	end
+
+	return target ~= nil and buy_with_tickets("Mythic", data)
+end
+
+--- Rolls with all royal jelly at once, only when the plan has nothing better to do with it
+const function roll_mythics(bees: { Plan.PlanBee }, replaceable: { Plan.PlanBee }, data: Types.ClientStatCache): boolean
+	const target = replaceable[1]
+	const jelly = get_amount(data, "RoyalJelly")
+	if not target or not Autopilot.State.Rolling or jelly < ROLL_BATCH or Autopilot.IsSkipped("roll_mythic") then
 		return false
 	end
 
-	if not Shop.Buy(egg, 1) and not Context.Cancelled then
-		Autopilot.Skip("Mythic", FAIL_COOLDOWN)
+	const targets = Plan.GetMythicTargets(bees, Bees.GetPlannedRarities())
+	const console = assert(State.Console)
+	console.Status(nil, "Rolling", jelly, "royal jelly for", table.concat(targets, ", "))
+
+	const result = Bees.RollToTypes(target, targets, jelly)
+	if result and table.find(targets, result.Type) then
+		console.Log(target.Type, "Bee became a", `{if result.Gifted then "gifted " else ""}{result.Type} Bee`)
+	elseif not Context.Cancelled and get_amount(Remotes.Cache(), "RoyalJelly") >= jelly then
+		console.Error("Auto-Jelly didn't start")
+		Autopilot.Skip("roll_mythic", FAIL_COOLDOWN)
 	end
 	return true
 end
 
-const function roll_helpers(bees: { Plan.PlanBee }, spare: { Plan.PlanBee }, data: Types.ClientStatCache): boolean
-	const target = spare[1]
+const function gift(bees: { Plan.PlanBee }): boolean
+	const feed = if Config.autopilot_gift and not Autopilot.IsSkipped("gift")
+		then Plan.GetGift(bees, Autopilot.GetSpareItems())
+		else nil
+	if not feed then
+		return false
+	end
+
+	const bee, item, amount = feed.Bee, feed.Item, feed.Amount
+	const console = assert(State.Console)
+	console.Status(nil, "Feeding up to", amount, item, "to gift a", bee.Type, "Bee")
+
+	const result = Bees.UseUntil(bee.X, bee.Y, item, amount, item ~= "StarTreat")
+	if result and result.Gifted then
+		console.Log(bee.Type, "Bee is gifted now")
+	elseif not result and not Context.Cancelled then
+		console.Error("Couldn't feed", item, "to", bee.Type, "Bee")
+		Autopilot.Skip("gift", FAIL_COOLDOWN)
+	end
+	return true
+end
+
+const function mutate(bees: { Plan.PlanBee }): boolean
+	if not Config.autopilot_mutate or Autopilot.IsSkipped("mutate") then
+		return false
+	end
+
+	const spare = Autopilot.GetSpareItems()
+	const berries = spare.Bitterberry or 0
+	const atomic = (spare.AtomicTreat or 0) >= 1
+	if not atomic and (berries < BITTERBERRY_BATCH or (spare.Neonberry or 0) < 1) then
+		return false
+	end
+
+	const bee, wanted = Plan.GetMutationTarget(bees)
+	if not bee then
+		return false
+	end
+
+	const console = assert(State.Console)
+	console.Status(nil, "Mutating a", bee.Type, "Bee", if wanted then `for {wanted}` else "")
+
+	local result: Plan.PlanBee?
+	if atomic then
+		result = Bees.Use(bee.X, bee.Y, "AtomicTreat")
+	elseif Bees.MakeRadioactive(bee) then
+		result = Bees.UseUntil(bee.X, bee.Y, "Bitterberry", berries, "Mutation")
+	end
+
+	if result then
+		const mutation = next(result.Mutations)
+		console.Log(bee.Type, "Bee mutation:", if type(mutation) == "string" then mutation else "none yet")
+	elseif not Context.Cancelled then
+		console.Error("Couldn't mutate", bee.Type, "Bee")
+		Autopilot.Skip("mutate", FAIL_COOLDOWN)
+	end
+	return true
+end
+
+const function equip_beequips(bees: { Plan.PlanBee }, data: Types.ClientStatCache): boolean
+	if not Config.autopilot_beequips or Autopilot.IsSkipped("beequip") then
+		return false
+	end
+
+	const case, equipped = Bees.GetBeequips(data)
+	if #case == 0 then
+		return false
+	end
+
+	const limits: { [string]: number? } = {}
+	for _, wanted in Plan.BeequipBees do
+		const info = Remotes.BeequipTypes[wanted.Name :: Types.BeequipTypeName]
+		limits[wanted.Name] = if info then info.EquipLimit else 0
+	end
+
+	const beequip, bee = Plan.GetBeequip(bees, case, equipped, limits, function(beequip, bee)
+		return Bees.CanEquip(data, beequip, bee)
+	end)
+	if not beequip or not bee then
+		return false
+	end
+
+	const console = assert(State.Console)
+	console.Status(nil, "Putting", beequip.Name, "on a", bee.Type, "Bee")
+
+	if Bees.Equip(data, beequip, bee) then
+		console.Log("Put", beequip.Name, "on", bee.Type, "Bee")
+	elseif not Context.Cancelled then
+		console.Error("Couldn't equip", beequip.Name)
+		Autopilot.Skip("beequip", FAIL_COOLDOWN)
+	end
+	return true
+end
+
+--- Helpers can also replace the last bee of a type that isn't in the plan, but never a mythic or gifted one
+const function get_last_resort(replaceable: { Plan.PlanBee }): Plan.PlanBee?
+	const bee = replaceable[1]
+	return if bee
+			and bee.Rarity ~= "Mythic"
+			and bee.Rarity ~= "Event"
+			and not bee.Gifted
+			and not bee.Beequip
+			and not next(bee.Mutations)
+		then bee
+		else nil
+end
+
+const function roll_helpers(bees: { Plan.PlanBee }, target: Plan.PlanBee?, data: Types.ClientStatCache): boolean
 	if not target or not Config.autopilot_jelly or Autopilot.IsSkipped("roll") then
 		return false
 	end
@@ -192,10 +398,16 @@ Manager.Add("autopilot_hive", function(): boolean
 	end
 
 	const spare = Plan.GetSpareBees(bees)
+	const replaceable = Plan.GetSpareBees(bees, Autopilot.GetSpareMode())
 	if
 		fill_slot(bees, data)
-		or hatch_mythics(spare, data)
-		or roll_helpers(bees, spare, data)
+		or hatch_events(bees, replaceable, data)
+		or hatch_mythics(bees, spare, replaceable, data)
+		or roll_helpers(bees, spare[1] or get_last_resort(replaceable), data)
+		or roll_mythics(bees, replaceable, data)
+		or gift(bees)
+		or mutate(bees)
+		or equip_beequips(bees, data)
 		or build_combo(bees, data)
 	then
 		next_check = 0

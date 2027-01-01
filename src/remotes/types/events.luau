@@ -16,11 +16,21 @@ export type EquipData = {
 	Amount: number?,
 }
 
+export type MutationInfo = {
+	Rate: number?,
+	Radioactive: boolean?,
+	RadioactiveOnly: boolean?,
+	HasMutation: boolean?,
+	HasBeequip: boolean?,
+}
+
 export type Events = {
 	-- RemoteEvents
 	PlayerActivesCommand: (data: ItemData) -> (),
 	StickerPrinterActivate: (egg_name: string) -> (),
-	PlayerSettingsEvent: (setting: string, value: boolean) -> (),
+	PlayerSettingsEvent: (setting: string, value: boolean | string) -> (),
+	AutoJellyCancel: () -> (),
+	BeequipEvent: (action: "Equip", data: { BeequipIDs: { number }, X: number, Y: number }) -> (boolean?, unknown),
 	PlanterModelCollect: (actor_id: number) -> (),
 	WindShrineTrigger: () -> (),
 	NectarCondenser: (nectar: string) -> (),
@@ -30,13 +40,13 @@ export type Events = {
 	WindShrineDonation: (item: string, amount: number) -> (),
 	ItemPackageEvent: (action: string, data: EquipData) -> boolean,
 	RetrievePlayerStat: (path: { string }) -> unknown,
-	GetBondToLevel: (x: number, y: number, item: string) -> (number?, number?),
+	GetBondToLevel: (x: number, y: number, item: string) -> (number?, number?, Types.MutationInfo?),
 	ConstructHiveCellFromEgg: (
 		x: number,
 		y: number,
 		item: string,
 		amount: number,
-		until_gifted: boolean
+		until_found: boolean | "Mutation"
 	) -> (number?, boolean?, Types.Honeycomb?),
 	SwapHiveSlots: (
 		from_x: number,

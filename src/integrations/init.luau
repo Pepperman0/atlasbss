@@ -1,12 +1,9 @@
+const AUTOPILOT_URL = "https://raw.githubusercontent.com/Pepperman0/atlasbss/autopilot/release/autopilot.luau"
+
 const function GetUrl(subdomain: string, t: string?): string
 	if subdomain == "script.lua" then
-		--a build in the executor's workspace folder, otherwise a rejoin would load a version without autopilot
-		if isfile("atlas/autopilot.luau") then
-			return `loadstring(readfile("atlas/autopilot.luau"))()`
-		end
-
-		--todo update once 1.3 is no longer pre release
-		return `loadstring(game:HttpGet("https://github.com/chris12089/atlasbss/releases/download/v1.3.0/script.luau"))()`
+		--the official release doesn't have autopilot, so a rejoin has to load this build again
+		return `local ok, source = pcall(game.HttpGet, game, "{AUTOPILOT_URL}") loadstring(if ok then source else readfile("atlas/autopilot.luau"))()`
 	elseif t == "dashboard" then
 		return `https://gumtune.net/{subdomain}`
 	elseif t == "dashboard_api" then

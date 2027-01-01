@@ -5,6 +5,7 @@ export type CacheTotals = {
 	GBCRem: number?,
 	Kills: CacheNumberMap,
 	QuestPoolCounts: { [string]: number },
+	SharedJellyBeans: number?,
 	Purchases: { Eggs: CacheNumberMap, HiveSlots: number? },
 }
 
@@ -48,6 +49,8 @@ export type BeequipFile = {
 
 export type BeequipEntry = BeequipFile & {
 	File: BeequipFile?,
+	BX: number?,
+	BY: number?,
 }
 
 export type ClientStatCache = {

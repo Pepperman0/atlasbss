@@ -164,6 +164,7 @@ end
 const ItemPackages = require(ReplicatedStorage.ItemPackages)
 const BeeTypes = require(ReplicatedStorage.BeeTypes)
 const BeeMutations = require(ReplicatedStorage.BeeStats.BeeMutations)
+const BeequipFile = require(ReplicatedStorage.Beequips.BeequipFile) :: any
 
 --- Asks the server for fresh stats, buying and hatching don't update the cache by themselves
 const function RefreshCache(): Types.ClientStatCache
@@ -178,6 +179,20 @@ end
 const function GetBeeRarity(name: string): string?
 	const bee = SecureCall(BeeTypes.Get, ReplicatedStorage.BeeTypes, BeeTypes, name)
 	return if type(bee) == "table" then bee.Rarity else nil
+end
+
+--- Treat with a chance to gift the bee, nil for event bees
+const function GetFavoriteTreat(name: string): string?
+	const bee = SecureCall(BeeTypes.Get, ReplicatedStorage.BeeTypes, BeeTypes, name)
+	const tastes = if type(bee) == "table" then bee.Tastes else nil
+	const treats = if tastes then tastes.Treats else nil
+	return if treats and treats.Likes then treats.Likes[1] else nil
+end
+
+--- Same check as the game does before a beequip is put on
+const function CanEquipBeequip(beequip: Types.BeequipFile, bee: unknown): boolean
+	const file = setmetatable(table.clone(beequip), BeequipFile) :: any
+	return SecureCall(BeequipFile.BeeFileMeetsReqs, ReplicatedStorage.Beequips.BeequipFile, file, bee) == true
 end
 
 const function GetMutationGroup(name: string): string?
@@ -219,6 +234,8 @@ return {
 	CallPackage = CallPackage,
 	GetBeeRarity = GetBeeRarity,
 	GetMutationGroup = GetMutationGroup,
+	GetFavoriteTreat = GetFavoriteTreat,
+	CanEquipBeequip = CanEquipBeequip,
 	GetShop = GetShop,
 	BlenderRecipes = debug.getupvalue(require(ReplicatedStorage.BlenderRecipes).Get, 1) :: {
 		[string]: Types.BlenderRecipe,

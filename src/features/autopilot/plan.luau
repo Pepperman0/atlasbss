@@ -269,6 +269,10 @@ export type PlanBee = {
 	--mutation groups
 	Mutations: { [string]: boolean? },
 	Beequip: boolean,
+	--treat with a chance to gift it, event bees don't have one
+	Favorite: string?,
+	--came out of a roll that ran out of jelly, so it was never meant to stay
+	Leftover: boolean?,
 }
 
 const RARITY_RANK: { [string]: number? } = { Common = 1, Rare = 2, Epic = 3, Legendary = 4, Mythic = 5, Event = 6 }
@@ -284,8 +288,8 @@ const quotas: { [string]: number? } = {
 	Rage = 1,
 	Ninja = 1,
 	Festive = 1,
-	--for the emboldening song and hyper pop combos
-	Music = 1,
+	--for the emboldening song and hyper pop combos, a bee only counts for one of them
+	Music = 2,
 	Bumble = 1,
 }
 Plan.Quotas = quotas
@@ -305,13 +309,34 @@ const function count_types(bees: { PlanBee }): { [string]: number }
 	return counts
 end
 
-const function is_protected(bee: PlanBee): boolean
-	return bee.Gifted or bee.Beequip or next(bee.Mutations) ~= nil or (RARITY_RANK[bee.Rarity] or 6) >= 5
+--event bees that help a tadpole hive
+const PLANNED_EVENTS: { [string]: boolean? } = { Festive = true, Bear = true, Digital = true }
+const HIVE_MYTHIC = "Tadpole"
+
+const function is_planned(name: string): boolean
+	return name == HIVE_MYTHIC or quotas[name] ~= nil or PLANNED_EVENTS[name] == true
 end
 
---- Bees that can be replaced, worst first. Gifted, mythic, event, mutated and equipped bees are never returned,
---- and neither is the last bee of a type.
-function Plan.GetSpareBees(bees: { PlanBee }): { PlanBee }
+Plan.IsPlanned = is_planned
+
+const function is_special(bee: PlanBee): boolean
+	return bee.Gifted or bee.Beequip or next(bee.Mutations) ~= nil
+end
+
+const function is_changed(bee: PlanBee): boolean
+	return not bee.Leftover and is_special(bee)
+end
+
+const function is_protected(bee: PlanBee): boolean
+	return is_changed(bee) or (RARITY_RANK[bee.Rarity] or 6) >= 5
+end
+
+--"Duplicates" keeps one bee of every type, "Mythic" only keeps bees of the plan,
+--"Everything" also gives up gifted, mutated and event bees outside of the plan
+export type PlanSpareMode = "Duplicates" | "Mythic" | "Everything"
+
+--- Bees that can be replaced, worst first
+function Plan.GetSpareBees(bees: { PlanBee }, mode: PlanSpareMode?): { PlanBee }
 	const counts = count_types(bees)
 	const sorted = table.clone(bees)
 
@@ -328,15 +353,430 @@ function Plan.GetSpareBees(bees: { PlanBee }): { PlanBee }
 	end)
 
 	const spare: { PlanBee } = {}
-	for _, bee in sorted do
-		const keep = math.max(quotas[bee.Type] or 1, 1)
-		if counts[bee.Type] > keep and not is_protected(bee) then
-			counts[bee.Type] -= 1
-			table.insert(spare, bee)
+	const taken: { [PlanBee]: boolean? } = {}
+
+	const function take(least: number, allowed: (PlanBee) -> boolean)
+		for _, bee in sorted do
+			const keep = math.max(quotas[bee.Type] or 0, least)
+			if not taken[bee] and counts[bee.Type] > keep and allowed(bee) then
+				counts[bee.Type] -= 1
+				taken[bee] = true
+				table.insert(spare, bee)
+			end
 		end
 	end
 
+	const function unprotected(bee: PlanBee): boolean
+		return not is_protected(bee)
+	end
+
+	take(1, unprotected)
+	if mode == "Mythic" or mode == "Everything" then
+		take(0, unprotected)
+		take(0, function(bee)
+			return bee.Rarity == "Mythic" and bee.Type ~= HIVE_MYTHIC and not is_changed(bee)
+		end)
+	end
+	if mode == "Mythic" then
+		--the hive bonus of a gifted type only counts once
+		const gifted: { [string]: number } = {}
+		for _, bee in sorted do
+			gifted[bee.Type] = (gifted[bee.Type] or 0) + (if bee.Gifted and not taken[bee] then 1 else 0)
+		end
+
+		take(0, function(bee)
+			const extra = not is_planned(bee.Type)
+				and bee.Gifted
+				and gifted[bee.Type] > 1
+				and not bee.Beequip
+				and next(bee.Mutations) == nil
+				and bee.Rarity ~= "Event"
+			if extra then
+				gifted[bee.Type] -= 1
+			end
+			return extra
+		end)
+	elseif mode == "Everything" then
+		take(0, function(bee)
+			return not is_planned(bee.Type)
+		end)
+	end
+
 	return spare
+end
+
+--- Mythic bees the hive still wants
+function Plan.GetMythicTargets(bees: { PlanBee }, rarities: { [string]: string? }): { string }
+	const counts = count_types(bees)
+	const targets = { HIVE_MYTHIC }
+
+	for name, amount in quotas do
+		if rarities[name] == "Mythic" and (counts[name] or 0) < (amount or 0) then
+			table.insert(targets, name)
+		end
+	end
+
+	table.sort(targets)
+	return targets
+end
+
+Plan.TADPOLES_FOR_SUPPORT = 7
+--a wanted mythic costs about 50b in royal jelly while fuzzy and buoyant bees are missing, 150b after that
+const ROLL_BEFORE_COST = 50e9
+const ROLL_FULL_COST = 150e9
+
+--enough for a round of rolling
+const ROLL_IDLE_HONEY = 5e9
+
+--- "Focus" when honey is better spent on rolling tadpoles than on the next purchase,
+--- "Idle" when there's honey left that nothing in the plan can use yet
+function Plan.ShouldRollMythics(
+	bees: { PlanBee },
+	slots: number,
+	has_mask: boolean,
+	goal: PlanOffer?,
+	idle_honey: number,
+	mode: PlanSpareMode
+): ("Focus" | "Idle")?
+	if slots < Plan.SLOTS_BEFORE_GEAR or #Plan.GetSpareBees(bees, mode) == 0 then
+		return nil
+	end
+
+	const idle: "Idle"? = if idle_honey >= ROLL_IDLE_HONEY then "Idle" else nil
+	if not has_mask then
+		return idle
+	elseif not goal then
+		return "Focus"
+	end
+
+	const tadpoles = count_types(bees)[HIVE_MYTHIC] or 0
+	const worth_it = if tadpoles < Plan.TADPOLES_FOR_SUPPORT then ROLL_BEFORE_COST else ROLL_FULL_COST
+	return if goal.Total > worth_it then "Focus" else idle
+end
+
+const GIFT_RANK: { [string]: number? } = { Event = 1, Rare = 2, Epic = 3, Legendary = 4, Mythic = 5 }
+
+--- Planned bees that aren't gifted yet, most useful first.
+--- One of every type comes first because the hive bonus only counts once, tadpoles need it for baby love.
+function Plan.GetGiftOrder(bees: { PlanBee }): { PlanBee }
+	const has_gifted: { [string]: boolean? } = {}
+	const counts: { [string]: number } = {}
+	const left: { PlanBee } = {}
+
+	for _, bee in bees do
+		if bee.Gifted then
+			has_gifted[bee.Type] = true
+			counts[bee.Type] = (counts[bee.Type] or 0) + 1
+		elseif is_planned(bee.Type) then
+			table.insert(left, bee)
+		end
+	end
+
+	table.sort(left, function(a: PlanBee, b: PlanBee)
+		if a.Level ~= b.Level then
+			return a.Level > b.Level
+		elseif a.Y ~= b.Y then
+			return a.Y < b.Y
+		end
+		return a.X < b.X
+	end)
+
+	const ranks: { [PlanBee]: number } = {}
+	const order: { PlanBee } = {}
+
+	for _, bee in left do
+		const count = (counts[bee.Type] or 0) + 1
+		const quota = quotas[bee.Type]
+		--more of a helper than planned gets replaced later
+		if quota and count > quota then
+			continue
+		end
+		counts[bee.Type] = count
+
+		local rank = (GIFT_RANK[bee.Rarity] or 5) * 10
+		if bee.Type == HIVE_MYTHIC then
+			rank += 5
+		end
+
+		if has_gifted[bee.Type] then
+			rank += 100
+		elseif bee.Type == HIVE_MYTHIC or bee.Type == "Stubborn" or bee.Type == "Music" then
+			rank = 0
+		end
+
+		has_gifted[bee.Type] = true
+		ranks[bee] = rank
+		table.insert(order, bee)
+	end
+
+	const index: { [PlanBee]: number } = {}
+	for i, bee in order do
+		index[bee] = i
+	end
+
+	table.sort(order, function(a: PlanBee, b: PlanBee)
+		if ranks[a] ~= ranks[b] then
+			return ranks[a] < ranks[b]
+		end
+		return index[a] < index[b]
+	end)
+
+	return order
+end
+
+export type PlanFeed = {
+	Bee: PlanBee,
+	Item: string,
+	Amount: number,
+}
+
+Plan.GIFT_BATCH = 500
+const GINGERBREAD = { "AgedGingerbreadBear", "GingerbreadBear" }
+const GINGERBREAD_BATCH = 10
+
+--- Next treats to feed until a bee is gifted. `spare` is what the plan doesn't need.
+function Plan.GetGift(bees: { PlanBee }, spare: { [string]: number? }): PlanFeed?
+	const order = Plan.GetGiftOrder(bees)
+
+	--star treats always work, so they go to the bees that are hard to gift
+	if (spare.StarTreat or 0) >= 1 then
+		for _, bee in order do
+			if bee.Rarity == "Mythic" or not bee.Favorite then
+				return { Bee = bee, Item = "StarTreat", Amount = 1 }
+			end
+		end
+		if order[1] then
+			return { Bee = order[1], Item = "StarTreat", Amount = 1 }
+		end
+	end
+
+	for _, bee in order do
+		--event bees have no favorite treat, gingerbread works on everything
+		if not bee.Favorite or bee.Rarity == "Mythic" then
+			for _, item in GINGERBREAD do
+				const amount = spare[item] or 0
+				if amount >= GINGERBREAD_BATCH then
+					return { Bee = bee, Item = item, Amount = amount }
+				end
+			end
+		end
+
+		const favorite = bee.Favorite
+		const amount = if favorite then spare[favorite] or 0 else 0
+		if favorite and amount >= Plan.GIFT_BATCH then
+			return { Bee = bee, Item = favorite, Amount = amount }
+		end
+	end
+
+	return nil
+end
+
+--- Treat that the most important ungifted helper is waiting for, blueberries come from the normal fields
+function Plan.GetWantedTreat(bees: { PlanBee }): string?
+	for _, bee in Plan.GetGiftOrder(bees) do
+		if bee.Favorite and bee.Favorite ~= "Blueberry" and bee.Rarity ~= "Mythic" then
+			return bee.Favorite
+		end
+	end
+	return nil
+end
+
+const ANY_EVENT = { "Ability Rate", "Energy" }
+
+--mutations worth keeping, from a 2026 tadpole alt guide
+const wanted_mutations: { [string]: { string }? } = {
+	Tadpole = { "Movespeed", "Ability Rate", "Energy" },
+	Fuzzy = { "Movespeed", "Ability Rate", "Energy" },
+	Hasty = { "Movespeed", "Ability Rate" },
+	Rage = { "Movespeed", "Ability Rate" },
+	Ninja = { "Movespeed", "Ability Rate" },
+	Shocked = { "Movespeed", "Ability Rate" },
+	--needed for hyper pop
+	Stubborn = { "Energy" },
+	Bucko = { "Ability Rate", "Energy" },
+	Buoyant = { "Ability Rate", "Energy" },
+	Bumble = { "Ability Rate", "Energy" },
+	Music = { "Energy", "Ability Rate" },
+}
+
+const function has_wanted_mutation(bee: PlanBee): boolean
+	for _, name in wanted_mutations[bee.Type] or ANY_EVENT do
+		if bee.Mutations[name] then
+			return true
+		end
+	end
+	return false
+end
+
+--- Next bee to mutate. Combos come first, then bees without a mutation, then bad mutations.
+--- Mutating replaces the old mutation, so a bee with a good one is never returned.
+function Plan.GetMutationTarget(bees: { PlanBee }): (PlanBee?, string?)
+	const reserved: { [PlanBee]: boolean? } = {}
+
+	for _, combo in Plan.Combos do
+		const mutation = combo.Mutation
+		if not mutation then
+			continue
+		end
+
+		for _, slot in combo.Slots do
+			local done: PlanBee?
+			local best: PlanBee?
+
+			for _, bee in bees do
+				if bee.Type ~= slot.Type or slot.Gifted and not bee.Gifted or reserved[bee] then
+					continue
+				end
+
+				if bee.Mutations[mutation] then
+					done = bee
+					break
+				elseif
+					not best
+					--keep a good mutation when another bee can do it
+					or has_wanted_mutation(best) and not has_wanted_mutation(bee)
+					or has_wanted_mutation(best) == has_wanted_mutation(bee) and bee.Level > best.Level
+				then
+					best = bee
+				end
+			end
+
+			if done then
+				reserved[done] = true
+			elseif best and not has_wanted_mutation(best) then
+				return best, mutation
+			end
+		end
+	end
+
+	const function find(allowed: (PlanBee) -> boolean): PlanBee?
+		local best: PlanBee?
+		for _, bee in bees do
+			if
+				is_planned(bee.Type)
+				and not reserved[bee]
+				and allowed(bee)
+				and (not best or bee.Gifted and not best.Gifted or bee.Gifted == best.Gifted and bee.Level > best.Level)
+			then
+				best = bee
+			end
+		end
+		return best
+	end
+
+	const empty = find(function(bee)
+		return next(bee.Mutations) == nil
+	end)
+	if empty then
+		return empty, nil
+	end
+
+	return find(function(bee)
+		return not has_wanted_mutation(bee)
+	end), nil
+end
+
+--names as the game stores them, best bee first
+const beequip_bees: { { read Name: string, read Bees: { string } } } = {
+	{ Name = "Festive Wreath", Bees = { "Festive" } },
+	{ Name = "Snowglobe", Bees = { "Bucko", "Bumble" } },
+	{ Name = "Peppermint Antennas", Bees = { "Shocked" } },
+	{ Name = "Paperclip", Bees = { "Hasty", "Shocked" } },
+	{ Name = "Bead Lizard", Bees = { "Stubborn" } },
+	{ Name = "Poinsettia", Bees = { "Tadpole" } },
+	{ Name = "Smiley Sticker", Bees = { "Tadpole" } },
+	{ Name = "Bubble Light", Bees = { "Tadpole" } },
+}
+Plan.BeequipBees = beequip_bees
+
+export type PlanBeequip = {
+	Name: string,
+	Quality: number,
+	--index in the beequip case
+	Index: number,
+}
+
+--- Beequip to put on and the bee for it. `equipped` counts what is already worn.
+function Plan.GetBeequip(
+	bees: { PlanBee },
+	case: { PlanBeequip },
+	equipped: { [string]: number? },
+	limits: { [string]: number? },
+	can_equip: (PlanBeequip, PlanBee) -> boolean
+): (PlanBeequip?, PlanBee?)
+	for _, wanted in beequip_bees do
+		if (equipped[wanted.Name] or 0) >= (limits[wanted.Name] or 1) then
+			continue
+		end
+
+		local best: PlanBeequip?
+		for _, beequip in case do
+			if beequip.Name == wanted.Name and (not best or beequip.Quality > best.Quality) then
+				best = beequip
+			end
+		end
+
+		if not best then
+			continue
+		end
+
+		for _, name in wanted.Bees do
+			for _, bee in bees do
+				if bee.Type == name and not bee.Beequip and can_equip(best, bee) then
+					return best, bee
+				end
+			end
+		end
+	end
+
+	return nil, nil
+end
+
+--- What the offers still use up of items that can't be crafted, including what is already owned
+function Plan.GetReserved(
+	costs: { { PlanItem } },
+	owned: { [string]: number? },
+	recipes: { [string]: PlanRecipe? }
+): { [string]: number }
+	const crafted: { [string]: number? } = {}
+	for name, amount in owned do
+		const recipe = recipes[name]
+		if recipe and not recipe.Locked then
+			crafted[name] = amount
+		end
+	end
+
+	const items: { PlanItem } = {}
+	for _, cost in costs do
+		table.move(cost, 1, #cost, #items + 1, items)
+	end
+	return Plan.GetNeeds(items, crafted, recipes).Raw
+end
+
+--donated every hour when nothing else needs them
+const DONATION_ITEMS = { "SunflowerSeed", "Pineapple", "Strawberry", "Blueberry", "Treat" }
+const DONATION_MIN = 2000
+const DONATION_MAX = 500
+
+--- Treats that no ungifted bee is waiting for, `spare` is what the plan doesn't need
+function Plan.GetDonation(bees: { PlanBee }, spare: { [string]: number? }): (string?, number)
+	const liked: { [string]: boolean? } = {}
+	for _, bee in Plan.GetGiftOrder(bees) do
+		if bee.Favorite then
+			liked[bee.Favorite] = true
+		end
+	end
+
+	local best: string?
+	local most = 0
+	for _, item in DONATION_ITEMS do
+		const amount = spare[item] or 0
+		if not liked[item] and amount >= DONATION_MIN and amount > most then
+			best, most = item, amount
+		end
+	end
+
+	return best, if best then math.min(DONATION_MAX, most // 10) else 0
 end
 
 --- Missing bees that royal jelly can realistically give and the jelly to have ready before rolling
@@ -527,7 +967,7 @@ function Plan.GetStage(bees: { PlanBee }, mode: string, has_main: boolean): Plan
 	end
 
 	const average = if count > 0 then levels / count else 0
-	const ready = count >= 45 and average >= 12 and (counts.Tadpole or 0) >= 7
+	const ready = count >= 45 and average >= 12 and (counts.Tadpole or 0) >= Plan.TADPOLES_FOR_SUPPORT
 
 	if has_main and (mode == "Support" or mode == "Auto" and ready) then
 		return "Support"

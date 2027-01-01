@@ -328,6 +328,9 @@ const function Refresh()
 						or quest_type == "RJ"
 						or quest_type == "Donate"
 					then
+						if quest_type == "Donate" then
+							quest.Item = task_info.Item
+						end
 						quest.Amount = get_amount(task_info, data)
 						quest.Progress = task_prog
 						table.insert(priority, quest)

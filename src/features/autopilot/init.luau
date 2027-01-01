@@ -6,6 +6,8 @@ const StateConfig = Config.State
 const Remotes = require("@s/remotes")
 const Field = require("@s/movement/field")
 const FieldAvailable = require("@s/features/field_available")
+const Quests = require("@s/features/quests")
+const WindShrine = require("@s/features/wind_shrine")
 
 const Plan = require("@s/features/autopilot/plan")
 const Bees = require("@s/features/autopilot/bees")
@@ -20,8 +22,31 @@ const FormatTime = Format.FormatTime
 const REFRESH_INTERVAL = 15
 const SLOT = "Hive Slot"
 const MAX_OFFERS = 5
+const MAX_IDLE_RESERVE = 50e9
 const TREAT_BOND = 10
 const TREAT_PRICE = 10000
+const JELLY = "RoyalJelly"
+const MASK = "Diamond Mask"
+--quests ask for treats all the time
+const KEEP_ITEMS: { [string]: number? } = {
+	Blueberry = 300,
+	Strawberry = 300,
+	Pineapple = 300,
+	SunflowerSeed = 300,
+	GingerbreadBear = 25,
+}
+--part of the time goes to treats that helpers need to become gifted
+const TREAT_CYCLE = 4 * 3600
+const TREAT_TIME = 3600
+--quests can ask for these, but they're worth more than any reward
+const NEVER_DONATE: { [string]: boolean? } = {
+	Mythic = true,
+	GiftedMythic = true,
+	["Choose-A-Mythic"] = true,
+	MythicJelly = true,
+	StarTreat = true,
+	AtomicTreat = true,
+}
 const HONEY_FIELDS = { "Pine Tree Forest", "Bamboo Field", "Blue Flower Field", "Dandelion Field" }
 
 export type AutopilotState = {
@@ -32,9 +57,13 @@ export type AutopilotState = {
 	Offers: { Types.PlanOffer },
 	Field: string?,
 	FieldFor: string?,
+	--spare honey goes into royal jelly for mythic bees
+	Rolling: boolean,
+	--items the goal needs, owned or not
+	Reserved: { [string]: number },
 }
 
-const Autopilot: AutopilotState = { Offers = {} }
+const Autopilot: AutopilotState = { Offers = {}, Rolling = false, Reserved = {} }
 --purchases that failed, so they don't block the rest
 const skipped: { [string]: number? } = {}
 
@@ -71,6 +100,8 @@ const function get_jelly_price(): number
 	return price or 1000000
 end
 
+const costs: { [string]: { Plan.PlanItem }? } = {}
+
 const function get_offer(name: string, recipes: { [string]: Plan.PlanRecipe? }): Plan.PlanOffer?
 	const item = Shop.Find(name)
 	if not item then
@@ -83,6 +114,7 @@ const function get_offer(name: string, recipes: { [string]: Plan.PlanRecipe? }):
 		return nil
 	end
 
+	costs[name] = items
 	const needs = Plan.GetNeeds(items, data.Eggs :: { [string]: number? }, recipes)
 	return {
 		Name = name,
@@ -142,6 +174,100 @@ const function find_slot(recipes: { [string]: Plan.PlanRecipe? }): Plan.PlanOffe
 	return if item and Shop.CanBuy(item, Remotes.Cache()) then get_offer(SLOT, recipes) else nil
 end
 
+--- Which bees may be replaced by a mythic
+const function GetSpareMode(): Plan.PlanSpareMode
+	return if StateConfig.autopilot_replace_all then "Everything" else "Mythic"
+end
+
+const function HasMask(data: Types.ClientStatCache): boolean
+	const mask = Shop.Find(MASK)
+	return mask ~= nil and Shop.Owns(mask, data)
+end
+
+--- Everything in the inventory the current goal doesn't need
+const function GetSpareItems(): { [string]: number? }
+	const spare: { [string]: number? } = {}
+	for name, amount in Remotes.Cache().Eggs :: { [string]: number? } do
+		const left = (amount or 0) - math.max(Autopilot.Reserved[name] or 0, KEEP_ITEMS[name] or 0)
+		if left > 0 then
+			spare[name] = left
+		end
+	end
+	return spare
+end
+
+const function update_reserved(goal: Plan.PlanOffer?, side: Plan.PlanOffer?, recipes: { [string]: Plan.PlanRecipe? })
+	const list: { { Plan.PlanItem } } = {}
+	const goal_cost = if goal then costs[goal.Name] else nil
+	const side_cost = if side then costs[side.Name] else nil
+	if goal_cost then
+		table.insert(list, goal_cost)
+	end
+	if side_cost then
+		table.insert(list, side_cost)
+	end
+
+	Autopilot.Reserved = Plan.GetReserved(list, Remotes.Cache().Eggs :: { [string]: number? }, recipes)
+end
+
+--- Quests decide what the wind shrine gets, spare treats are used when there's no quest
+--- Returns a treat that a quest is missing
+const function update_donation(bees: { Plan.PlanBee }, recipes: { [string]: Plan.PlanRecipe? }): string?
+	local wanted: string?
+	const planned = WindShrine.Planned
+	planned.Active = true
+	planned.Donation = nil
+
+	const eggs = Remotes.Cache().Eggs :: { [string]: number? }
+	Quests.Refresh()
+
+	for _, quest in Quests.State.Priority do
+		const item, amount, progress = quest.Item, quest.Amount, quest.Progress
+		if quest.Type ~= "Donate" or not item or not amount or NEVER_DONATE[item] then
+			continue
+		end
+
+		const done = if progress then math.clamp(progress[1] or 0, 0, 1) else 0
+		const left = math.ceil(amount * (1 - done) - 1e-6)
+		const missing = left - (eggs[item] or 0)
+		if left <= 0 then
+			continue
+		elseif missing <= 0 then
+			planned.Donation = { Item = item, Amount = left }
+			return nil
+		end
+
+		const recipe = recipes[item]
+		const order = Remotes.Cache().BlenderState
+		if Plan.MaterialFields[item] then
+			wanted = wanted or item
+		elseif recipe and not recipe.Locked and not (order and order.Recipe == item) then
+			Blender.Request(item, missing)
+		end
+	end
+
+	const item, amount = Plan.GetDonation(bees, GetSpareItems())
+	if item and amount > 0 then
+		planned.Donation = { Item = item, Amount = amount }
+	end
+	return wanted
+end
+
+--- Field for a treat that a helper needs to become gifted
+const function get_treat_field(bees: { Plan.PlanBee }, quest_treat: string?): (string?, string?)
+	if os.time() % TREAT_CYCLE >= TREAT_TIME then
+		return nil, nil
+	end
+
+	const treat = quest_treat or Plan.GetWantedTreat(bees)
+	for _, field in if treat then Plan.MaterialFields[treat] or {} else {} do
+		if FieldAvailable(field) then
+			return field, treat
+		end
+	end
+	return nil, nil
+end
+
 const function get_honey_field(): string?
 	for _, field in HONEY_FIELDS do
 		if FieldAvailable(field) then
@@ -175,8 +301,11 @@ end
 const function update_labels(bees: { Plan.PlanBee })
 	const goal = Autopilot.Goal
 	const counts: { [string]: number } = {}
+	local gifted, mutated = 0, 0
 	for _, bee in bees do
 		counts[bee.Type] = (counts[bee.Type] or 0) + 1
+		gifted += if bee.Gifted then 1 else 0
+		mutated += if next(bee.Mutations) then 1 else 0
 	end
 
 	local filled, total = 0, 0
@@ -188,12 +317,30 @@ const function update_labels(bees: { Plan.PlanBee })
 	set_label("autopilot_stage", `Stage: {Autopilot.Stage or "?"}`)
 	set_label(
 		"autopilot_goal",
-		if goal then `Saving for: {goal.Name} ({FormatNum(goal.Honey)})` else "Saving for: nothing left to buy"
+		if Autopilot.Rolling and not goal
+			then `Saving for: royal jelly to roll {table.concat(
+				Plan.GetMythicTargets(bees, Bees.GetPlannedRarities()),
+				", "
+			)}`
+			elseif goal then `Saving for: {goal.Name} ({FormatNum(goal.Honey)})`
+			else "Saving for: nothing left to buy"
 	)
 	set_label("autopilot_needs", `Missing: {if goal then describe_needs(goal) else "nothing"}`)
 	set_label(
 		"autopilot_hive",
 		`Hive: {#bees} bees, level {math.floor(get_level(bees))}, {counts.Tadpole or 0} tadpoles, {filled}/{total} helpers`
+	)
+
+	const gift = Plan.GetGiftOrder(bees)[1]
+	set_label(
+		"autopilot_gifts",
+		`Gifted: {gifted}, mutated: {mutated}, next gift: {if gift then `{gift.Type} Bee` else "none"}`
+	)
+
+	const donation = WindShrine.Planned.Donation
+	set_label(
+		"autopilot_shrine",
+		`Wind Shrine: {if donation then `{FormatNum(donation.Amount)} {donation.Item}` else "nothing to donate"}`
 	)
 
 	const left = Blender.GetTimeLeft()
@@ -247,25 +394,50 @@ const function Refresh(force: boolean?)
 	const recipes = Blender.GetRecipes()
 	const offers = find_gear(recipes)
 	const honey = Shop.GetHoney()
-	const goal, side = Plan.ChoosePurchase(offers, find_slot(recipes), data.UnlockedCells or 25, honey)
+	const slots = data.UnlockedCells or 25
+	local goal: Plan.PlanOffer?, side: Plan.PlanOffer? = Plan.ChoosePurchase(offers, find_slot(recipes), slots, honey)
+
+	local planned = 0
+	for _, offer in offers do
+		planned += offer.Total
+	end
+	if goal and goal.Name == SLOT then
+		planned += goal.Total
+	end
+
+	--expensive gear further down the list can wait for bees
+	local soon = 0
+	for _, offer in offers do
+		soon += if offer.Total <= MAX_IDLE_RESERVE then offer.Total else 0
+	end
+	if goal and (goal.Name == SLOT or goal.Total > MAX_IDLE_RESERVE) then
+		soon += goal.Total
+	end
+
+	const rolling = if StateConfig.autopilot_jelly and not is_skipped(JELLY)
+		then Plan.ShouldRollMythics(bees, slots, HasMask(data), goal, honey - soon, GetSpareMode())
+		else nil
+	if rolling == "Focus" then
+		goal, side = nil, nil
+	end
+
+	Autopilot.Rolling = rolling ~= nil
 	Autopilot.Goal, Autopilot.Side, Autopilot.Offers = goal, side, offers
+	update_reserved(goal, side, recipes)
+	const quest_treat = update_donation(bees, recipes)
 
 	local field, reason
 	if goal then
 		field, reason = Plan.GetMaterialField(goal, honey, FieldAvailable)
 	end
+	if not field then
+		field, reason = get_treat_field(bees, quest_treat)
+	end
 	Autopilot.Field, Autopilot.FieldFor = field or get_honey_field(), reason
 
 	--treats are bought with honey, so levels only get what the plan doesn't need
-	local planned = if goal then goal.Total else 0
-	for _, offer in offers do
-		if offer ~= goal then
-			planned += offer.Total
-		end
-	end
-
 	const target = math.clamp(math.floor(level) + 1, 2, 25)
-	const levels = stage ~= "Early" and honey - planned >= get_level_cost(data, target)
+	const levels = stage ~= "Early" and not rolling and honey - planned >= get_level_cost(data, target)
 	Config.Set("hive_lvl_up", stage ~= "Early")
 	Config.Set("hive_buy_treats", levels)
 	Config.Set("hive_target_lvl", target)
@@ -285,6 +457,9 @@ const function Reset()
 	last_refresh = 0
 	applied = nil
 	table.clear(skipped)
+
+	const planned = WindShrine.Planned
+	planned.Active, planned.Donation = StateConfig.autopilot, nil
 end
 
 return {
@@ -295,5 +470,8 @@ return {
 	GetField = GetField,
 	Skip = Skip,
 	IsSkipped = is_skipped,
+	HasMask = HasMask,
+	GetSpareMode = GetSpareMode,
+	GetSpareItems = GetSpareItems,
 	Reset = Reset,
 }

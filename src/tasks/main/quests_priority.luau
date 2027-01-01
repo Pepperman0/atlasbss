@@ -9,6 +9,15 @@ const Context = State.Context
 const Quests = require("@s/features/quests")
 const Remotes = require("@s/remotes")
 const Toys = require("@s/features/toys")
+const Move = require("@s/movement").Move
+const Field = require("@s/movement/field")
+const FieldAvailable = require("@s/features/field_available")
+
+const Services = require("@s/services")
+const Player = Services.LocalPlayer
+const Players = Services.Players
+const WaitWhile = Services.WaitWhile
+
 const Bees = require("@s/features/autopilot/bees")
 const Blender = require("@s/features/autopilot/blender")
 const Plan = require("@s/features/autopilot/plan")
@@ -16,7 +25,12 @@ const Plan = require("@s/features/autopilot/plan")
 const CHECK_INTERVAL = 10
 const RETRY_COOLDOWN = 300
 
+const BEANS_COOLDOWN = 31
+const BEANS_WAIT = 25
+const MAX_FAILED_SHARES = 3
+
 local next_check = 0
+local failed_shares = 0
 const retry_at: { [string]: number? } = {}
 
 const function get_remaining(quest: Types.QuestData): number
@@ -24,17 +38,29 @@ const function get_remaining(quest: Types.QuestData): number
 	if not amount or not progress then
 		return 0
 	end
-	return math.max(0, math.ceil(amount * (1 - math.clamp(progress[1] or 0, 0, 1))))
+	--the progress is a fraction, rounding errors shouldn't add one more
+	return math.max(0, math.ceil(amount * (1 - math.clamp(progress[1] or 0, 0, 1)) - 1e-6))
+end
+
+const function get_shared(): number
+	return Remotes.Cache().Totals.SharedJellyBeans or 0
 end
 
 const function get_owned(item: string): number
 	return Remotes.Cache().Eggs[item :: Types.EggTypeName] or 0
 end
 
---- Lowest level bee, treats help it the most
-const function get_hungry_bee(): Plan.PlanBee?
+--- Treats can gift a planned bee that likes them, otherwise they help the lowest level bee the most
+const function get_hungry_bee(item: string): Plan.PlanBee?
+	const bees = Bees.Get(Remotes.Cache())
+	for _, bee in Plan.GetGiftOrder(bees) do
+		if bee.Favorite == item then
+			return bee
+		end
+	end
+
 	local best: Plan.PlanBee?
-	for _, bee in Bees.Get(Remotes.Cache()) do
+	for _, bee in bees do
 		if not best or bee.Level < best.Level then
 			best = bee
 		end
@@ -45,7 +71,7 @@ end
 const function feed(quest: Types.QuestData): boolean
 	const item = quest.Item
 	const amount = get_remaining(quest)
-	const bee = get_hungry_bee()
+	const bee = if item then get_hungry_bee(item) else nil
 
 	if not item or amount <= 0 or not bee or get_owned(item) < amount then
 		return false
@@ -101,11 +127,82 @@ const function craft(quest: Types.QuestData): boolean
 	return Blender.GetTimeLeft() == nil and not Blender.Run({}, 0)
 end
 
+--- Players to share jelly beans with, the main first
+const function find_player(): (Player?, string?)
+	local found: Player?
+	local found_field: string?
+
+	for _, player in Players:GetPlayers() do
+		const character = if player ~= Player then player.Character else nil
+		const root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		const field = if root and root:IsA("BasePart") then Field.Find(root.Position) else nil
+
+		if field and FieldAvailable(field) then
+			if player.Name == StateConfig.autopilot_main then
+				return player, field
+			elseif not found then
+				found, found_field = player, field
+			end
+		end
+	end
+
+	return found, found_field
+end
+
+--- Only beans picked up by someone else count, so they're used next to a player who is farming
+const function share_beans(quest: Types.QuestData): boolean
+	if get_remaining(quest) <= 0 or get_owned("JellyBeans") <= 0 then
+		return false
+	end
+
+	const last = Remotes.Cache().PlayerActiveTimes["Jelly Beans"]
+	if last and workspace:GetServerTimeNow() - last < BEANS_COOLDOWN then
+		return false
+	end
+
+	const player, field = find_player()
+	const character = if player then player.Character else nil
+	const target = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if not player or not field or not target or not target:IsA("BasePart") then
+		return false
+	end
+
+	const console = assert(State.Console)
+	console.Status(nil, "Sharing jelly beans with", player.Name, "in", field)
+
+	if not Move(target.Position, field) then
+		return false
+	end
+
+	const before = get_shared()
+	Remotes.Event.PlayerActivesCommand({ Name = "Jelly Beans" })
+
+	--standing still leaves the beans to the other player
+	WaitWhile(function()
+		return not Context.Cancelled
+	end, BEANS_WAIT)
+
+	Remotes.RefreshCache()
+	if get_shared() > before then
+		failed_shares = 0
+	else
+		failed_shares += 1
+	end
+
+	--nobody is picking them up
+	if failed_shares >= MAX_FAILED_SHARES then
+		failed_shares = 0
+		return false
+	end
+	return true
+end
+
 const handlers: { [string]: ((Types.QuestData) -> boolean)? } = {
 	Feed = feed,
 	RJ = use_jelly,
 	Toy = use_toy,
 	Craft = craft,
+	Share = share_beans,
 }
 
 Manager.Add("quests_priority", function(): boolean
@@ -147,7 +244,7 @@ const function refresh()
 end
 
 refresh()
-for _, id in { "quest_craft", "quest_items", "quest_toys", "quest_rj" } do
+for _, id in { "quest_craft", "quest_items", "quest_toys", "quest_rj", "quest_share_beans" } do
 	Config.OnChange(id, refresh)
 end
 --quest_enabled already has an action in the quests task

@@ -30,6 +30,9 @@ const JELLY = "RoyalJelly"
 const DIAMOND_EGG = "Diamond"
 const DIAMOND_MASK = "Diamond Mask"
 const DIAMOND_EGGS_NEEDED = 5
+--a walk to the shop and the hive is only worth it for a good amount
+const ROLL_BATCH = 1000
+const ROLL_MAX = 50000
 
 const CONDENSER = "Nectar Condenser"
 --a bit over what it costs
@@ -125,6 +128,36 @@ const function buy_materials(goal: Plan.PlanOffer): boolean
 		end
 	end
 	return false
+end
+
+--- Royal jelly for the next round of rolling, the hive task uses it
+const function buy_rolling_jelly(): boolean
+	const item = if Autopilot.IsSkipped(JELLY) then nil else Shop.Find(JELLY)
+	const data = Remotes.Cache()
+	if not item or (data.Eggs.RoyalJelly or 0) >= ROLL_BATCH then
+		return false
+	end
+
+	--the goal stays affordable while rolling on the side
+	const goal = Autopilot.State.Goal
+	const planned = if goal then goal.Total else 0
+	local amount = ROLL_MAX
+	while amount >= ROLL_BATCH do
+		const cost = Shop.GetCost(item, data, amount)
+		if cost and cost <= Shop.GetHoney() - planned then
+			break
+		end
+		amount -= ROLL_BATCH
+	end
+
+	if amount < ROLL_BATCH then
+		return false
+	end
+
+	if not Shop.Buy(item, amount) and not Context.Cancelled then
+		Autopilot.Skip(JELLY, FAIL_COOLDOWN)
+	end
+	return true
 end
 
 --- Tickets that are still needed for the diamond eggs in the mask
@@ -261,8 +294,8 @@ Manager.Add("progression", function(): boolean
 	next_check = os.clock() + CHECK_INTERVAL
 	const state = Autopilot.State
 
-	if state.Stage == "Support" then
-		return not equip_support_gear()
+	if state.Stage == "Support" and equip_support_gear() then
+		return false
 	end
 
 	const goal = state.Goal
@@ -271,6 +304,7 @@ Manager.Add("progression", function(): boolean
 		or buy(state.Side)
 		or give_translator()
 		or buy_diamond_egg()
+		or state.Rolling and buy_rolling_jelly()
 		or goal and (make_vial(goal) or buy_materials(goal))
 		or not Blender.Run(get_craft_offers(), get_spare_tickets())
 	then

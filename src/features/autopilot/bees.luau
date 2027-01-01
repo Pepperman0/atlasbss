@@ -22,8 +22,20 @@ const AUTO_JELLY_SETTINGS = {
 	"RollToBeeType",
 	"RollToRarity",
 }
+const BEE_TYPE_SETTING = "RollToBeeType"
+--feeding or rolling thousands at once takes the server a while
+const LONG_USE_TIMEOUT = 900
+const CANCEL_TIMEOUT = 15
+
+--the character stands still while the server feeds or rolls
+const Busy = { Active = false }
+
+--type of the bee that a roll without luck left in a slot
+const leftovers: { [string]: string? } = {}
 
 const rarities: { [string]: string? } = {}
+--empty for bees without one
+const favorites: { [string]: string? } = {}
 
 const function GetRarity(name: string): string
 	local rarity = rarities[name]
@@ -32,6 +44,15 @@ const function GetRarity(name: string): string
 		rarities[name] = rarity
 	end
 	return rarity :: string
+end
+
+const function GetFavorite(name: string): string?
+	local favorite = favorites[name]
+	if not favorite then
+		favorite = Remotes.GetFavoriteTreat(name) or ""
+		favorites[name] = favorite
+	end
+	return if favorite ~= "" then favorite else nil
 end
 
 --- Rarity of every bee in the plan
@@ -67,6 +88,8 @@ const function Get(data: Types.ClientStatCache): { Plan.PlanBee }
 				Gifted = bee.Traits ~= nil and table.find(bee.Traits, "Gifted") ~= nil,
 				Mutations = mutations,
 				Beequip = bee.Equips ~= nil and next(bee.Equips) ~= nil,
+				Favorite = GetFavorite(bee_type),
+				Leftover = leftovers[`{x},{y}`] == bee_type,
 			})
 		end
 	end
@@ -93,17 +116,7 @@ const function get_bee(data: Types.ClientStatCache, x: number, y: number): Plan.
 	return nil
 end
 
---- Uses one egg or jelly on a slot and returns the bee that came out
-const function Use(x: number, y: number, item: string): Plan.PlanBee?
-	if not GoToHive() then
-		return nil
-	end
-
-	const left, ok, honeycomb = Remotes.Event.ConstructHiveCellFromEgg(x, y, item, 1, false)
-	if not ok then
-		return nil
-	end
-
+const function apply(item: string, left: number?, honeycomb: Types.Honeycomb?)
 	const data = Remotes.Cache()
 	if left then
 		data.Eggs[item :: Types.EggTypeName] = left
@@ -111,9 +124,38 @@ const function Use(x: number, y: number, item: string): Plan.PlanBee?
 	if honeycomb then
 		data.Honeycomb = honeycomb
 	end
+end
 
+const function disable_auto_jelly(data: Types.ClientStatCache)
+	const settings = data.Settings :: { [string]: unknown }
+	for _, name in AUTO_JELLY_SETTINGS do
+		if settings[name] then
+			Remotes.Event.PlayerSettingsEvent(name, false)
+			settings[name] = false
+		end
+	end
+end
+
+--- Uses one egg or jelly on a slot and returns the bee that came out
+const function Use(x: number, y: number, item: string): Plan.PlanBee?
+	if not GoToHive() then
+		return nil
+	end
+
+	if item == "RoyalJelly" then
+		disable_auto_jelly(Remotes.Cache())
+	else
+		leftovers[`{x},{y}`] = nil
+	end
+
+	const left, ok, honeycomb = Remotes.Event.ConstructHiveCellFromEgg(x, y, item, 1, false)
+	if not ok then
+		return nil
+	end
+
+	apply(item, left, honeycomb)
 	wait()
-	return get_bee(data, x, y)
+	return get_bee(Remotes.Cache(), x, y)
 end
 
 --- Feeds `amount` treats of any kind to one bee
@@ -127,32 +169,69 @@ const function Feed(bee: Plan.PlanBee, item: string, amount: number): boolean
 		return false
 	end
 
-	const data = Remotes.Cache()
-	if left then
-		data.Eggs[item :: Types.EggTypeName] = left
-	end
-	if honeycomb then
-		data.Honeycomb = honeycomb
-	end
-
+	apply(item, left, honeycomb)
 	wait()
 	return true
 end
 
-const function disable_auto_jelly(data: Types.ClientStatCache)
-	const settings = data.Settings :: { [string]: unknown }
-	for _, name in AUTO_JELLY_SETTINGS do
-		if settings[name] then
-			Remotes.Event.PlayerSettingsEvent(name, false)
-			settings[name] = false
-		end
+--- Lets the server use up to `amount` until it finds something. Stops it when the task gets cancelled.
+--- Returns the bee afterwards, or nil when nothing was used.
+const function UseUntil(
+	x: number,
+	y: number,
+	item: string,
+	amount: number,
+	until_found: boolean | "Mutation"
+): Plan.PlanBee?
+	if not GoToHive() then
+		return nil
 	end
+
+	Busy.Active = true
+	local finished, success = false, false
+	task.spawn(function()
+		--a failed call shouldn't leave the loop below waiting
+		const called, left, ok, honeycomb =
+			pcall(Remotes.Event.ConstructHiveCellFromEgg, x, y, item, amount, until_found)
+		if called and ok then
+			success = true
+			apply(item, left, honeycomb)
+		end
+		finished = true
+	end)
+
+	WaitWhile(function()
+		return not finished and not Context.Cancelled
+	end, LONG_USE_TIMEOUT)
+
+	if not finished then
+		Remotes.Event.AutoJellyCancel()
+		WaitWhile(function()
+			return not finished
+		end, CANCEL_TIMEOUT)
+	end
+
+	Busy.Active = false
+	Remotes.RefreshCache()
+	return if success then get_bee(Remotes.Cache(), x, y) else nil
+end
+
+--- Turns on radioactivity when it's missing. Returns false when the bee can't be mutated right now.
+const function MakeRadioactive(bee: Plan.PlanBee): boolean
+	if not GoToHive() then
+		return false
+	end
+
+	const _, _, info = Remotes.Event.GetBondToLevel(bee.X, bee.Y, "Bitterberry")
+	if type(info) == "table" and info.Radioactive then
+		return true
+	end
+	return Feed(bee, "Neonberry", 1)
 end
 
 --- Rolls one bee with at most `budget` royal jelly until it becomes one of `targets`.
---- Anything gifted or mythic is kept as well.
+--- Mythic bees and gifted ones that fit the plan are kept as well.
 const function Roll(bee: Plan.PlanBee, targets: { [string]: boolean? }, budget: number): (Plan.PlanBee?, number)
-	disable_auto_jelly(Remotes.Cache())
 	local current: Plan.PlanBee? = nil
 	local used = 0
 
@@ -164,12 +243,85 @@ const function Roll(bee: Plan.PlanBee, targets: { [string]: boolean? }, budget: 
 
 		used += 1
 		current = result
-		if targets[result.Type] or result.Gifted or result.Rarity == "Mythic" then
+		if targets[result.Type] or result.Gifted and Plan.IsPlanned(result.Type) or result.Rarity == "Mythic" then
 			break
 		end
 	end
 
+	if current then
+		const missed = not targets[current.Type] and current.Rarity ~= "Mythic" and not Plan.IsPlanned(current.Type)
+		leftovers[`{bee.X},{bee.Y}`] = if missed then current.Type else nil
+	end
+
 	return current, used
+end
+
+--- Rolls one bee with all royal jelly until it becomes one of `targets`
+const function RollToTypes(bee: Plan.PlanBee, targets: { string }, amount: number): Plan.PlanBee?
+	const data = Remotes.Cache()
+	disable_auto_jelly(data)
+
+	const settings = data.Settings :: { [string]: unknown }
+	const value = table.concat(targets, ",")
+	Remotes.Event.PlayerSettingsEvent(BEE_TYPE_SETTING, value)
+	Remotes.RefreshCache()
+
+	--the jelly would be gone after one roll without it
+	local result: Plan.PlanBee? = nil
+	const applied = (Remotes.Cache().Settings :: { [string]: unknown })[BEE_TYPE_SETTING]
+	if applied == value then
+		result = UseUntil(bee.X, bee.Y, "RoyalJelly", amount, false)
+		if result then
+			const missed = table.find(targets, result.Type) == nil and result.Rarity ~= "Mythic"
+			leftovers[`{bee.X},{bee.Y}`] = if missed then result.Type else nil
+		end
+	end
+
+	settings[BEE_TYPE_SETTING] = value
+	disable_auto_jelly(data)
+	Remotes.RefreshCache()
+	return result
+end
+
+--- Beequips in the case that nobody wears
+const function GetBeequips(data: Types.ClientStatCache): ({ Plan.PlanBeequip }, { [string]: number? })
+	const case: { Plan.PlanBeequip } = {}
+	const equipped: { [string]: number? } = {}
+
+	for i, entry in if data.Beequips then data.Beequips.Case else {} do
+		const file = entry.File
+		if file then
+			table.insert(case, { Name = file.T, Quality = file.Q or 0, Index = i })
+		end
+	end
+
+	for _, slots in data.Honeycomb do
+		for _, bee in slots do
+			for _, file in (bee.Equips or {}) :: { Types.BeequipFile } do
+				equipped[file.T] = (equipped[file.T] or 0) + 1
+			end
+		end
+	end
+
+	return case, equipped
+end
+
+const function CanEquip(data: Types.ClientStatCache, beequip: Plan.PlanBeequip, bee: Plan.PlanBee): boolean
+	const entry = data.Beequips.Case[beequip.Index]
+	const column = data.Honeycomb[`x{bee.X}`]
+	const file = if column then column[`y{bee.Y}`] else nil
+	return entry ~= nil and entry.File ~= nil and file ~= nil and Remotes.CanEquipBeequip(entry.File, file)
+end
+
+const function Equip(data: Types.ClientStatCache, beequip: Plan.PlanBeequip, bee: Plan.PlanBee): boolean
+	const entry = data.Beequips.Case[beequip.Index]
+	if not entry or not entry.IDs or not GoToHive() then
+		return false
+	end
+
+	const ok = Remotes.Event.BeequipEvent("Equip", { BeequipIDs = entry.IDs, X = bee.X, Y = bee.Y })
+	Remotes.RefreshCache()
+	return ok == true
 end
 
 const function Swap(swap: Plan.PlanSwap): boolean
@@ -186,6 +338,10 @@ const function Swap(swap: Plan.PlanSwap): boolean
 		Remotes.Cache().Honeycomb = honeycomb
 	end
 
+	--the bees in both slots are different now
+	leftovers[`{swap.FromX},{swap.FromY}`] = nil
+	leftovers[`{swap.ToX},{swap.ToY}`] = nil
+
 	Remotes.RefreshCache()
 	wait()
 	return true
@@ -193,12 +349,19 @@ end
 
 return {
 	SWAPPER = SWAPPER,
+	Busy = Busy,
 
 	Get = Get,
 	GetPlannedRarities = GetPlannedRarities,
 	GoToHive = GoToHive,
 	Use = Use,
 	Feed = Feed,
+	UseUntil = UseUntil,
+	MakeRadioactive = MakeRadioactive,
+	RollToTypes = RollToTypes,
+	GetBeequips = GetBeequips,
+	CanEquip = CanEquip,
+	Equip = Equip,
 	Roll = Roll,
 	Swap = Swap,
 }

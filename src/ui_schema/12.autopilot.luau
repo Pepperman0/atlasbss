@@ -9,7 +9,18 @@ return UI.Tab("Autopilot", "rbxassetid://10723407389", {
 		UI.Dropdown("Mode", "autopilot_mode", { "Auto", "Grow", "Support" }, "Auto", { Width = 200 }),
 		UI.TextBox("Main Account (username)", "autopilot_main", "", { Width = 200 }),
 		UI.Switch("Roll Spare Bees With Royal Jelly", "autopilot_jelly", true, {
-			Tooltip = "Turns duplicate bees into missing helpers. Gifted, mythic, event, mutated and equipped bees are never touched.",
+			Tooltip = "Turns spare bees into missing helpers, and into tadpoles after the Diamond Mask and 45 slots.",
+		}),
+		UI.Switch("Gift Bees", "autopilot_gift", true, {
+			Tooltip = "Feeds spare favorite treats until a bee is gifted and uses star treats.",
+		}),
+		UI.Switch("Mutate Bees", "autopilot_mutate", true, {
+			Tooltip = "Uses spare neonberries, bitterberries and atomic treats. Good mutations are kept.",
+		}),
+		UI.Switch("Equip Beequips", "autopilot_beequips", true),
+		UI.Switch("Replace Gifted And Event Bees Outside The Plan", "autopilot_replace_all", false, {
+			Confirm = "Gifted, mutated and event bees that a tadpole hive doesn't use will be replaced for good. Press again to confirm.",
+			ConfirmOn = "Enable",
 		}),
 	}, { Enabled = true }),
 
@@ -20,5 +31,7 @@ return UI.Tab("Autopilot", "rbxassetid://10723407389", {
 		UI.Label("Field: ?", "autopilot_field"),
 		UI.Label("Blender: ?", "autopilot_blender"),
 		UI.Label("Hive: ?", "autopilot_hive"),
+		UI.Label("Gifted: ?", "autopilot_gifts"),
+		UI.Label("Wind Shrine: ?", "autopilot_shrine"),
 	}, { Right = true, Enabled = true }),
 })
