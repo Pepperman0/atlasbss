@@ -65,7 +65,10 @@ const function get_problem(check: Check): string?
 		end
 	end
 
-	const toy = if check.Toy then workspace.Toys:FindFirstChild(check.Toy) else nil
+	--the wind shrine is an npc
+	const toy = if check.Toy
+		then workspace.Toys:FindFirstChild(check.Toy) or workspace.NPCs:FindFirstChild(check.Toy)
+		else nil
 	if check.Toy and not (toy and toy:FindFirstChild("Platform")) then
 		return `the {check.Toy} is missing`
 	end
@@ -151,12 +154,14 @@ const function IsDisabled(key: string): boolean
 	return disabled[key] ~= nil
 end
 
-const function CountDisabled(): number
-	local count = 0
-	for _ in disabled do
-		count += 1
+const function GetDisabled(): { string }
+	const names: { string } = {}
+	for _, check in checks do
+		if disabled[check.Key] then
+			table.insert(names, check.Name)
+		end
 	end
-	return count
+	return names
 end
 
 --- Seconds to wait after something failed, doubles every time it fails again
@@ -184,7 +189,7 @@ end
 return {
 	Check = Check,
 	IsDisabled = IsDisabled,
-	CountDisabled = CountDisabled,
+	GetDisabled = GetDisabled,
 	Fail = Fail,
 	Succeed = Succeed,
 }

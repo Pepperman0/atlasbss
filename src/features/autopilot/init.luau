@@ -404,10 +404,10 @@ const function update_labels(bees: { Plan.PlanBee })
 			else "Honey: measuring"
 	)
 
-	const off = Health.CountDisabled()
+	const off = Health.GetDisabled()
 	set_label(
 		"autopilot_health",
-		if off > 0 then `Self-check: {off} parts are off, see the log` else "Self-check: everything works"
+		if #off > 0 then `Self-check: {table.concat(off, ", ")} turned off` else "Self-check: everything works"
 	)
 
 	const gift = Plan.GetGiftOrder(bees)[1]
@@ -451,6 +451,11 @@ const function log_status(bees: { Plan.PlanBee })
 		`{#bees} bees`,
 		`planter {Autopilot.PlanterItem or "nectar"}`,
 	}
+
+	const times = Rates.GetTimes()
+	if times ~= "" then
+		table.insert(parts, `time {times}`)
+	end
 
 	for _, field in HONEY_FIELDS do
 		const honey = Rates.GetHoney(field)

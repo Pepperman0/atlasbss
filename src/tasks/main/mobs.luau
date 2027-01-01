@@ -25,12 +25,35 @@ const MobSpawners = Mobs.Spawners
 const flower_zones = workspace.FlowerZones :: any
 const skipped_until: { [string]: number? } = {}
 const WANTED_DISTANCE = 0.05
+--ladybugs and rhino beetles respawn every 5 minutes, killing them every time leaves no time to farm
+const RUN_INTERVAL = 1500
+const RUN_TIME = 420
+local run_start = 0
+local next_run = 0
 local next_check = 0
 
+--- Autopilot kills everything in one round and farms until the next one. Quest mobs don't wait.
+const function is_run(): boolean
+	const now = os.clock()
+	if not StateConfig.autopilot then
+		return true
+	elseif now < next_run then
+		return false
+	elseif run_start == 0 then
+		run_start = now
+	elseif now - run_start > RUN_TIME then
+		run_start = 0
+		next_run = now + RUN_INTERVAL
+		return false
+	end
+	return true
+end
+
 const function get_enabled(): { [string]: boolean? }
+	const run = is_run()
 	const enabled = {}
 	for _, id in MobSettings do
-		enabled[id] = Values[id] == true
+		enabled[id] = run and Values[id] == true
 	end
 
 	if StateConfig.quest_enabled and StateConfig.quest_mobs then
@@ -114,7 +137,13 @@ Manager.Add("mobs", function()
 
 	-- stylua: ignore start
 	const field, left = find_target()
-	if not field then return true end
+	if not field then
+		if StateConfig.autopilot and run_start > 0 then
+			run_start = 0
+			next_run = os.clock() + RUN_INTERVAL
+		end
+		return true
+	end
 	-- stylua: ignore end
 
 	const console = assert(State.Console)

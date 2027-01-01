@@ -28,6 +28,8 @@ const fields: { [string]: FieldRate? } = {}
 const recent: { { Time: number, Honey: number } } = {}
 local recent_honey = 0
 local loaded = false
+--seconds spent on every task since the last report
+const times: { [string]: number } = {}
 
 const function load()
 	if loaded then
@@ -105,6 +107,26 @@ const function GetRecent(): number?
 	return if elapsed >= 300 then recent_honey / elapsed * 3600 else nil
 end
 
+--- Where the time went since the last call, biggest first
+const function GetTimes(): string
+	const names: { string } = {}
+	local total = 0
+	for name, seconds in times do
+		table.insert(names, name)
+		total += seconds
+	end
+	table.sort(names, function(a: string, b: string)
+		return times[a] > times[b]
+	end)
+
+	const parts: { string } = {}
+	for i = 1, math.min(#names, 6) do
+		table.insert(parts, `{names[i]} {math.round(times[names[i]] / total * 100)}%`)
+	end
+	table.clear(times)
+	return table.concat(parts, ", ")
+end
+
 const function add_recent(honey: number)
 	const now = os.clock()
 	table.insert(recent, { Time = now, Honey = honey })
@@ -138,6 +160,9 @@ const function Start()
 			const now = os.clock()
 			const field = get_farmed_field()
 			const honey = honey_value.Value
+			const current = State.Task1
+			const task_name: string = if current then current.Name else "none"
+			times[task_name] = (times[task_name] or 0) + now - last_time
 			const eggs = Remotes.Cache().Eggs :: { [string]: number? }
 
 			--buying things isn't a loss
@@ -178,6 +203,7 @@ return {
 	GetHoney = GetHoney,
 	GetItem = GetItem,
 	GetRecent = GetRecent,
+	GetTimes = GetTimes,
 	Start = Start,
 	Stop = Stop,
 }

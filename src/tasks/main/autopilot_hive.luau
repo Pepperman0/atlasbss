@@ -392,6 +392,12 @@ const function roll_helpers(bees: { Plan.PlanBee }, target: Plan.PlanBee?, data:
 		return false
 	end
 
+	--helpers can wait when the gear needs the jelly and honey can't replace it
+	const goal = Autopilot.State.Goal
+	if goal and (goal.Needs.Raw.RoyalJelly or 0) > 0 and goal.Total > Shop.GetHoney() then
+		return false
+	end
+
 	const targets, budget = Plan.GetJellyTargets(bees, Bees.GetPlannedRarities())
 	if not next(targets) or get_amount(data, "RoyalJelly") < budget then
 		return false

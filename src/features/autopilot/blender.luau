@@ -2,6 +2,7 @@ const State = require("@s/state")
 const Context = State.Context
 
 const Remotes = require("@s/remotes")
+const WaitWhile = require("@s/services").WaitWhile
 const Move = require("@s/movement").Move
 const Plan = require("@s/features/autopilot/plan")
 const Shop = require("@s/features/autopilot/shop")
@@ -18,7 +19,16 @@ const MAX_TICKET_BATCH = 300
 const CRAFTS_PER_TICKET = 10
 const MIN_TICKETS = 5
 
+--the server counts a bit slower than the client
+const COLLECT_DELAY = 5
+const SETTLE_TIME = 1.5
+const PLACE_ATTEMPTS = 2
+--a refused recipe doesn't keep the blender from making something else
+const REFUSED_COOLDOWN = 1800
+
 local next_try = 0
+local done_at: number?
+const refused_until: { [string]: number? } = {}
 --crafts asked for by quests
 const requests: { [string]: number? } = {}
 
@@ -69,16 +79,65 @@ const function GetTimeLeft(): number?
 	return math.max(0, seconds - (playtime - order.StartTime))
 end
 
+const function is_refused(name: string): boolean
+	return os.clock() < (refused_until[name] or 0)
+end
+
+const function settle()
+	WaitWhile(function()
+		return not Context.Cancelled
+	end, SETTLE_TIME)
+end
+
+--- Collects the order and waits until the server has emptied the blender
+const function collect(): boolean
+	for _ = 1, PLACE_ATTEMPTS do
+		Remotes.Event.BlenderCommand("StopOrder")
+		settle()
+		if not Remotes.RefreshCache().BlenderState then
+			return true
+		elseif Context.Cancelled then
+			return false
+		end
+	end
+	return false
+end
+
+--- Places an order and checks that the blender really has it
+const function place(craft: Plan.PlanCraft): boolean
+	const order = Remotes.Event.BlenderCommand("PlaceOrder", { Recipe = craft.Type, Count = craft.Amount })
+	const state = Remotes.RefreshCache().BlenderState
+	return if order then true else state ~= nil and state.Recipe == craft.Type
+end
+
+--- What the blender should have accepted, to find out why it didn't
+const function describe(craft: Plan.PlanCraft): string
+	const data = Remotes.Cache()
+	const recipe = Remotes.BlenderRecipes[craft.Type]
+	const parts: { string } = { `{craft.Amount}x {craft.Type}` }
+
+	for _, ingredient in if recipe then recipe.Ingredients else {} do
+		const owned = (data.Eggs :: { [string]: number? })[ingredient.Type] or 0
+		table.insert(parts, `{ingredient.Type} {owned}/{ingredient.Amount * craft.Amount}`)
+	end
+
+	const allowed = recipe and Remotes.StatTools.CheckReqs(data, recipe.Requirements)
+	const state = data.BlenderState
+	table.insert(parts, `unlocked {allowed == true}`)
+	table.insert(parts, if state then `still has {state.Count} {state.Recipe}` else "blender empty")
+	return table.concat(parts, ", ")
+end
+
 const function Request(name: string, amount: number)
 	requests[name] = amount
 end
 
 const function is_ticket_craft(name: string): boolean
-	return TICKET_CRAFTS[name] == true
+	return TICKET_CRAFTS[name] == true and not is_refused(name)
 end
 
 const function is_slow_craft(name: string): boolean
-	return not TICKET_CRAFTS[name]
+	return not TICKET_CRAFTS[name] and not is_refused(name)
 end
 
 --- `tickets` is how many can be spent on finishing crafts
@@ -87,7 +146,7 @@ const function get_next(offers: { Plan.PlanOffer }, tickets: number): Plan.PlanC
 	const recipes = GetRecipes()
 
 	for name, amount in requests do
-		if amount and amount > 0 then
+		if amount and amount > 0 and not is_refused(name) then
 			const needs: Plan.PlanNeeds = { Crafts = { { Type = name, Amount = amount } }, Raw = {} }
 			const craft = Plan.NextCraft(needs, owned, recipes, 50)
 			if craft then
@@ -125,7 +184,14 @@ const function Run(offers: { Plan.PlanOffer }, tickets: number): boolean
 
 	const left = GetTimeLeft()
 	if left and left > 0 then
+		done_at = nil
 		return true
+	elseif left then
+		const since = done_at or os.clock()
+		done_at = since
+		if os.clock() - since < COLLECT_DELAY then
+			return true
+		end
 	end
 
 	const planned = if left then nil else get_next(offers, tickets)
@@ -148,19 +214,37 @@ const function Run(offers: { Plan.PlanOffer }, tickets: number): boolean
 	end
 
 	if left then
-		Remotes.Event.BlenderCommand("StopOrder")
+		done_at = nil
+		if not collect() then
+			if not Context.Cancelled then
+				Report.Write("WARN", "The blender order couldn't be collected")
+				next_try = os.clock() + RETRY_COOLDOWN
+			end
+			return false
+		end
+	else
 		Remotes.RefreshCache()
 	end
 
-	const craft = get_next(offers, tickets)
-	if not craft then
+	const first = get_next(offers, tickets)
+	if not first then
 		return false
 	end
 
-	const order = Remotes.Event.BlenderCommand("PlaceOrder", { Recipe = craft.Type, Count = craft.Amount })
-	Remotes.RefreshCache()
+	local craft: Plan.PlanCraft = first
+	local placed = place(craft)
+	if not placed and not Context.Cancelled then
+		--the amounts could have been old
+		settle()
+		const second = get_next(offers, tickets)
+		if not second then
+			return false
+		end
+		craft = second
+		placed = place(craft)
+	end
 
-	if order then
+	if placed then
 		requests[craft.Type] = nil
 		console.Log("Blending", craft.Amount, craft.Type)
 
@@ -173,9 +257,9 @@ const function Run(offers: { Plan.PlanOffer }, tickets: number): boolean
 				Remotes.RefreshCache()
 			end
 		end
-	else
-		console.Error("The blender didn't accept", craft.Type)
-		next_try = os.clock() + RETRY_COOLDOWN
+	elseif not Context.Cancelled then
+		console.Error("The blender didn't accept", describe(craft))
+		refused_until[craft.Type] = os.clock() + REFUSED_COOLDOWN
 	end
 
 	return false
