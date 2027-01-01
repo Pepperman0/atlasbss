@@ -12,6 +12,7 @@ const Context = State.Context
 const Remotes = require("@s/remotes")
 const Field = require("@s/movement/field")
 const Quests = require("@s/features/quests")
+const Autopilot = require("@s/features/autopilot")
 
 const Farm = require("@s/tasks").Farm
 const Loot = require("@s/features/loot")
@@ -23,6 +24,7 @@ const MobSpawners = Mobs.Spawners
 
 const flower_zones = workspace.FlowerZones :: any
 const skipped_until: { [string]: number? } = {}
+const WANTED_DISTANCE = 0.05
 local next_check = 0
 
 const function get_enabled(): { [string]: boolean? }
@@ -75,7 +77,17 @@ const function find_target(): (string?, { [string]: number })
 
 			const dx = pos.X - start_pos.X
 			const dz = pos.Z - start_pos.Z
-			const distance = dx * dx + dz * dz
+			local distance = dx * dx + dz * dz
+
+			--mobs that drop something the plan is missing go first
+			if StateConfig.autopilot then
+				for spawner in ready do
+					if Autopilot.State.Mobs[spawners[spawner]] then
+						distance *= WANTED_DISTANCE
+						break
+					end
+				end
+			end
 
 			if distance < nearestd then
 				nearest = field

@@ -41,6 +41,7 @@ const always_on = {
 	"blooms",
 	"badges_claim",
 	"auto_rejoin",
+	"webhook_disconnect",
 	"avoid_mobs",
 
 	--quests

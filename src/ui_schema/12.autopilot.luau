@@ -6,6 +6,9 @@ return UI.Tab("Autopilot", "rbxassetid://10723407389", {
 			Confirm = "This changes most settings in this config and spends honey, tickets and materials. Press again to confirm.",
 			ConfirmOn = "Enable",
 		}),
+		UI.Switch("Dry Run", "autopilot_dry", false, {
+			Tooltip = "Farms, fights and plants like normal, but only logs what it would buy, craft, hatch, feed, roll or donate.",
+		}),
 		UI.Dropdown("Mode", "autopilot_mode", { "Auto", "Grow", "Support" }, "Auto", { Width = 200 }),
 		UI.TextBox("Main Account (username)", "autopilot_main", "", { Width = 200 }),
 		UI.Switch("Roll Spare Bees With Royal Jelly", "autopilot_jelly", true, {
@@ -22,6 +25,18 @@ return UI.Tab("Autopilot", "rbxassetid://10723407389", {
 			Confirm = "Gifted, mutated and event bees that a tadpole hive doesn't use will be replaced for good. Press again to confirm.",
 			ConfirmOn = "Enable",
 		}),
+		UI.Switch("Learn The Best Fields", "autopilot_learn", true, {
+			Tooltip = "Tries every honey and material field for half an hour, then uses what really gave the most.",
+		}),
+		UI.Switch(
+			"Save A Log File",
+			"autopilot_log",
+			true,
+			{ Tooltip = "workspace/atlas/autopilot_log_<user id>.txt" }
+		),
+		UI.Switch("Discord Alerts", "autopilot_alerts", true, {
+			Tooltip = "New mythic and gifted bees, gear, slots, errors and respawns. Needs the webhook in the Webhook tab.",
+		}),
 	}, { Enabled = true }),
 
 	UI.Folder("Status", {
@@ -29,9 +44,11 @@ return UI.Tab("Autopilot", "rbxassetid://10723407389", {
 		UI.Label("Saving for: ?", "autopilot_goal"),
 		UI.Label("Missing: ?", "autopilot_needs"),
 		UI.Label("Field: ?", "autopilot_field"),
+		UI.Label("Honey: ?", "autopilot_rate"),
 		UI.Label("Blender: ?", "autopilot_blender"),
 		UI.Label("Hive: ?", "autopilot_hive"),
 		UI.Label("Gifted: ?", "autopilot_gifts"),
 		UI.Label("Wind Shrine: ?", "autopilot_shrine"),
+		UI.Label("Self-check: ?", "autopilot_health"),
 	}, { Right = true, Enabled = true }),
 })

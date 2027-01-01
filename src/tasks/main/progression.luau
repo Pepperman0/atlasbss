@@ -9,6 +9,7 @@ const Context = State.Context
 const Services = require("@s/services")
 const Player = Services.LocalPlayer
 const WaitWhile = Services.WaitWhile
+const FormatNum = require("@s/utils/format").FormatNum
 
 const Remotes = require("@s/remotes")
 const Move = require("@s/movement").Move
@@ -21,6 +22,9 @@ const Autopilot = require("@s/features/autopilot")
 const Blender = require("@s/features/autopilot/blender")
 const Plan = require("@s/features/autopilot/plan")
 const Shop = require("@s/features/autopilot/shop")
+const Health = require("@s/features/autopilot/health")
+const Rates = require("@s/features/autopilot/rates")
+const Report = require("@s/features/autopilot/report")
 const Watchdog = require("@s/features/autopilot/watchdog")
 
 const CHECK_INTERVAL = 10
@@ -30,6 +34,8 @@ const JELLY = "RoyalJelly"
 const DIAMOND_EGG = "Diamond"
 const DIAMOND_MASK = "Diamond Mask"
 const DIAMOND_EGGS_NEEDED = 5
+--before that, slots and cheap gear need the materials more
+const MASK_SLOTS = 40
 --a walk to the shop and the hive is only worth it for a good amount
 const ROLL_BATCH = 1000
 const ROLL_MAX = 50000
@@ -55,8 +61,14 @@ const function buy(offer: Plan.PlanOffer?): boolean
 		return false
 	end
 
+	if Report.Dry(`buy {offer.Name}`, "buy", offer.Name, "for", FormatNum(offer.Honey), "honey") then
+		return false
+	end
+
 	if not Shop.Buy(item) and not Context.Cancelled then
-		Autopilot.Skip(offer.Name, FAIL_COOLDOWN)
+		Autopilot.Fail(offer.Name)
+	else
+		Health.Succeed(offer.Name)
 	end
 	return true
 end
@@ -67,6 +79,19 @@ const function get_craft_offers(): { Plan.PlanOffer }
 	const offers = table.clone(state.Offers)
 	if state.Goal and offers[1] ~= state.Goal then
 		table.insert(offers, 1, state.Goal)
+	end
+
+	--the mask takes the longest to craft by far, so everything for it starts early
+	const ready = (Remotes.Cache().UnlockedCells or 25) >= MASK_SLOTS
+	for _, offer in offers do
+		if offer.Name == DIAMOND_MASK then
+			return offers
+		end
+	end
+
+	const mask = if ready then Autopilot.GetOffer(DIAMOND_MASK) else nil
+	if mask then
+		table.insert(offers, math.min(2, #offers + 1), mask)
 	end
 	return offers
 end
@@ -110,8 +135,12 @@ const function buy_material(offer: Plan.PlanOffer, name: string, missing: number
 		return false
 	end
 
+	if Report.Dry(`buy {name}`, "buy", amount, name, "for", offer.Name) then
+		return false
+	end
+
 	if not Shop.Buy(item, amount) and not Context.Cancelled then
-		Autopilot.Skip(name, FAIL_COOLDOWN)
+		Autopilot.Fail(name)
 	end
 	return true
 end
@@ -154,8 +183,12 @@ const function buy_rolling_jelly(): boolean
 		return false
 	end
 
+	if Report.Dry("buy rolling jelly", "buy", amount, "royal jelly to roll bees") then
+		return false
+	end
+
 	if not Shop.Buy(item, amount) and not Context.Cancelled then
-		Autopilot.Skip(JELLY, FAIL_COOLDOWN)
+		Autopilot.Fail(JELLY)
 	end
 	return true
 end
@@ -180,8 +213,12 @@ const function buy_diamond_egg(): boolean
 		return false
 	end
 
+	if Report.Dry("buy Diamond", "buy a Diamond Egg for", tickets, "tickets") then
+		return false
+	end
+
 	if not Shop.Buy(egg, 1) and not Context.Cancelled then
-		Autopilot.Skip(DIAMOND_EGG, FAIL_COOLDOWN)
+		Autopilot.Fail(DIAMOND_EGG)
 	end
 	return true
 end
@@ -200,6 +237,10 @@ const function make_vial(goal: Plan.PlanOffer): boolean
 		const toy = workspace.Toys:FindFirstChild(CONDENSER)
 		const platform = if toy then toy:FindFirstChild("Platform") else nil
 		if not platform or not platform:IsA("BasePart") then
+			return false
+		end
+
+		if Report.Dry(`vial {nectar}`, "make a", nectar, "vial") then
 			return false
 		end
 
@@ -234,6 +275,10 @@ const function give_translator(): boolean
 		return false
 	end
 
+	if Report.Dry("translator", "give the translator to Bucko Bee") then
+		return false
+	end
+
 	Autopilot.Skip("Translator", FAIL_COOLDOWN)
 	if not Move(platform.Position, "Bucko Bee") then
 		return true
@@ -262,6 +307,10 @@ const function get_spare_tickets(): number
 end
 
 const function equip_support_gear(): boolean
+	if Report.Dry("support gear", "put on the support gear") then
+		return false
+	end
+
 	for _, name in Plan.SupportGear do
 		const item = if Autopilot.IsSkipped(name) then nil else Shop.Find(name)
 		if not item then
@@ -275,7 +324,7 @@ const function equip_support_gear(): boolean
 
 		if owned and not Shop.Equip(name) or buyable and not Shop.Buy(item) then
 			if not Context.Cancelled then
-				Autopilot.Skip(name, FAIL_COOLDOWN)
+				Autopilot.Fail(name)
 			end
 			return true
 		elseif buyable then
@@ -323,9 +372,16 @@ const function refresh()
 
 	const enabled = StateConfig.autopilot
 	if enabled then
+		Report.Start()
+		Rates.Start()
+		Health.Check()
+
 		--has to run first, it enables the other tasks
 		Autopilot.Refresh(true)
 		Config.Set("autofarm", true)
+	else
+		Report.Stop()
+		Rates.Stop()
 	end
 
 	Watchdog(enabled)
@@ -338,5 +394,6 @@ refresh()
 Config.OnChange("autopilot", refresh)
 Config.OnChange("autopilot_mode", refresh)
 Config.OnChange("autopilot_main", refresh)
+Config.OnChange("autopilot_dry", refresh)
 
 return nil

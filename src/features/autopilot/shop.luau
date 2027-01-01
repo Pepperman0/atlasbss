@@ -6,6 +6,7 @@ const Remotes = require("@s/remotes")
 const Shops = require("@s/movement/shops")
 const Move = require("@s/movement").Move
 const Plan = require("@s/features/autopilot/plan")
+const Report = require("@s/features/autopilot/report")
 
 const Services = require("@s/services")
 const Player = Services.LocalPlayer
@@ -195,6 +196,11 @@ end
 
 --- Walks to the shop and buys it. Checks the price again right before paying.
 const function Buy(item: ShopItem, amount: number?): boolean
+	--the callers already stop in a dry run, this is only to be sure
+	if Report.IsDry() or not Remotes.Events:FindFirstChild("ItemPackageEvent") then
+		return false
+	end
+
 	const console = assert(State.Console)
 	const label = if amount and amount > 1 then `{FormatNum(amount)}x {item.Name}` else item.Name
 	console.Status(nil, "Buying", label)
@@ -228,7 +234,11 @@ const function Buy(item: ShopItem, amount: number?): boolean
 	Remotes.RefreshCache()
 
 	if ok then
-		console.Log("Bought", label, "for", FormatNum(honey), "honey")
+		if item.Pack.Category == "Eggs" then
+			console.Log("Bought", label, "for", FormatNum(honey), "honey")
+		else
+			Report.Event("Bought", label, "for", FormatNum(honey), "honey")
+		end
 	else
 		console.Error("Failed to buy", label)
 	end
@@ -242,6 +252,10 @@ const function Equip(name: string): boolean
 	const data = Remotes.Cache()
 
 	if not item or not Owns(item, data) or Remotes.CallPackage("PlayerHasEquipped", item.Pack, data) ~= false then
+		return true
+	end
+
+	if Report.IsDry() then
 		return true
 	end
 

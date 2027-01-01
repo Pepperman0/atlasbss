@@ -66,6 +66,15 @@ const items: { [string]: { PlanterItemSource }? } = {
 		{ Planter = "Heat-Treated" },
 		{ Fields = { "Pineapple Patch" } },
 	},
+	Bitterberry = {
+		{ Planter = "Pesticide", Fields = { "Strawberry Field", "Spider Field" } },
+		{ Planter = "Pesticide" },
+		{ Fields = { "Spider Field", "Pepper Patch" } },
+	},
+	SoftWax = {
+		{ Planter = "Red Clay" },
+		{ Planter = "Plenty" },
+	},
 	Neonberry = {
 		{ Planter = "Plenty" },
 		{ Planter = "Pesticide" },

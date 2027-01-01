@@ -14,12 +14,17 @@ const Bees = require("@s/features/autopilot/bees")
 const Shop = require("@s/features/autopilot/shop")
 const Blender = require("@s/features/autopilot/blender")
 const GetSettings = require("@s/features/autopilot/settings")
+const Report = require("@s/features/autopilot/report")
+const Health = require("@s/features/autopilot/health")
+const Rates = require("@s/features/autopilot/rates")
+const PlanterItems = require("@s/utils/constants/planters/planter_items")
 
 const Format = require("@s/utils/format")
 const FormatNum = Format.FormatNum
 const FormatTime = Format.FormatTime
 
 const REFRESH_INTERVAL = 15
+const LOG_INTERVAL = 1800
 const SLOT = "Hive Slot"
 const MAX_OFFERS = 5
 const MAX_IDLE_RESERVE = 50e9
@@ -61,14 +66,20 @@ export type AutopilotState = {
 	Rolling: boolean,
 	--items the goal needs, owned or not
 	Reserved: { [string]: number },
+	--ids of mobs that drop something the goal needs
+	Mobs: { [string]: boolean? },
+	--item one planter should grow for
+	PlanterItem: string?,
 }
 
-const Autopilot: AutopilotState = { Offers = {}, Rolling = false, Reserved = {} }
+const Autopilot: AutopilotState = { Offers = {}, Rolling = false, Reserved = {}, Mobs = {} }
 --purchases that failed, so they don't block the rest
 const skipped: { [string]: number? } = {}
 
 local last_refresh = 0
 local applied: string?
+local last_honey_field: string?
+local last_logged = 0
 
 const function get_level(bees: { Plan.PlanBee }): number
 	local total = 0
@@ -125,12 +136,17 @@ const function get_offer(name: string, recipes: { [string]: Plan.PlanRecipe? }):
 end
 
 const function is_skipped(name: string): boolean
-	return os.clock() < (skipped[name] or 0)
+	return Health.IsDisabled(name) or os.clock() < (skipped[name] or 0)
 end
 
 const function Skip(name: string, seconds: number)
 	skipped[name] = os.clock() + seconds
 	last_refresh = 0
+end
+
+--- Skips something that failed, longer every time it happens again
+const function Fail(name: string)
+	Skip(name, Health.Fail(name))
 end
 
 --- Every gear that can be worked towards right now, in the order it should be bought
@@ -163,6 +179,16 @@ const function find_gear(recipes: { [string]: Plan.PlanRecipe? }): { Plan.PlanOf
 	end
 
 	return offers
+end
+
+--- Something that isn't owned yet, even when it's far down the list
+const function GetOffer(name: string): Plan.PlanOffer?
+	const data = Remotes.Cache()
+	const item = if is_skipped(name) then nil else Shop.Find(name)
+	if not item or Shop.Owns(item, data) or not Shop.CanBuy(item, data) then
+		return nil
+	end
+	return get_offer(name, Blender.GetRecipes())
 end
 
 const function find_slot(recipes: { [string]: Plan.PlanRecipe? }): Plan.PlanOffer?
@@ -215,6 +241,16 @@ const function update_reserved(goal: Plan.PlanOffer?, side: Plan.PlanOffer?, rec
 		table.insert(list, side_cost)
 	end
 
+	--the mask needs over 100k treats, gifting would slow it down a lot
+	const data = Remotes.Cache()
+	if (data.UnlockedCells or 25) >= Plan.SLOTS_BEFORE_GEAR and (not goal or goal.Name ~= MASK) then
+		const mask = Shop.Find(MASK)
+		if mask and not Shop.Owns(mask, data) and Shop.CanBuy(mask, data) then
+			const _, items = Shop.GetCost(mask, data)
+			table.insert(list, items)
+		end
+	end
+
 	Autopilot.Reserved = Plan.GetReserved(list, Remotes.Cache().Eggs :: { [string]: number? }, recipes)
 end
 
@@ -225,6 +261,9 @@ const function update_donation(bees: { Plan.PlanBee }, recipes: { [string]: Plan
 	const planned = WindShrine.Planned
 	planned.Active = true
 	planned.Donation = nil
+	if Health.IsDisabled("shrine") then
+		return nil
+	end
 
 	const eggs = Remotes.Cache().Eggs :: { [string]: number? }
 	Quests.Refresh()
@@ -277,6 +316,10 @@ const function get_treat_field(bees: { Plan.PlanBee }, quest_treat: string?): (s
 end
 
 const function get_honey_field(): string?
+	if StateConfig.autopilot_learn then
+		return Plan.GetHoneyField(HONEY_FIELDS, last_honey_field, FieldAvailable, Rates.GetHoney)
+	end
+
 	for _, field in HONEY_FIELDS do
 		if FieldAvailable(field) then
 			return field
@@ -339,6 +382,23 @@ const function update_labels(bees: { Plan.PlanBee })
 		`Hive: {#bees} bees, level {math.floor(get_level(bees))}, {counts.Tadpole or 0} tadpoles, {filled}/{total} helpers`
 	)
 
+	const recent = Rates.GetRecent()
+	const left_honey = if goal then goal.Total - Shop.GetHoney() else 0
+	set_label(
+		"autopilot_rate",
+		if recent and recent > 0
+			then `Honey: {FormatNum(recent)}/h{if left_honey > 0
+				then `, enough in {FormatTime(left_honey / recent * 3600)}`
+				else ""}`
+			else "Honey: measuring"
+	)
+
+	const off = Health.CountDisabled()
+	set_label(
+		"autopilot_health",
+		if off > 0 then `Self-check: {off} parts are off, see the log` else "Self-check: everything works"
+	)
+
 	const gift = Plan.GetGiftOrder(bees)[1]
 	set_label(
 		"autopilot_gifts",
@@ -363,11 +423,38 @@ const function update_labels(bees: { Plan.PlanBee })
 	)
 end
 
+--- A line every half hour, so the log shows what happened over a day
+const function log_status(bees: { Plan.PlanBee })
+	if os.clock() - last_logged < LOG_INTERVAL then
+		return
+	end
+	last_logged = os.clock()
+
+	const goal = Autopilot.Goal
+	const parts = {
+		`stage {Autopilot.Stage or "?"}`,
+		`honey {FormatNum(Shop.GetHoney())}`,
+		`{FormatNum(Rates.GetRecent() or 0)}/h`,
+		`goal {if goal then `{goal.Name}, missing {describe_needs(goal)}` else "none"}`,
+		`field {Autopilot.Field or "?"}{if Autopilot.FieldFor then ` for {Autopilot.FieldFor}` else ""}`,
+		`{#bees} bees`,
+		`planter {Autopilot.PlanterItem or "nectar"}`,
+	}
+
+	for _, field in HONEY_FIELDS do
+		const honey = Rates.GetHoney(field)
+		if honey then
+			table.insert(parts, `{field} {FormatNum(honey)}/h`)
+		end
+	end
+	Report.Write("STATUS", table.concat(parts, " | "))
+end
+
 --- Applies the settings of a stage. Only runs when the stage or level changes,
 --- so a setting changed by hand stays that way until then.
 const function apply_settings(stage: Plan.PlanStage, level: number)
 	const main = StateConfig.autopilot_main
-	const key = `{stage}_{math.floor(level)}_{main}`
+	const key = `{stage}_{math.floor(level)}_{main}_{Report.IsDry()}`
 	if applied == key then
 		return
 	end
@@ -442,24 +529,63 @@ const function Refresh(force: boolean?)
 	update_reserved(goal, side, recipes)
 	const quest_treat = update_donation(bees, recipes)
 
+	const donation = WindShrine.Planned.Donation
+	WindShrine.Planned.Dry = Report.IsDry()
+	if donation then
+		Report.Dry(`donate {donation.Item}`, "donate", donation.Amount, donation.Item, "to the Wind Shrine")
+	end
+
 	local field, reason
 	if goal then
-		field, reason = Plan.GetMaterialField(goal, honey, FieldAvailable)
+		field, reason = Plan.GetMaterialField(
+			goal,
+			honey,
+			FieldAvailable,
+			if StateConfig.autopilot_learn then Rates.GetItem else nil
+		)
 	end
 	if not field then
 		field, reason = get_treat_field(bees, quest_treat)
 	end
-	Autopilot.Field, Autopilot.FieldFor = field or get_honey_field(), reason
+	if not field then
+		last_honey_field = get_honey_field()
+		field = last_honey_field
+	end
+	Autopilot.Field, Autopilot.FieldFor = field, reason
+
+	local missing: { [string]: number? } = {}
+	if goal then
+		missing = Plan.GetMissing(goal)
+	end
+	Autopilot.Mobs = Plan.GetWantedMobs(missing)
+	Autopilot.PlanterItem = Plan.GetPlanterItem(
+		missing,
+		GetSpareItems(),
+		StateConfig.autopilot_mutate and Plan.GetMutationTarget(bees) ~= nil
+	)
 
 	--treats are bought with honey, so levels only get what the plan doesn't need
 	const target = math.clamp(math.floor(level) + 1, 2, 25)
-	const levels = stage ~= "Early" and not rolling and honey - planned >= get_level_cost(data, target)
-	Config.Set("hive_lvl_up", stage ~= "Early")
+	const levels = stage ~= "Early"
+		and not Report.IsDry()
+		and not rolling
+		and honey - planned >= get_level_cost(data, target)
+	Config.Set("hive_lvl_up", stage ~= "Early" and not Report.IsDry())
 	Config.Set("hive_buy_treats", levels)
 	Config.Set("hive_target_lvl", target)
 
 	update_labels(bees)
+	log_status(bees)
 	last_refresh = os.clock()
+end
+
+--- A quest for the planters task, so a planter grows what the plan is missing
+const function GetPlanterQuest(): Types.QuestData?
+	const item = Autopilot.PlanterItem
+	if not StateConfig.autopilot or not item or not PlanterItems[item] then
+		return nil
+	end
+	return { Title = "Autopilot", Description = `Grow {item}`, Type = "Planter Items", Item = item }
 end
 
 const function GetField(): string?
@@ -485,6 +611,9 @@ return {
 	Refresh = Refresh,
 	GetField = GetField,
 	Skip = Skip,
+	Fail = Fail,
+	GetPlanterQuest = GetPlanterQuest,
+	GetOffer = GetOffer,
 	IsSkipped = is_skipped,
 	HasMask = HasMask,
 	GetSpareMode = GetSpareMode,

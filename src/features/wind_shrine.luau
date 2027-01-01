@@ -14,7 +14,7 @@ export type Donation = {
 }
 
 --replaces the item in the settings
-const Planned: { Donation: Donation?, Active: boolean } = { Active = false }
+const Planned: { Donation: Donation?, Active: boolean, Dry: boolean } = { Active = false, Dry = false }
 
 const function normalize(name: string): string
 	return (string.gsub(string.lower(name), "%s", ""))
@@ -43,7 +43,7 @@ const function get_donation(): (Types.EggTypeName?, string?, number)
 	if Planned.Active then
 		const donation = Planned.Donation
 		const item = if donation then Remotes.EggTypes[donation.Item :: Types.EggTypeName] else nil
-		if not donation or not item or not item.DonatableToWindShrine then
+		if Planned.Dry or not donation or not item or not item.DonatableToWindShrine then
 			return nil, nil, 0
 		end
 		return donation.Item :: Types.EggTypeName, item.DisplayName, math.floor(donation.Amount)

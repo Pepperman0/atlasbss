@@ -1,0 +1,183 @@
+const State = require("@s/state")
+const Tasks = require("@s/core/tasks")
+const Remotes = require("@s/remotes")
+
+const Services = require("@s/services")
+const Player = Services.LocalPlayer
+const HttpService = Services.HttpService
+
+const SAVE_PATH = `atlas/_autopilot_rates_{Player.UserId}.json`
+const SAMPLE_INTERVAL = 10
+const SAVE_INTERVAL = 300
+--old results count less, so better gear and bees show up
+const MAX_HOURS = 24
+const MIN_HOURS = 0.5
+const RECENT_HOURS = 1
+
+--only these stay in one field, quests and bosses give honey and items that have nothing to do with it
+const FARM_TASKS: { [string]: boolean? } = { set_field = true, quests = true }
+
+export type FieldRate = {
+	Hours: number,
+	Honey: number,
+	Items: { [string]: number },
+}
+
+const fields: { [string]: FieldRate? } = {}
+--honey from everything, newest last
+const recent: { { Time: number, Honey: number } } = {}
+local recent_honey = 0
+local loaded = false
+
+const function load()
+	if loaded then
+		return
+	end
+	loaded = true
+
+	const ok, content = pcall(function()
+		return if isfile(SAVE_PATH) then HttpService:JSONDecode(readfile(SAVE_PATH)) else nil
+	end)
+	if not ok or type(content) ~= "table" then
+		return
+	end
+
+	for name, rate in content do
+		if
+			type(name) == "string"
+			and type(rate) == "table"
+			and type(rate.Hours) == "number"
+			and type(rate.Honey) == "number"
+		then
+			const items: { [string]: number } = {}
+			for item, amount in if type(rate.Items) == "table" then rate.Items else {} do
+				if type(item) == "string" and type(amount) == "number" then
+					items[item] = amount
+				end
+			end
+			fields[name] = { Hours = rate.Hours, Honey = rate.Honey, Items = items }
+		end
+	end
+end
+
+const function save()
+	pcall(function()
+		writefile(SAVE_PATH, HttpService:JSONEncode(fields))
+	end)
+end
+
+--- Adds a sample of farming one field
+const function Add(field: string, hours: number, honey: number, items: { [string]: number })
+	const rate: FieldRate = fields[field] or { Hours = 0, Honey = 0, Items = {} }
+	fields[field] = rate
+
+	rate.Hours += hours
+	rate.Honey += honey
+	for name, amount in items do
+		rate.Items[name] = (rate.Items[name] or 0) + amount
+	end
+
+	if rate.Hours > MAX_HOURS then
+		rate.Hours /= 2
+		rate.Honey /= 2
+		for name, amount in rate.Items do
+			rate.Items[name] = amount / 2
+		end
+	end
+end
+
+--- Honey per hour in a field, nil until it was farmed long enough to know
+const function GetHoney(field: string): number?
+	const rate = fields[field]
+	return if rate and rate.Hours >= MIN_HOURS then rate.Honey / rate.Hours else nil
+end
+
+--- Items per hour in a field, nil until it was farmed long enough to know
+const function GetItem(field: string, item: string): number?
+	const rate = fields[field]
+	return if rate and rate.Hours >= MIN_HOURS then (rate.Items[item] or 0) / rate.Hours else nil
+end
+
+--- Honey per hour over the last hour, with everything included
+const function GetRecent(): number?
+	const first = recent[1]
+	const elapsed = if first then os.clock() - first.Time else 0
+	return if elapsed >= 300 then recent_honey / elapsed * 3600 else nil
+end
+
+const function add_recent(honey: number)
+	const now = os.clock()
+	table.insert(recent, { Time = now, Honey = honey })
+	recent_honey += honey
+
+	while recent[1] and now - recent[1].Time > RECENT_HOURS * 3600 do
+		recent_honey -= recent[1].Honey
+		table.remove(recent, 1)
+	end
+end
+
+const function get_farmed_field(): string?
+	const current = State.Task1
+	return if State.Active and current and FARM_TASKS[current.Name] then State.FarmingFieldName else nil
+end
+
+const function Start()
+	load()
+
+	Tasks.Add("autopilot_rates", function()
+		const honey_value = Player.CoreStats.Honey
+		local last_field = get_farmed_field()
+		local last_honey = honey_value.Value
+		local last_items = table.clone(Remotes.Cache().Eggs :: { [string]: number? })
+		local last_time = os.clock()
+		local last_save = last_time
+
+		while true do
+			task.wait(SAMPLE_INTERVAL)
+
+			const now = os.clock()
+			const field = get_farmed_field()
+			const honey = honey_value.Value
+			const eggs = Remotes.Cache().Eggs :: { [string]: number? }
+
+			--buying things isn't a loss
+			const gained = math.max(0, honey - last_honey)
+			add_recent(gained)
+
+			if field and field == last_field then
+				const items: { [string]: number } = {}
+				for name, amount in eggs do
+					const diff = (amount or 0) - (last_items[name] or 0)
+					if diff > 0 then
+						items[name] = diff
+					end
+				end
+				Add(field, (now - last_time) / 3600, gained, items)
+			end
+
+			last_field, last_honey, last_time = field, honey, now
+			last_items = table.clone(eggs)
+
+			if now - last_save >= SAVE_INTERVAL then
+				last_save = now
+				save()
+			end
+		end
+	end)
+end
+
+const function Stop()
+	if loaded then
+		save()
+	end
+	Tasks.Cancel("autopilot_rates")
+end
+
+return {
+	Add = Add,
+	GetHoney = GetHoney,
+	GetItem = GetItem,
+	GetRecent = GetRecent,
+	Start = Start,
+	Stop = Stop,
+}

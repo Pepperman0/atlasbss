@@ -5,6 +5,8 @@ const Remotes = require("@s/remotes")
 const Move = require("@s/movement").Move
 const Plan = require("@s/features/autopilot/plan")
 const Shop = require("@s/features/autopilot/shop")
+const Health = require("@s/features/autopilot/health")
+const Report = require("@s/features/autopilot/report")
 
 const CRAFT_SECONDS = 300
 --an hour per order, so a changed plan never waits long
@@ -14,6 +16,7 @@ const RETRY_COOLDOWN = 120
 const TICKET_CRAFTS = { Gumdrops = true, MoonCharm = true }
 const MAX_TICKET_BATCH = 300
 const CRAFTS_PER_TICKET = 10
+const MIN_TICKETS = 5
 
 local next_try = 0
 --crafts asked for by quests
@@ -70,10 +73,12 @@ const function Request(name: string, amount: number)
 	requests[name] = amount
 end
 
-const function get_batch(name: string, tickets: number): number
-	return if TICKET_CRAFTS[name] and tickets > 0
-		then math.clamp(tickets * CRAFTS_PER_TICKET, MAX_BATCH, MAX_TICKET_BATCH)
-		else MAX_BATCH
+const function is_ticket_craft(name: string): boolean
+	return TICKET_CRAFTS[name] == true
+end
+
+const function is_slow_craft(name: string): boolean
+	return not TICKET_CRAFTS[name]
 end
 
 --- `tickets` is how many can be spent on finishing crafts
@@ -91,14 +96,19 @@ const function get_next(offers: { Plan.PlanOffer }, tickets: number): Plan.PlanC
 		end
 	end
 
-	for _, offer in offers do
-		const ticket_craft = Plan.NextCraft(offer.Needs, owned, recipes, MAX_BATCH)
-		if ticket_craft then
-			return Plan.NextCraft(offer.Needs, owned, recipes, get_batch(ticket_craft.Type, tickets))
+	--tickets finish these right away, so the blender stays free for everything else
+	if tickets >= MIN_TICKETS then
+		const craft = Plan.NextCraftFor(offers, owned, recipes, MAX_TICKET_BATCH, is_ticket_craft)
+		--a ticket that isn't used fully is wasted
+		const used = if craft then math.min(craft.Amount // CRAFTS_PER_TICKET, tickets) else 0
+		if craft and used > 0 then
+			return { Type = craft.Type, Amount = used * CRAFTS_PER_TICKET }
 		end
 	end
 
-	return nil
+	return Plan.NextCraftFor(offers, owned, recipes, MAX_BATCH, is_slow_craft)
+		--better than an empty blender
+		or Plan.NextCraftFor(offers, owned, recipes, MAX_BATCH, is_ticket_craft)
 end
 
 const function go_to(): boolean
@@ -109,7 +119,7 @@ end
 
 --- Collects a finished order and starts the next one. Returns false when it used this turn.
 const function Run(offers: { Plan.PlanOffer }, tickets: number): boolean
-	if os.clock() < next_try then
+	if os.clock() < next_try or Health.IsDisabled("blender") then
 		return true
 	end
 
@@ -118,7 +128,14 @@ const function Run(offers: { Plan.PlanOffer }, tickets: number): boolean
 		return true
 	end
 
-	if not left and not get_next(offers, tickets) then
+	const planned = if left then nil else get_next(offers, tickets)
+	if not left and not planned then
+		return true
+	end
+
+	if planned and Report.Dry(`blend {planned.Type}`, "blend", planned.Amount, planned.Type) then
+		return true
+	elseif Report.Dry("collect", "collect the finished blender order") then
 		return true
 	end
 

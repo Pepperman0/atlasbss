@@ -12,6 +12,7 @@ const RetryAt = require("@s/features/planters").RetryAt
 
 const Quests = require("@s/features/quests")
 const QuestPlanters = require("@s/features/planters/quests")
+const Autopilot = require("@s/features/autopilot")
 
 const Nectars = require("@s/utils/constants/planters/nectars")
 const NectarPresets = require("@s/utils/constants/planters/nectar_presets")
@@ -64,6 +65,17 @@ Manager.Add("planters", function()
 		quests = Quests.State.Planters
 	end
 
+	--one planter grows what autopilot is missing, the others stay with nectar
+	const wanted = Autopilot.GetPlanterQuest()
+	local growing = false
+	if wanted then
+		for _, planter in GetPlanters() do
+			growing = growing or QuestPlanters.IsForQuests(planter, { wanted })
+		end
+		quests = table.clone(quests)
+		table.insert(quests, wanted)
+	end
+
 	--harvest
 	if QuestPlanters.Harvest(quests) then
 		return false
@@ -83,6 +95,10 @@ Manager.Add("planters", function()
 	end
 
 	--plant
+	if wanted and growing then
+		table.remove(quests)
+	end
+
 	if not QuestPlanters.Plant(quests) or method and not method.Plant() or Context.Cancelled then
 		return false
 	end

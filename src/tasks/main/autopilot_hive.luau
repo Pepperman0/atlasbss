@@ -10,9 +10,10 @@ const Autopilot = require("@s/features/autopilot")
 const Bees = require("@s/features/autopilot/bees")
 const Plan = require("@s/features/autopilot/plan")
 const Shop = require("@s/features/autopilot/shop")
+const Health = require("@s/features/autopilot/health")
+const Report = require("@s/features/autopilot/report")
 
 const CHECK_INTERVAL = 60
-const FAIL_COOLDOWN = 600
 const ROLL_COOLDOWN = 1800
 const SWAP_COOLDOWN = 300
 
@@ -31,16 +32,27 @@ const function get_amount(data: Types.ClientStatCache, item: string): number
 	return data.Eggs[item :: Types.EggTypeName] or 0
 end
 
-const function use(x: number, y: number, item: string): boolean
+const function use(x: number, y: number, item: string, old: Plan.PlanBee?): boolean
+	const over = if old then `a level {old.Level} {old.Type} Bee on {x},{y}` else `empty slot {x},{y}`
+	if Report.Dry(`hatch {item}`, "use", item, "on", over) then
+		return false
+	end
+
 	const console = assert(State.Console)
 	console.Status(nil, "Hatching", item)
 
 	const bee = Bees.Use(x, y, item)
 	if bee then
-		console.Log("Got a", `{if bee.Gifted then "gifted " else ""}{bee.Type} Bee`, `({bee.Rarity})`, "from", item)
+		Health.Succeed("hatch")
+		const text = `{if bee.Gifted then "gifted " else ""}{bee.Type} Bee ({bee.Rarity})`
+		if bee.Rarity == "Mythic" or bee.Gifted or bee.Rarity == "Event" then
+			Report.Event("Got a", text, "from", item, "over", over)
+		else
+			console.Log("Got a", text, "from", item, "over", over)
+		end
 	elseif not Context.Cancelled then
 		console.Error("Couldn't use", item, "on slot", `{x},{y}`)
-		Autopilot.Skip("hatch", FAIL_COOLDOWN)
+		Autopilot.Fail("hatch")
 	end
 
 	Remotes.RefreshCache()
@@ -65,8 +77,12 @@ const function fill_slot(bees: { Plan.PlanBee }, data: Types.ClientStatCache): b
 		return false
 	end
 
+	if Report.Dry("buy Basic", "buy a Basic Egg for an empty slot") then
+		return false
+	end
+
 	if not Shop.Buy(item, 1) and not Context.Cancelled then
-		Autopilot.Skip("Basic", FAIL_COOLDOWN)
+		Autopilot.Fail("Basic")
 	end
 	return true
 end
@@ -79,8 +95,12 @@ const function buy_with_tickets(name: string, data: Types.ClientStatCache): bool
 		return false
 	end
 
+	if Report.Dry(`buy {name}`, "buy", name, "for", price, "tickets") then
+		return false
+	end
+
 	if not Shop.Buy(item, 1) and not Context.Cancelled then
-		Autopilot.Skip(name, FAIL_COOLDOWN)
+		Autopilot.Fail(name)
 	end
 	return true
 end
@@ -103,8 +123,12 @@ const function buy_event(name: string, data: Types.ClientStatCache): boolean
 		end
 	end
 
+	if Report.Dry(`buy {name}`, "buy", name) then
+		return false
+	end
+
 	if not Shop.Buy(item, 1) and not Context.Cancelled then
-		Autopilot.Skip(name, FAIL_COOLDOWN)
+		Autopilot.Fail(name)
 	end
 	return true
 end
@@ -127,7 +151,7 @@ const function hatch_events(bees: { Plan.PlanBee }, spare: { Plan.PlanBee }, dat
 
 		for _, item in { `Gifted{name}Bee`, `{name}Bee` } do
 			if get_amount(data, item) > 0 then
-				return use(target.X, target.Y, item)
+				return use(target.X, target.Y, item, target)
 			end
 		end
 
@@ -148,7 +172,7 @@ const function hatch_mythics(
 	if target then
 		for _, item in MYTHIC_ITEMS do
 			if get_amount(data, item) > 0 then
-				return use(target.X, target.Y, item)
+				return use(target.X, target.Y, item, target)
 			end
 		end
 	end
@@ -156,7 +180,7 @@ const function hatch_mythics(
 	--the mask needs five diamond eggs
 	const has_mask = Autopilot.HasMask(data)
 	if has_mask and spare[1] and get_amount(data, "Diamond") > 0 then
-		return use(spare[1].X, spare[1].Y, "Diamond")
+		return use(spare[1].X, spare[1].Y, "Diamond", spare[1])
 	elseif not has_mask and get_amount(data, "Diamond") < 5 then
 		return false
 	end
@@ -187,15 +211,21 @@ const function roll_mythics(bees: { Plan.PlanBee }, replaceable: { Plan.PlanBee 
 	end
 
 	const targets = Plan.GetMythicTargets(bees, Bees.GetPlannedRarities())
+	const names = table.concat(targets, ", ")
+	if Report.Dry("roll mythic", "roll", jelly, "royal jelly over a", target.Type, "Bee for", names) then
+		return false
+	end
+
 	const console = assert(State.Console)
-	console.Status(nil, "Rolling", jelly, "royal jelly for", table.concat(targets, ", "))
+	console.Status(nil, "Rolling", jelly, "royal jelly for", names)
 
 	const result = Bees.RollToTypes(target, targets, jelly, false)
 	if result and table.find(targets, result.Type) then
-		console.Log(target.Type, "Bee became a", `{if result.Gifted then "gifted " else ""}{result.Type} Bee`)
+		Health.Succeed("roll_mythic")
+		Report.Event(target.Type, "Bee became a", `{if result.Gifted then "gifted " else ""}{result.Type} Bee`)
 	elseif not Context.Cancelled and get_amount(Remotes.Cache(), "RoyalJelly") >= jelly then
 		console.Error("Auto-Jelly didn't start")
-		Autopilot.Skip("roll_mythic", FAIL_COOLDOWN)
+		Autopilot.Fail("roll_mythic")
 	end
 	return true
 end
@@ -217,15 +247,21 @@ const function roll_gifted(bees: { Plan.PlanBee }, data: Types.ClientStatCache):
 		return false
 	end
 
+	const names = table.concat(targets, ", ")
+	if Report.Dry("roll gifted", "roll", jelly, "royal jelly over a", target.Type, "Bee for a gifted", names) then
+		return false
+	end
+
 	const console = assert(State.Console)
-	console.Status(nil, "Rolling", jelly, "royal jelly for a gifted", table.concat(targets, ", "))
+	console.Status(nil, "Rolling", jelly, "royal jelly for a gifted", names)
 
 	const result = Bees.RollToTypes(target, targets, jelly, true)
 	if result and result.Gifted and table.find(targets, result.Type) then
-		console.Log(target.Type, "Bee became a gifted", result.Type, "Bee")
+		Health.Succeed("roll_gifted")
+		Report.Event(target.Type, "Bee became a gifted", result.Type, "Bee")
 	elseif not Context.Cancelled and get_amount(Remotes.Cache(), "RoyalJelly") >= jelly then
 		console.Error("Auto-Jelly didn't start")
-		Autopilot.Skip("roll_gifted", FAIL_COOLDOWN)
+		Autopilot.Fail("roll_gifted")
 	end
 	return true
 end
@@ -239,15 +275,20 @@ const function gift(bees: { Plan.PlanBee }): boolean
 	end
 
 	const bee, item, amount = feed.Bee, feed.Item, feed.Amount
+	if Report.Dry(`gift {item}`, "feed up to", amount, item, "to gift a", bee.Type, "Bee") then
+		return false
+	end
+
 	const console = assert(State.Console)
 	console.Status(nil, "Feeding up to", amount, item, "to gift a", bee.Type, "Bee")
 
 	const result = Bees.UseUntil(bee.X, bee.Y, item, amount, item ~= "StarTreat")
 	if result and result.Gifted then
-		console.Log(bee.Type, "Bee is gifted now")
+		Health.Succeed("gift")
+		Report.Event(bee.Type, "Bee is gifted now")
 	elseif not result and not Context.Cancelled then
 		console.Error("Couldn't feed", item, "to", bee.Type, "Bee")
-		Autopilot.Skip("gift", FAIL_COOLDOWN)
+		Autopilot.Fail("gift")
 	end
 	return true
 end
@@ -269,6 +310,10 @@ const function mutate(bees: { Plan.PlanBee }): boolean
 		return false
 	end
 
+	if Report.Dry("mutate", "mutate a", bee.Type, "Bee", if wanted then `for {wanted}` else "") then
+		return false
+	end
+
 	const console = assert(State.Console)
 	console.Status(nil, "Mutating a", bee.Type, "Bee", if wanted then `for {wanted}` else "")
 
@@ -280,11 +325,12 @@ const function mutate(bees: { Plan.PlanBee }): boolean
 	end
 
 	if result then
+		Health.Succeed("mutate")
 		const mutation = next(result.Mutations)
 		console.Log(bee.Type, "Bee mutation:", if type(mutation) == "string" then mutation else "none yet")
 	elseif not Context.Cancelled then
 		console.Error("Couldn't mutate", bee.Type, "Bee")
-		Autopilot.Skip("mutate", FAIL_COOLDOWN)
+		Autopilot.Fail("mutate")
 	end
 	return true
 end
@@ -312,6 +358,10 @@ const function equip_beequips(bees: { Plan.PlanBee }, data: Types.ClientStatCach
 		return false
 	end
 
+	if Report.Dry(`equip {beequip.Name}`, "put", beequip.Name, "on a", bee.Type, "Bee") then
+		return false
+	end
+
 	const console = assert(State.Console)
 	console.Status(nil, "Putting", beequip.Name, "on a", bee.Type, "Bee")
 
@@ -319,7 +369,7 @@ const function equip_beequips(bees: { Plan.PlanBee }, data: Types.ClientStatCach
 		console.Log("Put", beequip.Name, "on", bee.Type, "Bee")
 	elseif not Context.Cancelled then
 		console.Error("Couldn't equip", beequip.Name)
-		Autopilot.Skip("beequip", FAIL_COOLDOWN)
+		Autopilot.Fail("beequip")
 	end
 	return true
 end
@@ -344,6 +394,10 @@ const function roll_helpers(bees: { Plan.PlanBee }, target: Plan.PlanBee?, data:
 
 	const targets, budget = Plan.GetJellyTargets(bees, Bees.GetPlannedRarities())
 	if not next(targets) or get_amount(data, "RoyalJelly") < budget then
+		return false
+	end
+
+	if Report.Dry("roll helper", "roll up to", budget, "royal jelly over a", target.Type, "Bee for a helper") then
 		return false
 	end
 
@@ -379,7 +433,10 @@ end
 
 const function build_combo(bees: { Plan.PlanBee }, data: Types.ClientStatCache): boolean
 	const swap = if Autopilot.IsSkipped("swap") then nil else Plan.GetComboSwap(bees)
-	if not swap then
+	if
+		not swap
+		or Report.Dry(`swap {swap.Combo}`, "buy a Slot-Swapper if needed and move a bee for the", swap.Combo, "combo")
+	then
 		return false
 	end
 
@@ -390,7 +447,7 @@ const function build_combo(bees: { Plan.PlanBee }, data: Types.ClientStatCache):
 		const affordable = if item then is_cheap(item, data) else false
 		if not item or not affordable or not Shop.Buy(item, 1) then
 			if not Context.Cancelled then
-				Autopilot.Skip("swap", FAIL_COOLDOWN)
+				Autopilot.Fail("swap")
 			end
 			return false
 		end
@@ -406,7 +463,7 @@ const function build_combo(bees: { Plan.PlanBee }, data: Types.ClientStatCache):
 			Autopilot.Skip("swap", SWAP_COOLDOWN)
 		end
 	elseif not Plan.GetComboSwap(Bees.Get(Remotes.Cache())) then
-		console.Log("Finished the", swap.Combo, "combo")
+		Report.Event("Finished the", swap.Combo, "combo")
 	end
 
 	return true

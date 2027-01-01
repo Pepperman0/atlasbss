@@ -164,11 +164,12 @@ function Plan.NextCraft(
 	needs: PlanNeeds,
 	owned: { [string]: number? },
 	recipes: { [string]: PlanRecipe? },
-	max_batch: number
+	max_batch: number,
+	is_allowed: ((string) -> boolean)?
 ): PlanCraft?
 	for _, craft in needs.Crafts do
 		const recipe = recipes[craft.Type]
-		if not recipe then
+		if not recipe or is_allowed and not is_allowed(craft.Type) then
 			continue
 		end
 
@@ -179,6 +180,46 @@ function Plan.NextCraft(
 
 		if amount >= 1 then
 			return { Type = craft.Type, Amount = amount }
+		end
+	end
+
+	return nil
+end
+
+--- First craft for any of the offers. Later offers never use up what an earlier one is still missing.
+function Plan.NextCraftFor(
+	offers: { PlanOffer },
+	owned: { [string]: number? },
+	recipes: { [string]: PlanRecipe? },
+	max_batch: number,
+	is_allowed: (string) -> boolean
+): PlanCraft?
+	const missing: { [string]: boolean? } = {}
+
+	const function is_free(name: string): boolean
+		const recipe = recipes[name]
+		if not is_allowed(name) or not recipe then
+			return false
+		end
+		for _, ingredient in recipe.Ingredients do
+			if missing[ingredient.Type] then
+				return false
+			end
+		end
+		return true
+	end
+
+	for _, offer in offers do
+		const craft = Plan.NextCraft(offer.Needs, owned, recipes, max_batch, is_free)
+		if craft then
+			return craft
+		end
+
+		for name in offer.Needs.Raw do
+			missing[name] = true
+		end
+		for _, needed in offer.Needs.Crafts do
+			missing[needed.Type] = true
 		end
 	end
 
@@ -232,31 +273,141 @@ function Plan.ChoosePurchase(
 	return first, nil
 end
 
---- Field that drops the biggest missing material, or nil when honey is what's missing
-function Plan.GetMaterialField(offer: PlanOffer, honey: number, is_available: (string) -> boolean): (string?, string?)
+--rough drops per hour, used until a field was measured
+const DEFAULT_DROPS: { [string]: number? } = { Coconut = 40, Stinger = 20, Honeysuckle = 40 }
+const DEFAULT_TREATS = 400
+
+--- Field for the missing material that takes the longest, or nil when honey is what's missing.
+--- `get_rate` is what a field really dropped per hour, nil when that isn't known yet.
+function Plan.GetMaterialField(
+	offer: PlanOffer,
+	honey: number,
+	is_available: (string) -> boolean,
+	get_rate: ((field: string, item: string) -> number?)?
+): (string?, string?)
 	if honey < offer.Honey * 0.5 then
 		return nil, nil
 	end
 
 	local best: string?
 	local best_field: string?
-	local best_amount = 0
+	local longest = 0
 
 	for name, amount in offer.Needs.Raw do
-		const fields = material_fields[name]
-		if not fields or amount <= best_amount then
-			continue
+		const default = DEFAULT_DROPS[name] or DEFAULT_TREATS
+		local field: string?
+		local rate = 0
+
+		for _, candidate in material_fields[name] or {} do
+			--unknown fields count as average, so every field gets tried before one is settled on
+			const known = if get_rate then get_rate(candidate, name) else nil
+			if is_available(candidate) and (known or default) > rate then
+				field, rate = candidate, known or default
+			end
 		end
 
-		for _, field in fields do
-			if is_available(field) then
-				best, best_field, best_amount = name, field, amount
-				break
-			end
+		const hours = if field then amount / rate else 0
+		if hours > longest then
+			best, best_field, longest = name, field, hours
 		end
 	end
 
 	return best_field, best
+end
+
+--a field has to be this much better before switching to it
+const SWITCH_GAIN = 1.1
+
+--- Best field for honey from what was measured. Fields that weren't farmed long enough are tried first.
+function Plan.GetHoneyField(
+	fields: { string },
+	current: string?,
+	is_available: (string) -> boolean,
+	get_honey: (string) -> number?
+): string?
+	local best: string?
+	local best_honey = 0
+	local first_unknown: string?
+
+	for _, field in fields do
+		if not is_available(field) then
+			continue
+		end
+
+		const honey = get_honey(field)
+		if not honey then
+			if field == current then
+				return field
+			end
+			first_unknown = first_unknown or field
+			continue
+		end
+
+		const value = if field == current then honey * SWITCH_GAIN else honey
+		if not best or value > best_honey then
+			best, best_honey = field, value
+		end
+	end
+
+	return first_unknown or best
+end
+
+--what mobs drop often enough to matter, by the id of their setting
+const mob_drops: { [string]: { string }? } = {
+	ladybug = { "Strawberry", "Gumdrops", "RedExtract", "Bitterberry", "MagicBean" },
+	beetle = { "Blueberry", "Gumdrops", "BlueExtract", "MagicBean" },
+	spider = { "Pineapple", "Glue", "Enzymes", "Bitterberry", "MagicBean" },
+	mantis = { "Pineapple", "Blueberry", "Oil", "Glitter", "Neonberry" },
+	scorpion = { "Strawberry", "Pineapple", "Stinger", "RedExtract", "Glitter", "Enzymes", "Bitterberry" },
+	werewolf = { "SunflowerSeed", "Glue", "Oil" },
+}
+
+--- Everything an offer still misses, crafted or not
+function Plan.GetMissing(offer: PlanOffer): { [string]: number? }
+	const missing: { [string]: number? } = {}
+	for name, amount in offer.Needs.Raw do
+		missing[name] = amount
+	end
+	for _, craft in offer.Needs.Crafts do
+		missing[craft.Type] = (missing[craft.Type] or 0) + craft.Amount
+	end
+	return missing
+end
+
+--- Mobs that should be killed first because of what they drop
+function Plan.GetWantedMobs(missing: { [string]: number? }): { [string]: boolean? }
+	const wanted: { [string]: boolean? } = {}
+	for id, drops in mob_drops do
+		for _, item in drops or {} do
+			if missing[item] then
+				wanted[id] = true
+				break
+			end
+		end
+	end
+	return wanted
+end
+
+--slow to craft or farm, so the best use of a planter
+const PLANTER_ITEMS =
+	{ "Glue", "Enzymes", "Oil", "BlueExtract", "RedExtract", "Neonberry", "SoftWax", "Gumdrops", "Stinger" }
+
+--- Item one planter should grow for
+function Plan.GetPlanterItem(
+	missing: { [string]: number? },
+	spare: { [string]: number? },
+	wants_mutation: boolean
+): string?
+	for _, item in PLANTER_ITEMS do
+		if missing[item] then
+			return item
+		end
+	end
+
+	if wants_mutation then
+		return if (spare.Neonberry or 0) < 3 then "Neonberry" else "Bitterberry"
+	end
+	return nil
 end
 
 export type PlanBee = {

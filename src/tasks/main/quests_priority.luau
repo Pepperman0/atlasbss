@@ -21,6 +21,7 @@ const WaitWhile = Services.WaitWhile
 const Bees = require("@s/features/autopilot/bees")
 const Blender = require("@s/features/autopilot/blender")
 const Plan = require("@s/features/autopilot/plan")
+const Report = require("@s/features/autopilot/report")
 
 const CHECK_INTERVAL = 10
 const RETRY_COOLDOWN = 300
@@ -218,6 +219,11 @@ Manager.Add("quests_priority", function(): boolean
 		const key = `{quest.Title}_{quest.Description}`
 
 		if not handler or os.clock() < (retry_at[key] or 0) then
+			continue
+		end
+
+		--toys don't cost anything
+		if quest.Type ~= "Toy" and Report.Dry(`quest {key}`, "do the quest", quest.Title, `({quest.Description})`) then
 			continue
 		end
 

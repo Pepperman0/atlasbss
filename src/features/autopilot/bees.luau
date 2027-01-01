@@ -5,6 +5,7 @@ const Context = State.Context
 const Remotes = require("@s/remotes")
 const Move = require("@s/movement").Move
 const Plan = require("@s/features/autopilot/plan")
+const Report = require("@s/features/autopilot/report")
 
 const Services = require("@s/services")
 const Player = Services.LocalPlayer
@@ -97,7 +98,11 @@ const function Get(data: Types.ClientStatCache): { Plan.PlanBee }
 	return bees
 end
 
+--- Everything that changes the hive goes through here, so nothing can slip through in a dry run
 const function GoToHive(): boolean
+	if Report.IsDry() then
+		return false
+	end
 	return Move(Player.SpawnPos.Value.Position, "Hive")
 end
 
@@ -258,6 +263,10 @@ end
 
 --- Rolls one bee with all royal jelly until it becomes one of `targets`, any mythic stops it too
 const function RollToTypes(bee: Plan.PlanBee, targets: { string }, amount: number, gifted: boolean): Plan.PlanBee?
+	if Report.IsDry() then
+		return nil
+	end
+
 	disable_auto_jelly(Remotes.Cache())
 
 	const wanted: { [string]: boolean | string } = {
