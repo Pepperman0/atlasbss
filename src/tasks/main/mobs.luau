@@ -50,7 +50,7 @@ const function is_run(): boolean
 end
 
 const function get_enabled(): { [string]: boolean? }
-	const run = is_run()
+	const run = Autopilot.NeedsBugRuns() and is_run()
 	const enabled = {}
 	for _, id in MobSettings do
 		enabled[id] = run and Values[id] == true

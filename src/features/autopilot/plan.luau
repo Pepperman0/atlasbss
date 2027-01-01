@@ -405,6 +405,40 @@ function Plan.RankOffers(
 	return sorted
 end
 
+--gains are estimates and materials take time, so gear has to pay for itself long before the hive is done
+const PAYOFF_SHARE = 0.25
+--a tadpole alt gets nearly nothing out of gear like the petal belt, and its materials can block honey for weeks
+const MAX_HIVE_GEAR = 5e9
+
+--- What is left to buy once the mask is owned, still in order. The hive is the goal then, so other gear only stays
+--- when it makes the hive ready sooner. `hive_cost` is the honey the next part of the hive still takes.
+function Plan.FocusHive(
+	offers: { PlanOffer },
+	income: number,
+	hive_cost: number,
+	is_bee: (PlanOffer) -> boolean
+): { PlanOffer }
+	const hours = hive_cost / math.max(income, 1)
+	const order: { PlanOffer } = {}
+	const last: { PlanOffer } = {}
+
+	for _, offer in offers do
+		const payoff = offer.Total / (math.max(income, 1) * math.max(offer.Gain or 0, MIN_GAIN))
+		if is_bee(offer) then
+			--more slots than the plan needs are for tadpoles that don't fit anymore, the support gear is worth more
+			table.insert(if hive_cost > 0 then order else last, offer)
+		elseif
+			offer.Total <= MAX_HIVE_GEAR and payoff <= hours * PAYOFF_SHARE
+			or hive_cost <= 0 and table.find(Plan.SupportGear, offer.Name)
+		then
+			table.insert(order, offer)
+		end
+	end
+
+	table.move(last, 1, #last, #order + 1, order)
+	return order
+end
+
 --- `offers` are sorted, best first, and honey is handed out in that order.
 --- Returns what to save for and what can be bought without delaying anything before it, when that's something else.
 --- The last value is the honey that materials of an offer may cost, nothing for offers that have to wait their turn.
@@ -900,6 +934,15 @@ function Plan.ShouldRollMythics(
 	const tadpoles = count_types(bees)[HIVE_MYTHIC] or 0
 	const worth_it = if tadpoles < Plan.TADPOLES_FOR_SUPPORT then ROLL_BEFORE_COST else ROLL_FULL_COST
 	return if goal.Total > worth_it then "Focus" else idle
+end
+
+--- Honey for the next part of the hive, slots first and jelly for the missing tadpoles after that
+function Plan.GetHiveCost(bees: { PlanBee }, slot_cost: number): number
+	if slot_cost > 0 then
+		return slot_cost
+	end
+	const tadpoles = count_types(bees)[HIVE_MYTHIC] or 0
+	return math.max(0, Plan.TADPOLES_FOR_SUPPORT - tadpoles) * ROLL_BEFORE_COST
 end
 
 const GIFT_RANK: { [string]: number? } = { Event = 1, Rare = 2, Epic = 3, Legendary = 4, Mythic = 5 }

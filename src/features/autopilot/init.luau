@@ -67,6 +67,8 @@ export type AutopilotState = {
 	Stage: Types.PlanStage?,
 	Goal: Types.PlanOffer?,
 	Side: Types.PlanOffer?,
+	--the hive comes first once the mask is owned
+	Focus: "Gear" | "Hive",
 	--event bee that tickets are saved for
 	EventBee: string?,
 	--honey that materials of an offer may cost
@@ -90,7 +92,7 @@ export type AutopilotState = {
 }
 
 const Autopilot: AutopilotState =
-	{ Funds = {}, Jelly = 0, Spare = 0, Offers = {}, Rolling = false, Reserved = {}, Mobs = {} }
+	{ Focus = "Gear", Funds = {}, Jelly = 0, Spare = 0, Offers = {}, Rolling = false, Reserved = {}, Mobs = {} }
 --purchases that failed, so they don't block the rest
 const skipped: { [string]: number? } = {}
 
@@ -242,6 +244,13 @@ const function find_bee(recipes: { [string]: Plan.PlanRecipe? }, state: Plan.Pla
 		offer.Gain = Plan.GetBeeGain(state)
 	end
 	return offer
+end
+
+--- Every slot that is missing for a tadpole hive
+const function get_slot_cost(data: Types.ClientStatCache): number
+	const missing = Plan.SLOTS_BEFORE_GEAR - (data.UnlockedCells or 25)
+	const item = if missing > 0 then Shop.Find(SLOT) else nil
+	return if item then Shop.GetCost(item, data, missing) or 0 else 0
 end
 
 --- Treats for the next level that every bee should have
@@ -477,7 +486,10 @@ const function update_labels(bees: { Plan.PlanBee })
 		total += amount or 0
 	end
 
-	set_label("autopilot_stage", `Stage: {Autopilot.Stage or "?"}`)
+	set_label(
+		"autopilot_stage",
+		`Stage: {Autopilot.Stage or "?"}, {if Autopilot.Focus == "Hive" then "hive first" else "gear first"}`
+	)
 	set_label(
 		"autopilot_goal",
 		if Autopilot.Rolling and not goal
@@ -640,6 +652,18 @@ const function Refresh(force: boolean?)
 
 	const last_goal = Autopilot.Goal
 	ranked = Plan.RankOffers(ranked, income, if last_goal then last_goal.Name else nil, can_get, FieldAvailable)
+	Autopilot.Focus = if HasMask(data) then "Hive" else "Gear"
+	if Autopilot.Focus == "Hive" then
+		const cost = Plan.GetHiveCost(bees, get_slot_cost(data))
+		--past 45 slots jelly comes first, as long as there are bees to roll
+		const rolls = slots >= Plan.SLOTS_BEFORE_GEAR and cost > 0 and #Plan.GetSpareBees(bees, GetSpareMode()) > 0
+		if rolls and bee and bee.Name == SLOT then
+			table.remove(ranked, table.find(ranked, bee))
+		end
+		ranked = Plan.FocusHive(ranked, income.Income, cost, function(offer)
+			return offer.Name == EGG or offer.Name == SLOT or offer.Name == LEVELS
+		end)
+	end
 	local goal: Plan.PlanOffer?, side: Plan.PlanOffer?, funds = Plan.ChoosePurchase(ranked, honey)
 
 	--gear is the only thing that needs materials
@@ -654,8 +678,12 @@ const function Refresh(force: boolean?)
 	for _, offer in offers do
 		planned += offer.Total
 	end
-	if goal and not table.find(offers, goal) then
+	if goal and goal ~= bee and not table.find(offers, goal) then
 		planned += goal.Total
+	end
+	--the next slot is always saved for, otherwise treats and rerolls would spend it while something small is the goal
+	if bee and (bee == goal or slots < Plan.SLOTS_BEFORE_GEAR) then
+		planned += bee.Total
 	end
 	Autopilot.Spare = math.max(0, honey - planned)
 
@@ -771,6 +799,11 @@ const function CanDoAnts(passes: number): boolean
 	return Plan.ShouldDoAnts(get_level(Bees.Get(Remotes.Cache())), passes, has_quest)
 end
 
+--- Bug runs are for materials, without gear that needs any the time is better spent on honey
+const function NeedsBugRuns(): boolean
+	return not StateConfig.autopilot or Autopilot.Focus == "Gear" or next(Autopilot.Mobs) ~= nil
+end
+
 --- Mobs that are too strong for the bees are left alone, even when a quest wants them
 const function CanFightMob(id: string): boolean
 	if not StateConfig.autopilot then
@@ -818,6 +851,7 @@ return {
 	GetOffer = GetOffer,
 	CanDoAnts = CanDoAnts,
 	CanFightMob = CanFightMob,
+	NeedsBugRuns = NeedsBugRuns,
 	IsSkipped = is_skipped,
 	HasMask = HasMask,
 	GetSpareMode = GetSpareMode,
