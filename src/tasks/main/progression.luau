@@ -1,1 +1,308 @@
+const Types = require("@s/types")
+const Manager = require("@s/core/manager")
+const Config = require("@s/core/config")
+const StateConfig = Config.State
+
+const State = require("@s/state")
+const Context = State.Context
+
+const Services = require("@s/services")
+const Player = Services.LocalPlayer
+const WaitWhile = Services.WaitWhile
+
+const Remotes = require("@s/remotes")
+const Move = require("@s/movement").Move
+const Dialog = require("@s/features/dialog")
+
+const Planters = require("@s/features/planters")
+const Nectars = require("@s/utils/constants/planters/nectars")
+
+const Autopilot = require("@s/features/autopilot")
+const Blender = require("@s/features/autopilot/blender")
+const Plan = require("@s/features/autopilot/plan")
+const Shop = require("@s/features/autopilot/shop")
+const Watchdog = require("@s/features/autopilot/watchdog")
+
+const CHECK_INTERVAL = 10
+const FAIL_COOLDOWN = 600
+
+const JELLY = "RoyalJelly"
+const DIAMOND_EGG = "Diamond"
+const DIAMOND_MASK = "Diamond Mask"
+const DIAMOND_EGGS_NEEDED = 5
+
+const CONDENSER = "Nectar Condenser"
+--a bit over what it costs
+const VIAL_HOURS = 12.1
+
+local next_check = 0
+
+const function can_afford(offer: Plan.PlanOffer): boolean
+	return Shop.GetHoney() >= offer.Honey and Plan.HasMaterials(offer)
+end
+
+--- Returns true when something was tried
+const function buy(offer: Plan.PlanOffer?): boolean
+	if not offer or Autopilot.IsSkipped(offer.Name) or not can_afford(offer) then
+		return false
+	end
+
+	const item = Shop.Find(offer.Name)
+	if not item then
+		return false
+	end
+
+	if not Shop.Buy(item) and not Context.Cancelled then
+		Autopilot.Skip(offer.Name, FAIL_COOLDOWN)
+	end
+	return true
+end
+
+--- The goal first, then later gear so the blender never waits
+const function get_craft_offers(): { Plan.PlanOffer }
+	const state = Autopilot.State
+	const offers = table.clone(state.Offers)
+	if state.Goal and offers[1] ~= state.Goal then
+		table.insert(offers, 1, state.Goal)
+	end
+	return offers
+end
+
+--- Buys one missing material that a shop sells for honey, `spendable` is what's left after the plan
+const function buy_material(offer: Plan.PlanOffer, name: string, missing: number, spendable: number): boolean
+	const item = if Autopilot.IsSkipped(name) then nil else Shop.Find(name)
+	if not item then
+		return false
+	end
+
+	const data = Remotes.Cache()
+	const price, items = Shop.GetCost(item, data, 1)
+	local budget = spendable
+
+	--anything but jelly can also be farmed, so it shouldn't cost more than the gear
+	if name ~= JELLY then
+		budget = math.min(budget, offer.Honey)
+	end
+
+	if not price or price <= 0 or #items > 0 or budget < price then
+		return false
+	end
+
+	local amount = math.min(missing, budget // price)
+	--not worth the walk for a few
+	if amount < math.min(missing, 50) then
+		return false
+	end
+
+	--the price goes up while buying
+	while amount > 0 do
+		const cost = Shop.GetCost(item, data, amount)
+		if cost and cost <= budget then
+			break
+		end
+		amount = amount * 9 // 10
+	end
+
+	if amount <= 0 then
+		return false
+	end
+
+	if not Shop.Buy(item, amount) and not Context.Cancelled then
+		Autopilot.Skip(name, FAIL_COOLDOWN)
+	end
+	return true
+end
+
+const function buy_materials(goal: Plan.PlanOffer): boolean
+	const honey = Shop.GetHoney()
+
+	for _, offer in get_craft_offers() do
+		const spendable = if offer == goal then honey - goal.Honey else honey - goal.Total - offer.Honey
+		for name, missing in offer.Needs.Raw do
+			if buy_material(offer, name, missing, spendable) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+--- Tickets that are still needed for the diamond eggs in the mask
+const function get_reserved_tickets(data: Types.ClientStatCache): number
+	const mask, egg = Shop.Find(DIAMOND_MASK), Shop.Find(DIAMOND_EGG)
+	if not mask or not egg or Shop.Owns(mask, data) then
+		return 0
+	end
+
+	const missing = math.max(0, DIAMOND_EGGS_NEEDED - (data.Eggs.Diamond or 0))
+	return missing * (Shop.GetTicketPrice(egg, data) or 0)
+end
+
+const function buy_diamond_egg(): boolean
+	const egg = if Autopilot.IsSkipped(DIAMOND_EGG) then nil else Shop.Find(DIAMOND_EGG)
+	const data = Remotes.Cache()
+	const tickets = if egg then Shop.GetTicketPrice(egg, data) else nil
+
+	if not egg or not tickets or get_reserved_tickets(data) == 0 or (data.Eggs.Ticket or 0) < tickets then
+		return false
+	end
+
+	if not Shop.Buy(egg, 1) and not Context.Cancelled then
+		Autopilot.Skip(DIAMOND_EGG, FAIL_COOLDOWN)
+	end
+	return true
+end
+
+--- Some gear needs a vial, which takes 12 hours of a nectar that planters build up
+const function make_vial(goal: Plan.PlanOffer): boolean
+	for _, nectar in Nectars do
+		if
+			(goal.Needs.Raw[nectar .. "Vial"] or 0) <= 0
+			or Autopilot.IsSkipped(CONDENSER)
+			or Planters.GetNectarHours(nectar) < VIAL_HOURS
+		then
+			continue
+		end
+
+		const toy = workspace.Toys:FindFirstChild(CONDENSER)
+		const platform = if toy then toy:FindFirstChild("Platform") else nil
+		if not platform or not platform:IsA("BasePart") then
+			return false
+		end
+
+		assert(State.Console).Status(nil, "Making a", nectar, "vial")
+		Autopilot.Skip(CONDENSER, FAIL_COOLDOWN)
+
+		if Move(platform.Position, CONDENSER) then
+			Remotes.Event.NectarCondenser(nectar)
+			task.wait(1)
+			Remotes.RefreshCache()
+		end
+		return true
+	end
+	return false
+end
+
+--- The first translator goes to Bucko Bee, his quests give blue extracts
+const function give_translator(): boolean
+	const data = Remotes.Cache()
+	if
+		(data.Eggs.Translator or 0) <= 0
+		or data.Flags ~= nil and table.find(data.Flags, "BuckoBeeTranslated") ~= nil
+		or Autopilot.IsSkipped("Translator")
+		or not Remotes.IsGateOpen("Blue HQ", data)
+	then
+		return false
+	end
+
+	const npc = workspace.NPCs:FindFirstChild("Bucko Bee")
+	const platform = if npc then npc:FindFirstChild("Platform") else nil
+	if not npc or not platform or not platform:IsA("BasePart") then
+		return false
+	end
+
+	Autopilot.Skip("Translator", FAIL_COOLDOWN)
+	if not Move(platform.Position, "Bucko Bee") then
+		return true
+	end
+
+	Remotes.Button("NPCs", nil, Player, npc)
+	if
+		WaitWhile(function()
+			return not Context.Cancelled and not Dialog.Gui.Visible
+		end, 4) and Dialog.Gui.Visible
+	then
+		Dialog.Run("Give Translator")
+		Remotes.RefreshCache()
+	end
+	return true
+end
+
+--- Crafts only get tickets until the mask is made, after that every ticket goes to mythic eggs
+const function get_spare_tickets(): number
+	const data = Remotes.Cache()
+	const mask = Shop.Find(DIAMOND_MASK)
+	if mask and Shop.Owns(mask, data) then
+		return 0
+	end
+	return math.max(0, math.floor((data.Eggs.Ticket or 0) - get_reserved_tickets(data)))
+end
+
+const function equip_support_gear(): boolean
+	for _, name in Plan.SupportGear do
+		const item = if Autopilot.IsSkipped(name) then nil else Shop.Find(name)
+		if not item then
+			continue
+		end
+
+		const data = Remotes.Cache()
+		const owned = Shop.Owns(item, data)
+		const cost, items = Shop.GetCost(item, data)
+		const buyable = not owned and cost ~= nil and #items == 0 and cost <= Shop.GetHoney() * 0.05
+
+		if owned and not Shop.Equip(name) or buyable and not Shop.Buy(item) then
+			if not Context.Cancelled then
+				Autopilot.Skip(name, FAIL_COOLDOWN)
+			end
+			return true
+		elseif buyable then
+			return true
+		end
+	end
+	return false
+end
+
+Manager.Add("progression", function(): boolean
+	Autopilot.Refresh()
+	if os.clock() < next_check then
+		return true
+	end
+
+	next_check = os.clock() + CHECK_INTERVAL
+	const state = Autopilot.State
+
+	if state.Stage == "Support" then
+		return not equip_support_gear()
+	end
+
+	const goal = state.Goal
+	if
+		buy(goal)
+		or buy(state.Side)
+		or give_translator()
+		or buy_diamond_egg()
+		or goal and (make_vial(goal) or buy_materials(goal))
+		or not Blender.Run(get_craft_offers(), get_spare_tickets())
+	then
+		--something may have become possible
+		next_check = 0
+		Autopilot.Refresh(true)
+		return false
+	end
+
+	return not Context.Cancelled
+end, { "Passive" })
+
+const function refresh()
+	next_check = 0
+	Autopilot.Reset()
+
+	const enabled = StateConfig.autopilot
+	if enabled then
+		--has to run first, it enables the other tasks
+		Autopilot.Refresh(true)
+		Config.Set("autofarm", true)
+	end
+
+	Watchdog(enabled)
+	Manager.Cancel("progression", enabled, State.Task1, "Cancelled", true)
+	Manager.Cancel("autopilot_hive", enabled, State.Task1, "Cancelled", true)
+	Manager.Cancel("amulet", enabled, State.Task1, "Cancelled", true)
+end
+
+refresh()
+Config.OnChange("autopilot", refresh)
+Config.OnChange("autopilot_mode", refresh)
+Config.OnChange("autopilot_main", refresh)
+
 return nil

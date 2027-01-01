@@ -1,5 +1,10 @@
 const function GetUrl(subdomain: string, t: string?): string
 	if subdomain == "script.lua" then
+		--a build in the executor's workspace folder, otherwise a rejoin would load a version without autopilot
+		if isfile("atlas/autopilot.luau") then
+			return `loadstring(readfile("atlas/autopilot.luau"))()`
+		end
+
 		--todo update once 1.3 is no longer pre release
 		return `loadstring(game:HttpGet("https://github.com/chris12089/atlasbss/releases/download/v1.3.0/script.luau"))()`
 	elseif t == "dashboard" then

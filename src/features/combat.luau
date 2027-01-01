@@ -294,7 +294,7 @@ const function fieldTask(id: Types.TaskName, setting: string, spec: Encounter)
 				if
 					previous.fled
 					or (previous.hereSince and now - previous.hereSince >= 20)
-					or now - previous.missingSince >= 60
+					or now - (previous.missingSince or now) >= 60
 				then
 					pending[id] = nil
 					assert(State.Console).Status(nil, spec.Name, "gone, resuming queue")
@@ -344,7 +344,8 @@ const function fieldTask(id: Types.TaskName, setting: string, spec: Encounter)
 		const initial = if spawner then stamp(spawner) else kills(spec.Name)
 		const function killed(): boolean
 			if tracked and model and dead(model) then
-				if pending[id] and pending[id].model == model then
+				const fight = pending[id]
+				if fight and fight.model == model then
 					pending[id] = nil
 				end
 				return true
@@ -385,8 +386,9 @@ const function fieldTask(id: Types.TaskName, setting: string, spec: Encounter)
 			end
 			if current ~= field then
 				current = field
-				if pending[id] then
-					pending[id].field = field
+				const fight = pending[id]
+				if fight then
+					fight.field = field
 				end
 				lastProgress = os.clock()
 				arrived = false

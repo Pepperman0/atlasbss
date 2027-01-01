@@ -5,6 +5,7 @@ return {
 		"menus",
 		"rbc",
 		"hive",
+		"autopilot_hive",
 		"amulet",
 		"windy",
 		"crab",

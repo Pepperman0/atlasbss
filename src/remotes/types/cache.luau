@@ -5,6 +5,7 @@ export type CacheTotals = {
 	GBCRem: number?,
 	Kills: CacheNumberMap,
 	QuestPoolCounts: { [string]: number },
+	Purchases: { Eggs: CacheNumberMap, HiveSlots: number? },
 }
 
 export type HiveBalloonData = {
@@ -21,7 +22,22 @@ export type AbilityData = {
 }
 
 export type Honeycomb = {
-	[string]: { [string]: { Type: string?, Lvl: number, Bond: number? } },
+	[string]: {
+		[string]: {
+			Type: string?,
+			Lvl: number,
+			Bond: number?,
+			Traits: { string }?,
+			Mutas: { [string]: unknown }?,
+			Equips: { unknown }?,
+		},
+	},
+}
+
+export type BlenderState = {
+	Recipe: string,
+	Count: number,
+	StartTime: number,
 }
 
 export type BeequipFile = {
@@ -57,6 +73,10 @@ export type ClientStatCache = {
 		["Commando Chick"]: number?,
 	}?,
 	Honeycomb: Honeycomb,
+	UnlockedCells: number,
+	Flags: { string }?,
+	Amulets: { [string]: { Type: string? }? }?,
+	BlenderState: BlenderState?,
 	MonsterTimes: CacheNumberMap,
 	PlayerActiveTimes: CacheNumberMap,
 	Quests: {

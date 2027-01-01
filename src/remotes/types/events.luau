@@ -12,7 +12,7 @@ export type ItemData = {
 
 export type EquipData = {
 	Type: string,
-	Category: "Accessory" | "Collector" | "Eggs",
+	Category: string,
 	Amount: number?,
 }
 
@@ -23,6 +23,7 @@ export type Events = {
 	PlayerSettingsEvent: (setting: string, value: boolean) -> (),
 	PlanterModelCollect: (actor_id: number) -> (),
 	WindShrineTrigger: () -> (),
+	NectarCondenser: (nectar: string) -> (),
 	BadgeEvent: (action: "Collect", name: string) -> (),
 
 	-- RemoteFunctions
@@ -37,4 +38,14 @@ export type Events = {
 		amount: number,
 		until_gifted: boolean
 	) -> (number?, boolean?, Types.Honeycomb?),
+	SwapHiveSlots: (
+		from_x: number,
+		from_y: number,
+		to_x: number,
+		to_y: number
+	) -> (boolean?, unknown, Types.Honeycomb?),
+	BlenderCommand: (
+		action: "PlaceOrder" | "StopOrder" | "SpeedUpOrder",
+		order: { Recipe: string, Count: number }?
+	) -> Types.BlenderState?,
 }

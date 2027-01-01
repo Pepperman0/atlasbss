@@ -161,6 +161,34 @@ const function GetBadgeData(name: string, data: Types.ClientStatCache): Types.Ba
 	return SecureCall(Badges.GetSetData, ReplicatedStorage.Badges, name, data)
 end
 
+const ItemPackages = require(ReplicatedStorage.ItemPackages)
+const BeeTypes = require(ReplicatedStorage.BeeTypes)
+const BeeMutations = require(ReplicatedStorage.BeeStats.BeeMutations)
+
+--- Asks the server for fresh stats, buying and hatching don't update the cache by themselves
+const function RefreshCache(): Types.ClientStatCache
+	SecureCall(ClientStatCache.Update, ReplicatedStorage.ClientStatCache, ClientStatCache)
+	return Cache()
+end
+
+const function CallPackage(name: string, pack: Types.ItemPack, data: Types.ClientStatCache): any
+	return SecureCall((ItemPackages :: any)[name], ReplicatedStorage.ItemPackages, pack, data)
+end
+
+const function GetBeeRarity(name: string): string?
+	const bee = SecureCall(BeeTypes.Get, ReplicatedStorage.BeeTypes, BeeTypes, name)
+	return if type(bee) == "table" then bee.Rarity else nil
+end
+
+const function GetMutationGroup(name: string): string?
+	const mutation = SecureCall(BeeMutations.GetMutationDef, ReplicatedStorage.BeeStats.BeeMutations, name)
+	return if type(mutation) == "table" then mutation.Group or mutation.DisplayName or name else nil
+end
+
+const function GetShop(): Instance?
+	return SecureCall(require(Activatables.Shops).Search, Activatables, Services.LocalPlayer)
+end
+
 const function GetPlanters(): { Types.Planter }
 	return debug.getupvalue(LocalPlanters, 1)
 end
@@ -186,6 +214,15 @@ return {
 
 	GetBuffInfo = GetBuffInfo,
 	GetBuffTile = GetBuffTile,
+
+	RefreshCache = RefreshCache,
+	CallPackage = CallPackage,
+	GetBeeRarity = GetBeeRarity,
+	GetMutationGroup = GetMutationGroup,
+	GetShop = GetShop,
+	BlenderRecipes = debug.getupvalue(require(ReplicatedStorage.BlenderRecipes).Get, 1) :: {
+		[string]: Types.BlenderRecipe,
+	},
 
 	IsPlayerFrozen = IsPlayerFrozen,
 	IsGateOpen = IsGateOpen,

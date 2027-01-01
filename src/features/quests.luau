@@ -177,6 +177,14 @@ const function compare(a: QuestData, b: QuestData): boolean
 	return (a.Amount or math.huge) < (b.Amount or math.huge)
 end
 
+const function get_amount(task_info: Types.QuestTask, data: Types.ClientStatCache): number?
+	local amount: unknown = (task_info :: any).Amount
+	if type(amount) == "function" then
+		amount = SecureCall(amount :: any, ReplicatedStorage.Quests, data)
+	end
+	return if type(amount) == "number" then amount else nil
+end
+
 const function Refresh()
 	if os.clock() - last_refresh < REFRESH_INTERVAL then
 		return
@@ -266,11 +274,8 @@ const function Refresh()
 							continue
 						end
 
-						local amount = task_info.Amount
-						if type(amount) == "function" then
-							amount = SecureCall(amount, ReplicatedStorage.Quests, data)
-						end
-						if type(amount) ~= "number" then
+						const amount = get_amount(task_info, data)
+						if not amount then
 							continue
 						end
 
@@ -313,6 +318,8 @@ const function Refresh()
 						end
 					elseif quest_type == "Items" and string.find(quest.Description, "Feed", 1, true) then
 						quest.Type = "Feed"
+						quest.Item = task_info.Item
+						quest.Amount = get_amount(task_info, data)
 						quest.Progress = task_prog
 						table.insert(priority, quest)
 					elseif
@@ -321,6 +328,7 @@ const function Refresh()
 						or quest_type == "RJ"
 						or quest_type == "Donate"
 					then
+						quest.Amount = get_amount(task_info, data)
 						quest.Progress = task_prog
 						table.insert(priority, quest)
 					elseif quest_type == "Puffshrooms" then

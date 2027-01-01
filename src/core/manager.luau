@@ -155,7 +155,8 @@ end
 const interrupts: { [Types.TaskName]: boolean? } = {}
 const function yieldToBoss(nextTask: Task?): boolean
 	const current = nextTask or State.Task1
-	for name in interrupts do
+	for key in interrupts do
+		const name = key :: Types.TaskName
 		if not EnabledTasks[name] then
 			interrupts[name] = nil
 		elseif current and (Priorities[name] or math.huge) < current.Priority then
@@ -174,11 +175,10 @@ end
 const function CancelTask1(name: Types.TaskName)
 	const t1 = State.Task1
 	const prio = Priorities[name]
-	if
-		(name == "vicious" or name == "windy" or name == "mondo")
-		and EnabledTasks[name]
-		and (not t1 or t1.Name ~= name)
-	then
+	const other_task = EnabledTasks[name] == true and (not t1 or t1.Name ~= name)
+	const key: string = name
+
+	if other_task and (key == "vicious" or key == "windy" or key == "mondo") then
 		interrupts[name] = true
 		yieldToBoss()
 	end

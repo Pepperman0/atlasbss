@@ -1,4 +1,3 @@
-const Types = require("@s/types")
 const Manager = require("@s/core/manager")
 const State = require("@s/state")
 const Context = State.Context

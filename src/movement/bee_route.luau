@@ -15,7 +15,8 @@ const function clear(a: Vector3, b: Vector3): boolean
 	return workspace:Blockcast(CFrame.new(a), Vector3.new(2.6, 3.8, 2.6), delta, params) == nil
 end
 
-local cached: { root: BasePart, goal: Vector3, points: { PathWaypoint }, index: number, expires: number }? = nil
+type Route = { root: BasePart, goal: Vector3, points: { PathWaypoint }, index: number, expires: number }
+local cached: Route? = nil
 local retry = 0
 const function approach(goal: Vector3, duration: number, safe: ((Vector3) -> boolean)?)
 	const root = State.Root
@@ -46,17 +47,25 @@ const function approach(goal: Vector3, duration: number, safe: ((Vector3) -> boo
 				Walk.Recover(h, root, goal)
 				return
 			end
-			route = { root = root, goal = goal, points = points, index = 2, expires = os.clock() + 2 }
-			cached = route
+			const new: Route = {
+				root = root :: BasePart,
+				goal = goal,
+				points = points,
+				index = 2,
+				expires = os.clock() + 2,
+			}
+			route = new
+			cached = new
 		end
+		const active = assert(route)
 		radius = 1.6
-		local point = route.points[route.index]
+		local point = active.points[active.index]
 		while point and distance(root.Position, point.Position) <= radius * radius do
 			if point.Action == Enum.PathWaypointAction.Jump then
 				jump = true
 			end
-			route.index += 1
-			point = route.points[route.index]
+			active.index += 1
+			point = active.points[active.index]
 		end
 		if not point then
 			cached = nil

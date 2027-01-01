@@ -4,7 +4,6 @@ const StateConfig = require("@s/core/config").State
 const Items = require("@s/listeners/state").Items
 
 const State = require("@s/state")
-const Context = State.Context
 
 const Manager = require("@s/core/manager")
 const EnabledTasks = Manager.EnabledTasks

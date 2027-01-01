@@ -15,6 +15,7 @@ require("@s/tasks/main/graph_status")
 require("@s/tasks/main/menus")
 require("@s/tasks/main/rbc")
 require("@s/tasks/main/hive")
+require("@s/tasks/main/autopilot_hive")
 require("@s/tasks/main/amulet")
 require("@s/tasks/main/windy")
 require("@s/tasks/main/crab")
@@ -97,6 +98,7 @@ export type TaskName =
 	| "menus"
 	| "rbc"
 	| "hive"
+	| "autopilot_hive"
 	| "amulet"
 	| "windy"
 	| "crab"

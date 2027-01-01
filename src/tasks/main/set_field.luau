@@ -4,10 +4,11 @@ const StateConfig = Config.State
 const Field = require("@s/movement/field")
 const State = require("@s/state")
 const Badges = require("@s/features/badges")
+const Autopilot = require("@s/features/autopilot")
 
 Manager.Add("set_field", function()
 	const badge_field = if StateConfig.badges then Badges.GetField() else nil
-	const field = badge_field or StateConfig.field
+	const field = badge_field or Autopilot.GetField() or StateConfig.field
 
 	if field ~= State.FieldName then
 		Field.Set(field, true, true)
