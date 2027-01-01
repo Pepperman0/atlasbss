@@ -25,6 +25,7 @@ const Boosts = require("@s/features/autopilot/boosts")
 const Wax = require("@s/features/autopilot/wax")
 const PlanterItems = require("@s/utils/constants/planters/planter_items")
 
+const Services = require("@s/services")
 const Format = require("@s/utils/format")
 const FormatNum = Format.FormatNum
 const FormatTime = Format.FormatTime
@@ -32,6 +33,8 @@ const FormatTime = Format.FormatTime
 const REFRESH_INTERVAL = 15
 const LOG_INTERVAL = 1800
 const SUMMARY_INTERVAL = 6 * 3600
+--seconds until a main that left isn't waited for anymore
+const MAIN_GONE = 600
 const SLOT = "Hive Slot"
 const EGG = "Basic"
 const BOOSTS = "Boosts"
@@ -50,6 +53,8 @@ const MYTHIC = "Mythic Bee"
 const ROLL_IDLE_HONEY = 5e9
 --every supreme star amulet has one of six passives
 const PASSIVE_ROLLS = 6
+--an account that only exists for a passive goes for it first, a doubled honey rate also finds it sooner though
+const PASSIVE_GAIN = 0.5
 const MAX_SLOT_HOURS = 120
 const IDLE_SHARE = 0.5
 const FUTURE_SLOTS = 30
@@ -147,6 +152,7 @@ local applied: string?
 local last_honey_field: string?
 local last_logged = 0
 local last_summary = 0
+local main_seen: number?
 
 const function get_level(bees: { Plan.PlanBee }): number
 	local total = 0
@@ -527,7 +533,8 @@ const function find_amulets(state: HiveState, offers: { Plan.PlanOffer }): Plan.
 
 	for _, offer in Amulets.GetOffers(data, state.Honey) do
 		if not is_skipped(offer.Name) then
-			offer.Gain = get_gain(Amulets.GetTier(offer.Name), nil)
+			offer.Gain =
+				math.max(get_gain(Amulets.GetTier(offer.Name), nil), if NeedsPassive(data) then PASSIVE_GAIN else 0)
 			table.insert(offers, offer)
 		end
 	end
@@ -539,7 +546,7 @@ const function find_amulets(state: HiveState, offers: { Plan.PlanOffer }): Plan.
 		const rolls = if tier == 5 then PASSIVE_ROLLS else DIAMOND_ROLLS
 		if tier == 5 or target.NeedsPassive and wanted == "Guiding Star" then
 			reroll.Total = reroll.Honey * rolls
-			reroll.Gain = math.max(get_gain(tier, wanted), 0.01)
+			reroll.Gain = math.max(get_gain(tier, wanted), if NeedsPassive(data) then PASSIVE_GAIN else 0.01)
 			table.insert(offers, reroll)
 		end
 	end
@@ -576,7 +583,7 @@ const function find_amulets(state: HiveState, offers: { Plan.PlanOffer }): Plan.
 		Honey = jelly * get_jelly_price(),
 		Total = jelly * get_jelly_price() + cost,
 		Needs = { Crafts = {}, Raw = {} },
-		Gain = get_gain(next_tier, nil),
+		Gain = math.max(get_gain(next_tier, nil), if NeedsPassive(data) then PASSIVE_GAIN else 0),
 	}
 	Autopilot.Discover = found
 	table.insert(offers, offer)
@@ -1020,7 +1027,14 @@ const function log_status(bees: { Plan.PlanBee })
 	last_logged = os.clock()
 
 	const goal = Autopilot.Goal
+	const recent = Rates.GetRecent() or 0
+	const left = math.max(0, Autopilot.Left - Shop.GetHoney())
 	const parts = {
+		`target {GetTarget().Name}{if Autopilot.Ready
+			then " reached"
+			else `, about {FormatNum(left)} honey left{if recent > 0
+				then ` ({FormatTime(left / recent * 3600)} at this rate)`
+				else ""}`}`,
 		`stage {Autopilot.Stage or "?"}`,
 		`honey {FormatNum(Shop.GetHoney())}`,
 		`{FormatNum(Rates.GetRecent() or 0)}/h`,
@@ -1049,6 +1063,17 @@ const function log_status(bees: { Plan.PlanBee })
 		last_summary = os.clock()
 		Report.Alert((string.gsub(status, " | ", "\n")))
 	end
+end
+
+--- Without the main there's nobody to support, so the alt keeps working on itself. A rejoin doesn't count as leaving.
+const function is_main_here(): boolean
+	const name = StateConfig.autopilot_main
+	if name == "" then
+		return false
+	elseif Services.Players:FindFirstChild(name) then
+		main_seen = os.clock()
+	end
+	return main_seen ~= nil and os.clock() - main_seen < MAIN_GONE
 end
 
 --- Applies the settings of a stage. Only runs when the stage or level changes,
@@ -1084,7 +1109,8 @@ const function Refresh(force: boolean?)
 	update_target()
 	Plan.SetPhase(bees)
 	Fights.SetLevel(level)
-	const stage = Plan.GetStage(bees, StateConfig.autopilot_mode, StateConfig.autopilot_main ~= "")
+	const can_support = is_main_here() and (StateConfig.autopilot_mode == "Support" or not NeedsPassive(data))
+	const stage = Plan.GetStage(bees, StateConfig.autopilot_mode, can_support)
 
 	if State.Bees ~= #bees then
 		--unlocks fields and gates
@@ -1209,6 +1235,10 @@ const function Refresh(force: boolean?)
 	Autopilot.Discovering = goal ~= nil and goal == discover
 	if Autopilot.Discovering then
 		goal, side = nil, nil
+	elseif discover and rolling ~= "Focus" and honey - soon >= discover.Total then
+		--also on the side once there's enough for the amulet as well
+		Autopilot.Discovering = true
+		rolling = nil
 	end
 
 	Autopilot.Rolling = rolling ~= nil
