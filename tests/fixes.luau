@@ -1663,6 +1663,71 @@ test("an account without bees doesn't stand at the hive converting", function(wo
 	same(presses, 1, "presses with a bee")
 end)
 
+test("jelly for later leaves the honey for the goal", function(world)
+	local futures = { { Needs = { Raw = { RoyalJelly = 5000 }, Crafts = {} } } }
+	local goal =
+		{ Name = "Cobalt Guard", Total = 200e6, Honey = 200e6, Needs = { Raw = { Blueberry = 1 }, Crafts = {} } }
+	local function bought(honey)
+		local account = { Honey = honey, Income = 670e6, Eggs = {}, Futures = futures, Goal = goal }
+		return new_progression(world, account).RoyalJelly
+	end
+	same(bought(215e6), nil, "jelly when it would take the honey for the goal")
+	assert((bought(1e9) or 0) > 0, "no jelly with enough honey for both")
+end)
+
+test("what was bought isn't a drop of the field", function(world)
+	local Stats = world.Load("features/autopilot/stats", {})
+	Stats.AddBought("RoyalJelly", 200, 200e6, "RoyalJelly")
+	local got = { RoyalJelly = 203, Blueberry = 5 }
+	Stats.TakeBought(got)
+	same(got.RoyalJelly, 3, "jelly")
+	same(got.Blueberry, 5, "blueberries")
+	same(Stats.Period.Counts.Spent.RoyalJelly, 200e6, "honey spent")
+	got = { RoyalJelly = 4 }
+	Stats.TakeBought(got)
+	same(got.RoyalJelly, 4, "jelly of the next sample")
+end)
+
+test("a dialog goes on after an error of the game", function(world)
+	local clicks, logged = 0, 0
+	local dialog = { Visible = true, TextBox = { Text = "hi" }, OptionFrame = { Visible = false } }
+	dialog.ButtonOverlay = { MouseButton1Click = "click" }
+	world.Services.LocalPlayer =
+		{ PlayerGui = { ScreenGui = { NPC = dialog }, Camera = { Controllers = { NPC = {} } } } }
+	world.Services.RunService = {
+		Heartbeat = {
+			Wait = function()
+				return world.Wait()
+			end,
+		},
+	}
+	local Dialog = world.Load("features/dialog", {
+		["@s/state"] = {
+			Context = {},
+			Console = {
+				Log = function()
+					logged += 1
+				end,
+				Warn = function() end,
+			},
+		},
+		["@s/remotes/secure_call"] = function()
+			clicks += 1
+			if clicks == 1 then
+				error("SparkleBox is not a valid member of Model")
+			end
+			dialog.Visible = false
+		end,
+	}, {
+		getconnections = function()
+			return { { Function = function() end } }
+		end,
+	})
+	same(Dialog.Run(), true, "finished")
+	same(clicks, 2, "clicks")
+	same(logged, 1, "lines in the log")
+end)
+
 if failed > 0 then
 	print(`{failed} failed`)
 	process.exit(1)

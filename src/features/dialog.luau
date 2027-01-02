@@ -13,6 +13,15 @@ const Mask = Player.PlayerGui.Camera.Controllers.NPC
 
 const DIALOG_STALL_TIMEOUT = 10
 
+--- Presses a button. An animation of the game can break when its dialog is shown twice, the next press goes on after it.
+const function press(fn: (...any) -> ...any)
+	const ok, err = pcall(SecureCall, fn, Mask)
+	const console = State.Console
+	if not ok and console then
+		console.Log("The game had an error in this dialog, going on:", string.sub(tostring(err), 1, 150))
+	end
+end
+
 --option that has to be picked in the open dialog, no matter which task goes on with it after an interruption
 local wanted: string?
 
@@ -100,7 +109,7 @@ const function DoDialog(text: string?): boolean
 			for _, conn in conns do
 				const fn = conn.Function
 				if fn then
-					SecureCall(fn, Mask)
+					press(fn)
 				end
 			end
 		else
@@ -108,7 +117,7 @@ const function DoDialog(text: string?): boolean
 			for _, conn in conns do
 				const fn = conn.Function
 				if fn then
-					SecureCall(fn, Mask)
+					press(fn)
 				end
 			end
 		end

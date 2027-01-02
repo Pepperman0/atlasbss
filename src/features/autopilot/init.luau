@@ -64,6 +64,8 @@ const IDLE_SHARE = 0.5
 const FUTURE_SLOTS = 30
 --what the slowest material adds to its field once honey isn't what the target waits for, as a share of the income
 const MATERIALS_WORTH = 1
+--the same for the gear after the goal, while the goal only waits for the blender. Only in fields that make good honey.
+const NEXT_WORTH, NEXT_HONEY = 0.5, 0.5
 --how many gifted types the best star amulet needs
 const SUPREME_TYPES = 40
 --hours of blending that other gear may take away from it
@@ -827,8 +829,9 @@ const COLOR_SHARE: { [string]: { [string]: number } } = {
 const BOOST_GAIN, WIND_GAIN = 0.45, 0.3
 --a boost has to last long enough to walk there and use it
 const MIN_BOOST_TIME = 90
---quests that only come once lead to the next one, and the last ones of a chain have the best rewards
-const CHAIN_HOURS = 0.5
+--quests that only come once lead to the next one, and the last ones of a chain have the best rewards. Hours of the best
+--field that one of them may cost, and how many at least for the quests that a target needs hundreds of.
+const CHAIN_HOURS, NEEDED_HOURS = 0.3, 0.35
 --goo only comes from the few tokens that make it
 const GOO_SHARE = 0.03
 --one is thrown every three seconds, so this lasts for a while
@@ -1000,7 +1003,7 @@ end
 
 type QuestReward = { Category: string?, Type: string?, Amount: unknown, Chance: unknown }
 
-const function get_quest_value(quest: Types.QuestData, income: number): number
+const function get_quest_value(quest: Types.QuestData, income: number, base: number): number
 	const name = quest.Name
 	const info = if name then Remotes.QuestData[name] else nil
 	const counts = Remotes.Cache().Totals.QuestPoolCounts or {}
@@ -1023,7 +1026,7 @@ const function get_quest_value(quest: Types.QuestData, income: number): number
 	end
 
 	if not quest.Repeatable then
-		value += income * CHAIN_HOURS
+		value += math.max(base, income) * CHAIN_HOURS
 	end
 
 	const target = GetTarget()
@@ -1031,7 +1034,7 @@ const function get_quest_value(quest: Types.QuestData, income: number): number
 		--has to be done by the time everything else for the gear is there
 		const left = math.max(0, (target.Quests or 0) - (pool or 0))
 		const hours = math.max(Autopilot.Left / math.max(income, 1), 1)
-		value += income * (if left > 0 then math.clamp(left * 1.5 / hours, 0.25, 3) else 0)
+		value += income * (if left > 0 then math.clamp(left * 1.5 / hours, NEEDED_HOURS, 3) else 0)
 	end
 	return value
 end
@@ -1085,6 +1088,18 @@ const function get_quests(income: number, base: number): ({ Plan.PlanQuest }, { 
 	end
 
 	Quests.Refresh()
+	--nothing is handed in until someone does these, so a trip for the rest of the quest would be for nothing
+	const blocked: { [string]: boolean? } = {}
+	for _, quest in Quests.State.Stuck do
+		blocked[quest.Name or quest.Title] = true
+	end
+	for _, quest in Quests.State.Priority do
+		if quest.Type == "Share" and (if quest.Progress then quest.Progress[1] or 0 else 0) <= 0 then
+			--nobody picked up a single bean yet
+			blocked[quest.Name or quest.Title] = true
+		end
+	end
+
 	const titles: { [string]: string } = {}
 	for _, quest in Quests.State.List do
 		const amount, progress = quest.Amount, quest.Progress
@@ -1106,7 +1121,7 @@ const function get_quests(income: number, base: number): ({ Plan.PlanQuest }, { 
 
 		table.insert(list, {
 			Id = id,
-			Value = get_quest_value(quest, income),
+			Value = if blocked[id] then 0 else get_quest_value(quest, income, base),
 			Field = quest.Field,
 			Fields = if item then Plan.MaterialFields[item] else nil,
 			Color = quest.Color,
@@ -1181,15 +1196,25 @@ end
 --- The field that makes the most with its boosts and with every quest it helps
 --field of the material that the target will wait for the longest
 local wanted_field: string?, wanted_item: string?
+local wanted_worth = 0
 
-const function get_best_field(income: number): (string?, string?)
+--- What the best field for honey makes
+const function get_honey_base(income: number): number
 	local base = 0
 	for _, field in HONEY_FIELDS[main_color] do
 		base = math.max(base, Rates.GetHoney(field) or 0)
 	end
-	if base <= 0 then
-		base = income
-	end
+	return if base > 0 then base else income
+end
+
+const function has_quests_left(data: Types.ClientStatCache, target: Targets.Target): boolean
+	const pool = target.QuestPool
+	const counts = data.Totals.QuestPoolCounts or {}
+	return pool ~= nil and ((counts :: any)[pool] or 0) < (target.Quests or 0)
+end
+
+const function get_best_field(income: number): (string?, string?)
+	const base = get_honey_base(income)
 	const quests, hours = get_quests(income, base)
 
 	local best: string?, reason: string?
@@ -1202,14 +1227,15 @@ const function get_best_field(income: number): (string?, string?)
 		const color = get_color(field)
 		const honey = Rates.GetHoney(field) or base * (COLOR_SHARE[main_color][color] or 0.5)
 		const boost = get_boost(field)
-		const with_quests = Plan.GetFieldValue(field, color, honey, quests, hours)
-		const value = with_quests * boost * (if field == Autopilot.Field then STAY else 1)
-			+ (if field == wanted_field then base * MATERIALS_WORTH else 0)
+		const extra = if field == wanted_field then base * wanted_worth / boost else 0
+		const trip = if field == Autopilot.Field then 0 else Plan.TRIP_HOURS
+		const with_quests = Plan.GetFieldValue(field, color, honey + extra, quests, hours, trip, boost)
+		const value = with_quests * (if field == Autopilot.Field then STAY else 1)
 		if value > most then
 			best, most = field, value
 			reason = if field == wanted_field
 				then wanted_item
-				elseif with_quests > honey * 1.05 then "quests"
+				elseif with_quests > honey * boost * 1.05 then "quests"
 				elseif boost > 1 then "a boost"
 				else nil
 		end
@@ -1942,15 +1968,21 @@ const function Refresh(force: boolean?)
 		farm_hours += Plan.GetFarmHours(later, can_get)
 	end
 	const honey_hours = math.max(0, left - honey) / math.max(income.Income, 1)
-	wanted_field, wanted_item = nil, nil
+	const get_drops = if StateConfig.autopilot_learn then Rates.GetItem else nil
+	wanted_field, wanted_item, wanted_worth = nil, nil, MATERIALS_WORTH
 	if future and farm_hours > honey_hours then
-		wanted_field, wanted_item = Plan.GetMaterialField(
-			future,
-			math.huge,
-			FieldAvailable,
-			if StateConfig.autopilot_learn then Rates.GetItem else nil,
-			Rates.GetHoney
-		)
+		wanted_field, wanted_item = Plan.GetMaterialField(future, FieldAvailable, get_drops, Rates.GetHoney)
+	elseif not goal or next(goal.Needs.Raw) == nil then
+		--the goal only waits for the blender or honey, so the gear after it can already be farmed for
+		for _, offer in offers do
+			const next_field, next_item = Plan.GetMaterialField(offer, FieldAvailable, get_drops, Rates.GetHoney)
+			if next_field then
+				if (Rates.GetHoney(next_field) or 0) >= get_honey_base(income.Income) * NEXT_HONEY then
+					wanted_field, wanted_item, wanted_worth = next_field, next_item, NEXT_WORTH
+				end
+				break
+			end
+		end
 	end
 
 	const waiting = if goal and next(goal.Needs.Raw) ~= nil
@@ -1960,13 +1992,11 @@ const function Refresh(force: boolean?)
 
 	local field, reason
 	if waiting then
-		field, reason = Plan.GetMaterialField(
-			waiting,
-			honey,
-			FieldAvailable,
-			if StateConfig.autopilot_learn then Rates.GetItem else nil,
-			Rates.GetHoney
-		)
+		--a target that needs hundreds of quests does those until the honey is there as well
+		const farm = if has_quests_left(data, target) then 0 else Plan.GetFarmHours(waiting, can_get)
+		if Plan.IsFarmingNeeded(waiting, honey, income.Income, farm) then
+			field, reason = Plan.GetMaterialField(waiting, FieldAvailable, get_drops, Rates.GetHoney)
+		end
 	end
 	if not field then
 		field, reason = get_treat_field(bees, quest_treat)
