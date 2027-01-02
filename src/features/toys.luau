@@ -7,6 +7,7 @@ const StateConfig = require("@s/core/config").State
 
 const Remotes = require("@s/remotes")
 const WindShrine = require("@s/features/wind_shrine")
+const Limits = require("@s/features/autopilot/limits")
 
 const Items = require("@s/listeners/state").Items
 const Farm = require("@s/tasks").Farm
@@ -127,6 +128,19 @@ const function can_summon_meteors(toy: Instance, data: Types.ClientStatCache): b
 	return not ok or met
 end
 
+--- True when a toy costs honey that autopilot has to keep, the game's button only looks at all of it
+const function is_kept(toy: Instance): boolean
+	const category, amount = toy:FindFirstChild("CostCategory"), toy:FindFirstChild("CostAmount")
+	if
+		not StateConfig.autopilot
+		or not (category and category:IsA("ValueBase") and (category :: any).Value == "Honey")
+		or not (amount and amount:IsA("ValueBase"))
+	then
+		return false
+	end
+	return Player.CoreStats.Honey.Value - (amount :: any).Value < Limits.GetKeptHoney()
+end
+
 const function GetCooldown(name: string, toy: Instance, data: Types.ClientStatCache): number
 	if name == "Mythic Meteor Shower" and not can_summon_meteors(toy, data) then
 		return 300
@@ -195,6 +209,9 @@ const function GetCooldown(name: string, toy: Instance, data: Types.ClientStatCa
 		end
 	end
 
+	if is_kept(toy) then
+		return 300
+	end
 	const text, color = Remotes.Button("Toys", true, Player, toy)
 	return if text and color ~= "Red" then 0 else 30
 end
