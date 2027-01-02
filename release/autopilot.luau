@@ -52,7 +52,7 @@ TeleportService = (c"TeleportService"),
 	ExperienceService = (c"ExperienceService"),
 }
 end a.a=function()local c=a.cache.a if not c then c={c=b()}a.cache.a=c end return c.c end end do local function b()
-return "Atlas Autopilot #26"
+return "Atlas Autopilot #27"
 end a.b=function()local c=a.cache.b if not c then c={c=b()}a.cache.b=c end return c.c end end do local function b()
 
 const c = a.b()
@@ -39349,7 +39349,7 @@ am[ao] = ar
 	end
 
 for ao, ap in ah do
-		if #ap == 0 or not an(ao) then
+		if #ap == 0 or aj and ao == "Requires35Bees" or not an(ao) then
 			continue
 		end
 
@@ -69338,16 +69338,17 @@ local aA = 0
 const aB= {}
 
 const aC = "Present"
-const aD = "Give Present"
+const aD = "Talk"
+const aE = "Give Present"
 
-local aE
-local aF = 0
+local aF
+local aG = 0
 
-const aG= {}
+const aH= {}
 
-local aH, aI = "", 0
+local aI, aJ = "", 0
 
-const aJ= {
+const aK= {
 	["Panda Bear"] = { Bees = 5 },
 	["Science Bear"] = { Bees = 10 },
 	["Dapper Bear"] = { Bees = 10, Gate = "Dapper Shop" },
@@ -69359,180 +69360,188 @@ const aJ= {
 	["Spirit Bear"] = { Bees = 35 },
 }
 
-const function aK(aL, aM)
-const aO = aJ[aL]
-	if not aO then
+const function aL(aM, aO)
+const aP = aK[aM]
+	if not aP then
 		return true
 	end
 
-if aO.Bees and ad.Bees < aO.Bees then
+if aP.Bees and ad.Bees < aP.Bees then
 		return false
 	end
 
-return not aO.Gate or as.IsGateOpen(aO.Gate, aM)
-end
-
-const function aL(aM)
-if aM ~= "Bee Bear" then
-		return as.NPCData[aM ]
-	end
-
-local aO
-for aP, aQ in as.NPCData do
-		if aQ.DisplayName ~= "Bee Bear" or not aQ.Model then
-			continue
-		end
-		if (aQ.Expiration or math.huge) > workspace:GetServerTimeNow() then
-			return aQ
-		end
-		aO = aQ
-	end
-
-return if aO and not aO.Expiration then aO else nil
+return not aP.Gate or as.IsGateOpen(aP.Gate, aO)
 end
 
 const function aM(aO)
-const aP = as.QuestData[aO]
-	const aQ = if aP then aP.DisplayName else nil
-	return if type(aQ) == "string" then aQ else aO
+if aO ~= "Bee Bear" then
+		return as.NPCData[aO ]
+	end
+
+local aP
+for aQ, aR in as.NPCData do
+		if aR.DisplayName ~= "Bee Bear" or not aR.Model then
+			continue
+		end
+		if (aR.Expiration or math.huge) > workspace:GetServerTimeNow() then
+			return aR
+		end
+		aP = aR
+	end
+
+return if aP and not aP.Expiration then aP else nil
 end
 
-const function aO(aP, aQ)
-for aR, aS in aQ.Quests.Active do
-		const aT = as.QuestData[aS.Name]
-		if aT and aT.Pool == aP then
-			return aS.Name
+const function aO(aP)
+const aQ = as.QuestData[aP]
+	const aR = if aQ then aQ.DisplayName else nil
+	return if type(aR) == "string" then aR else aP
+end
+
+const function aP(aQ, aR)
+for aS, aT in aR.Quests.Active do
+		const aU = as.QuestData[aT.Name]
+		if aU and aU.Pool == aQ then
+			return aT.Name
 		end
 	end
 
 return nil
 end
 
-const function aP(aQ)
-const aR = if aQ and aQ.Type == "Options" then aQ.Options[1] else nil
-	const aS = if aR then aR.Text else nil
-	return type(aS) == "string" and string.find(aS, aD, 1, true) ~= nil
+const function aQ(aR)
+const aS = if aR and aR.Type == "Options" then aR.Options[1] else nil
+	const aT = if aS then aS.Text else nil
+	return type(aT) == "string" and string.find(aT, aE, 1, true) ~= nil
 end
 
-const function aQ(aR, aS)
-const aT, aU = as.GetNextEventPhase(aR.Name, aS)
-	const aV = if aT then aR.Events[aT] else nil
+const function aR(aS, aT)
+const aU, aV = as.GetNextEventPhase(aS.Name, aT)
+	const aW = if aU then aS.Events[aU] else nil
 
-if aV and (aU == "Start" or aU == "Finish") then
-		if aV.Type == "Single Quest" then
-			return aU, aV.Quest
-		elseif aV.Type == "Repeat Quest" then
-			return aU, aO(aV.QuestPool, aS)
+if aW and (aV == "Start" or aV == "Finish") then
+		if aW.Type == "Single Quest" then
+			return aV, aW.Quest
+		elseif aW.Type == "Repeat Quest" then
+			return aV, aP(aW.QuestPool, aT)
 		end
 	end
 
-local aW, aX = as.ResolveOverrideEvent(aR.Name)
-	if aP(aW) then
+local aX, aY = as.ResolveOverrideEvent(aS.Name)
+	if aQ(aX) then
 
-aW, aX = as.ResolveOverrideEvent(aR.Name, aW)
+aX, aY = as.ResolveOverrideEvent(aS.Name, aX)
 	end
-	if aW and aW.Type == "Single Quest" and (aX == "Start" or aX == "Finish") then
-		return aX, aW.Quest
+	if aX and aX.Type == "Single Quest" and (aY == "Start" or aY == "Finish") then
+		return aY, aX.Quest
+	end
+
+if aW and aW.Type == "Dialogue" and aV == "Ongoing" and aS.Events[aU+ 1] then
+		return aD, nil
 	end
 
 return nil, nil
 end
 
-const function aR()
+const function aS()
 return aq.Visible and aq.Box:FindFirstChild"StickerRow"~= nil
 end
 
-const function aS(aT)
-const aU = as.Cache()
-	const aV = (at(as.StickersTaken, au, { CompleteQuest = aT }, aU) )
+const function aT(aU)
+const aV = as.Cache()
+	const aW = (at(as.StickersTaken, au, { CompleteQuest = aU }, aV) )
 
-if not aV then
+if not aW then
 		return "stickers"
 	end
 
-const aW= {}
-	for aX, aY in aV do
-		table.insert(aW, `{aY.Amount}x {aY.Type}`)
+const aX= {}
+	for aY, aZ in aW do
+		table.insert(aX, `{aZ.Amount}x {aZ.Type}`)
 	end
 
-return table.concat(aW, ", ")
+return table.concat(aX, ", ")
 end
 
-const function aT()
-	const aU = aE
-	if not aU then
+const function aU()
+	const aV = aF
+	if not aV then
 		return
 	end
-	aE = nil
+	aF = nil
 	ak.Want(nil)
 
-const aV = os.clock()
+const aW = os.clock()
 	while true do
-		const aW = as.RefreshCache()
-		if (aW.Eggs.Present or 0) < aU.Before then
+		const aX = as.RefreshCache()
+		if (aX.Eggs.Present or 0) < aV.Before then
 
-aH, aI = "", 0
-			ao.Count("Presents", aU.Name)
-			ao.Present = `{aU.Name} took one`
-			an.Event("Gave a present to", aU.Name)
+aI, aJ = "", 0
+			ao.Count("Presents", aV.Name)
+			ao.Present = `{aV.Name} took one`
+			an.Event("Gave a present to", aV.Name)
 			return
-		elseif ae.Cancelled or os.clock() - aV >= az then
+		elseif ae.Cancelled or os.clock() - aW >= az then
 			break
 		end
 		task.wait(0.5)
 	end
-	ao.Present = `{aU.Name} didn't take it, the dialog ended with "{string.sub(al.TextBox.Text, 1, 80)}"`
-	const aW = ad.Console
-	if aW then
-		aW.Warn("Present:", ao.Present)
+	ao.Present = `{aV.Name} didn't take it, the dialog ended with "{string.sub(al.TextBox.Text, 1, 80)}"`
+	const aX = ad.Console
+	if aX then
+		aX.Warn("Present:", ao.Present)
 	end
 end
 
-const function aU(aV, aW, aX, aY)
-const aZ = aW.Model
-	const a_ = if aZ then aZ:FindFirstChild"Platform"else nil
+const function aV(aW, aX, aY, aZ)
+const a_ = aX.Model
+	const a0 = if a_ then a_:FindFirstChild"Platform"else nil
 
-if not aZ or not a_ or not a_:IsA"BasePart"then
+if not a_ or not a0 or not a0:IsA"BasePart"then
 		return false
 	end
 
-const a0 = ad.Console
-const a1 = if aX == aC then "a present" elseif aY then aM(aY) else "quest"
-	a0.Status(
+const a1 = ad.Console
+const a2 = if aY == aC then "a present" elseif aZ then aO(aZ) else "quest"
+	a1.Status(
 		nil,
-		if aX == aC then "Giving" elseif aX == "Start" then "Starting" else "Claiming",
-		a1,
-		if aX == aC then "to" else "from",
-		aV
+		if aY == aC
+			then "Giving"
+			elseif aY == aD then "Talking"
+			elseif aY == "Start" then "Starting"
+			else "Claiming",
+		if aY == aD then "" else a2,
+		if aY == aC or aY == aD then "to" else "from",
+		aW
 	)
 
-if not ar(a_.Position, aV) then
+if not ar(a0.Position, aW) then
 		return false
 	end
 
-if aX == aC then
-		aE = { Name = aV, Before = as.Cache().Eggs.Present or 0 }
+if aY == aC then
+		aF = { Name = aW, Before = as.Cache().Eggs.Present or 0 }
 	end
-	ak.Want(if aX == aC then aD else nil)
-	as.Button("NPCs", nil, ai, aZ)
+	ak.Want(if aY == aC then aE else nil)
+	as.Button("NPCs", nil, ai, a_)
 	aj(function()
-		return not ae.Cancelled and not al.Visible and not aR()
+		return not ae.Cancelled and not al.Visible and not aS()
 	end, 4)
 
-if aR() then
-		a0.Log("Giving", aV, aS(aY), "for", a1)
-		const a2 = aq.Box.YesButton
+if aS() then
+		a1.Log("Giving", aW, aT(aZ), "for", a2)
+		const a3 = aq.Box.YesButton
 
 aj(function()
-			const a3 = getconnections(a2.MouseButton1Click)
-			for a4, a5 in a3 do
-				const a6 = a5.Function
-				if a6 then
-					at(a6, au)
+			const a4 = getconnections(a3.MouseButton1Click)
+			for a5, a6 in a4 do
+				const a7 = a6.Function
+				if a7 then
+					at(a7, au)
 				end
 			end
 
-return aR()
+return aS()
 		end)
 
 aj(function()
@@ -69546,103 +69555,103 @@ if ae.Cancelled then
 
 if not al.Visible then
 		ak.Want(nil)
-		if aE then
-			aE = nil
-			ao.Present = `{aV} didn't open a dialog`
+		if aF then
+			aF = nil
+			ao.Present = `{aW} didn't open a dialog`
 		end
-		a0.Error("Failed to open", aV, "dialog")
+		a1.Error("Failed to open", aW, "dialog")
 		return false
 	end
 
 task.wait(0.2)
-	if aX == aC then
+	if aY == aC then
 		ak.Run()
 		if not ae.Cancelled then
-			aT()
+			aU()
 		end
 	end
 	return true
 end
 
-const function aV(aW)
-aI = if aW == aH then aI + 1 else 1
-	aH = aW
-	if aI <= ay then
+const function aW(aX)
+aJ = if aX == aI then aJ + 1 else 1
+	aI = aX
+	if aJ <= ay then
 		return false
 	end
-	aH = ""
+	aI = ""
 	return true
 end
 
-const function aW(aX)
-if not ag.autopilot or (aX.Eggs.Present or 0) <= 0 or an.IsDry() or am.IsPartOff"Presents"then
+const function aX(aY)
+if not ag.autopilot or (aY.Eggs.Present or 0) <= 0 or an.IsDry() or am.IsPartOff"Presents"then
 		return nil, nil
 	end
 
-for aY, aZ in ap.GetActive(ag.autopilot_target).Presents do
-		const a_ = as.NPCData[aZ ]
+for aZ, a_ in ap.GetActive(ag.autopilot_target).Presents do
+		const a0 = as.NPCData[a_ ]
 		if
-			a_
-			and a_.Model
-			and os.clock() >= (aG[aZ] or 0)
-			and aK(aZ, aX)
-			and aP((as.ResolveOverrideEvent(aZ)))
+			a0
+			and a0.Model
+			and os.clock() >= (aH[a_] or 0)
+			and aL(a_, aY)
+			and aQ((as.ResolveOverrideEvent(a_)))
 		then
-			return aZ, a_
+			return a_, a0
 		end
 	end
 	return nil, nil
 end
 
-ac.Add("claim_quests", function(aX)
+ac.Add("claim_quests", function(aY)
 	if os.clock() < aA then
 		return true
 	end
 
-if aE and not al.Visible then
-		aT()
+if aF and not al.Visible then
+		aU()
 	end
 
-const aY = as.Cache()
+const aZ = as.Cache()
 
-for aZ in ag.quest_claim do
-		if os.clock() < (aB[aZ] or 0) or not aK(aZ, aY) then
+for a_ in ag.quest_claim do
+		if os.clock() < (aB[a_] or 0) or not aL(a_, aZ) then
 			continue
 		end
 
-const a_ = aL(aZ)
-		if not a_ then
+const a0 = aM(a_)
+		if not a0 then
 			continue
 		end
 
-const a0, a1 = aQ(a_, aY)
-		if a0 then
-			if aV(`{aZ} {a0} {a1}`) then
-				ao.Count("Fails", `quest {a1 or aZ} isn't taken`)
-				aB[aZ] = os.clock() + ax
+const a1, a2 = aR(a0, aZ)
+		if a1 then
+			if aW(`{a_} {a1} {a2}`) then
+				ao.Count("Fails", `quest {a2 or a_} isn't taken`)
+				aB[a_] = os.clock() + ax
 				continue
 			end
-			const a2 = aU(aZ, a_, a0, a1)
+			const a3 = aV(a_, a0, a1, a2)
 			if ae.Cancelled then
-				aI -= 1
-			elseif not a2 then
-				aB[aZ] = os.clock() + aw
+				aJ -= 1
+			elseif not a3 then
+				aB[a_] = os.clock() + aw
 			end
 
 return false
 		end
 	end
 
-const aZ, a_ = aW(aY)
-	if aZ and a_ and os.clock() >= aF then
-		if aV(`present {aZ}`) then
-			aG[aZ] = os.clock() + ax
+const a_, a0 = aX(aZ)
+	if a_ and a0 and os.clock() >= aG then
+		if aW(`present {a_}`) then
+			aH[a_] = os.clock() + ax
 		else
-			aU(aZ, a_, aC, nil)
+			aV(a_, a0, aC, nil)
 			if ae.Cancelled then
-				aI -= 1
+				aJ -= 1
 			else
-				aF = os.clock() + aw
+				aG = os.clock() + aw
 			end
 			return false
 		end
@@ -69652,14 +69661,14 @@ aA = os.clock() + av
 	return true
 end, { "Passive" })
 
-const function aX()
+const function aY()
 	table.clear(aB)
 	aA = 0
 	ac.Cancel("claim_quests", next(ag.quest_claim) ~= nil, ad.Task1, "Cancelled", true)
 end
 
-aX()
-af.OnChange("quest_claim", aX)
+aY()
+af.OnChange("quest_claim", aY)
 
 return nil
 end a.dV=function()local ab=a.cache.dV if not ab then ab={c=aa()}a.cache.dV=ab end return ab.c end end do local function aa()a.d()
@@ -73865,7 +73874,9 @@ const function ak(al)
 if al == "Coconut Field" and ah"CoconutCrab"then
 		return "Spider Field", "Coconut Crab is alive"
 	elseif al == "Stump Field" and not ad.snail and ah"StumpSnail"then
-		return "Pine Tree Forest", "Stump Snail is alive"
+
+const am = if ag.FieldNames["Pine Tree Forest"] then "Pine Tree Forest" else "Bamboo Field"
+		return am, "Stump Snail is alive"
 	end
 
 return al, nil
