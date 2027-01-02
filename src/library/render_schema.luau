@@ -136,10 +136,7 @@ return function(ui: Types.UI, schema: Types.Schema): { Types.SearchItem }
 				local blacklist = false
 
 				if item.Kind == "label" then
-					local label: TextLabel
-					label = CreateLabel(folder.Box, item.Text, item.ID, item.Options, function(height)
-						folder.SetChildHeight(label, height)
-					end)
+					CreateLabel(folder.Box, item.Text, item.ID, item.Options, folder.SetChildHeight)
 					continue
 				elseif item.Kind == "space" then
 					CreateSpace(folder.Box, item.Height)

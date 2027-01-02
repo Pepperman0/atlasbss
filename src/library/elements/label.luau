@@ -13,7 +13,7 @@ return function(
 	text: string,
 	id: string?,
 	options: Types.LabelOptions?,
-	on_height: ((height: number) -> ())?
+	on_height: ((label: TextLabel, height: number) -> ())?
 )
 	if not label_instance then
 		const label = Instance.new("TextLabel")
@@ -49,7 +49,7 @@ return function(
 				last_height = height
 				label.Size = UDim2.new(1, 0, 0, height)
 				if on_height then
-					on_height(height)
+					on_height(label, height)
 				end
 			end
 		end

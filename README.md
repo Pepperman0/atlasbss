@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Autopilot makes its own decisions.** It does what it thinks is best for your account, which won't always be the fastest or best possible way to reach a goal. Expect it to sometimes do things differently than you would.
+
 <div align="center">
   <h1><img src=".github/assets/windy.png" alt="" width="64" valign="middle" /> Atlas Autopilot</h1>
   <p><strong>Runs a whole Bee Swarm Simulator account by itself, from a new hive to a finished alt or main.</strong></p>
@@ -40,6 +43,10 @@ You pick what the account should become, check the plan and press Start. Until t
 - Reports are off by default and only go to your own Discord webhook.
 
 The [guide](AUTOPILOT.md) explains every setting.
+
+## Always being improved
+
+Autopilot is constantly being worked on, so expect things to change between releases. Rejoining gets you the newest one. Issues and pull requests are looked at regularly.
 
 ## Contributing
 

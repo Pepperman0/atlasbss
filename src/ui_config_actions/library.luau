@@ -22,8 +22,10 @@ return function(library: Types.UI)
 	const function update_tabs()
 		const hide = StateConfig.autopilot and not StateConfig.autopilot_all_tabs
 		for _, tab in library.Tabs do
-			if tab then
-				tab.Button.Visible = not hide or AUTOPILOT_TABS[tab.Button.TextLabel.Text] == true
+			--Search is a tab without a button in the list, its label is already destroyed
+			const label = if tab then tab.Button:FindFirstChild("TextLabel") else nil
+			if tab and label and label:IsA("TextLabel") then
+				tab.Button.Visible = not hide or AUTOPILOT_TABS[label.Text] == true
 			end
 		end
 	end
@@ -31,7 +33,11 @@ return function(library: Types.UI)
 	State.UI = library
 	Config.Subscribe("autopilot", update_tabs)
 	Config.Subscribe("autopilot_all_tabs", update_tabs)
-	update_tabs()
+	--how the menu looks must never keep the script from starting
+	const ok, err = pcall(update_tabs)
+	if not ok then
+		warn("Failed to hide tabs:", err)
+	end
 
 	const function update_title(value: Config.ConfigValue?)
 		library.SetTitle(if type(value) == "string" then value else nil)
