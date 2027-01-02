@@ -6,6 +6,10 @@ Versions have three numbers, like `v0.29.1`:
 - **Middle:** something new, or it plays differently.
 - **Last:** only fixes.
 
+## v0.29.3
+
+- Jump shortcuts are only used when your character can jump high enough. New accounts walk around them, for example on the way to Clover Field, and use them once they have better boots. A jump that fails twice is left out for half an hour.
+
 ## v0.29.2
 
 - A new account without bees doesn't stand at the hive converting forever anymore. It uses the Basic Bee Jelly or egg it starts with once you press Start, and tells you if you haven't.
