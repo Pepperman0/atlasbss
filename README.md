@@ -43,7 +43,7 @@ The [guide](AUTOPILOT.md) explains every setting.
 
 ## Contributing
 
-Everyone can help, also without writing code. Reports from real accounts are worth the most right now. Read the [contribution rules](CONTRIBUTING.md) first.
+Anyone can help, also without code. See [how](CONTRIBUTING.md).
 
 ## Credits
 
