@@ -48,6 +48,9 @@ Mythic bees are never replaced, apart from the red or white switch above. You ca
 - **Never Spend Below:** honey and tickets that always stay, and items it may never use.
 - **Autopilot Doesn't Touch:** turns off whole parts, like planters, stickers or gear.
 - **Longest Quest:** collect quests that would take longer than this at your speed wait until you're faster. They're listed in Needs You.
+- **Use Ticket Converters:** empties a full bag with spare tickets, once that earns more than the tickets are worth. That takes billions an hour.
+- **Print Stickers:** buys a basic egg for the Sticker Printer every hour, once it costs less than 5% of an hour of honey. It only uses basic eggs while this is on.
+- **Play Runes:** activates runes that fit your hive combos. Stops once the account makes more than 150m an hour, quests still get them.
 - **Pause:** stops everything right away.
 
 It never spends Robux and never trades. No setting changes that.
@@ -80,6 +83,7 @@ Most of this was checked with automatic tests and a simulator built from the gam
 - **New and late accounts, Fuzzy, Guiding, Tide and Blue Main:** only simulated.
 - **The Autopilot tab:** never seen on every screen size. Text could be cut off.
 - **Hive combos, borrowed bees, anomalies and runes for quests:** not confirmed in the real game.
+- **Gift boxes, the Vicious Bee Claimer, the Sticker Printer and ticket converters:** built from the game files, never seen working in the real game.
 - **Time left:** an estimate from simulated accounts. Luck with mythic bees changes it a lot.
 - **Going back to the last working version:** tested outside the game only.
 

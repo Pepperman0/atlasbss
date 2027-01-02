@@ -237,7 +237,15 @@ export type Encounter = {
 	Wake: (() -> boolean)?,
 }
 
+--a bee between two fields can't be reached, so the farming goes on until it's in one again
+const GAP_SECONDS = 0.5
+
 const function fieldTask(id: Types.TaskName, setting: string, spec: Encounter)
+	local gap_until = 0
+	const function wake(): boolean
+		return os.clock() >= gap_until and spec.Wake ~= nil and spec.Wake()
+	end
+
 	register(id, setting, function(resuming: boolean): number?
 		const owner, rootBefore = State.Humanoid, State.Root
 		const function running(): boolean
@@ -376,6 +384,8 @@ const function fieldTask(id: Types.TaskName, setting: string, spec: Encounter)
 			if not field or not Field.FieldNames[field] then
 				-- Windy can briefly cross open space between fields.
 				if not attempted then
+					pending[id] = nil
+					gap_until = os.clock() + GAP_SECONDS
 					return nil
 				end
 				if os.clock() - lastSeen > 5 then
@@ -481,7 +491,7 @@ const function fieldTask(id: Types.TaskName, setting: string, spec: Encounter)
 			return 0
 		end
 		return if model and model.Parent and spec.Select() == model then 15 else 0
-	end, spec.Wake, spec.Spawner)
+	end, if spec.Wake then wake else nil, spec.Spawner)
 end
 
 return {

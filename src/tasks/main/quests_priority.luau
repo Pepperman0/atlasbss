@@ -86,9 +86,20 @@ const function feed(quest: Types.QuestData): boolean
 	return Bees.Feed(bee, item, amount)
 end
 
+--- The bee that was rolled last as long as it's still a spare one, so that only one slot changes
+const function get_spare_bee(last: Plan.PlanBee?): Plan.PlanBee?
+	const spare = Plan.GetSpareBees(Bees.Get(Remotes.Cache()))
+	for _, bee in if last then spare else {} do
+		if last and bee.X == last.X and bee.Y == last.Y then
+			return bee
+		end
+	end
+	return spare[1]
+end
+
 const function use_jelly(quest: Types.QuestData): boolean
 	const amount = get_remaining(quest)
-	const spare = Plan.GetSpareBees(Bees.Get(Remotes.Cache()))[1]
+	const spare = get_spare_bee(nil)
 
 	if amount <= 0 or not spare or get_owned("RoyalJelly") < amount or not Autopilot.CanSpendJelly(amount) then
 		return false
@@ -99,10 +110,11 @@ const function use_jelly(quest: Types.QuestData): boolean
 
 	for _ = 1, amount do
 		--never rolls over something worth keeping
-		if not bee or Context.Cancelled or bee.Gifted or bee.Rarity == "Mythic" then
+		const target = if bee then get_spare_bee(bee) else nil
+		if not target or Context.Cancelled or target.Gifted or target.Rarity == "Mythic" then
 			break
 		end
-		bee = Bees.Use(bee.X, bee.Y, "RoyalJelly")
+		bee = Bees.Use(target.X, target.Y, "RoyalJelly")
 	end
 
 	return bee ~= nil

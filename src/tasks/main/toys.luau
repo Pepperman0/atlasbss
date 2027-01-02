@@ -72,6 +72,16 @@ const toy_configs: { [string]: string } = {
 	--["Dapper Shop"] = "dapper",
 }
 
+--- Names of the gift boxes that are in the game this year
+const function add_gift_boxes()
+	for _, toy in workspace.Toys:GetChildren() do
+		if Toys.IsGiftBox(toy.Name) then
+			toy_configs[toy.Name] = "gift_boxes"
+		end
+	end
+end
+add_gift_boxes()
+
 const wealth_config = {
 	["Wealth Clock"] = toy_configs["Wealth Clock"],
 }
@@ -296,8 +306,12 @@ end
 refresh()
 Config.OnChange("toys_enabled", refresh)
 
+const listening: { [string]: boolean? } = {}
 for _, key in toy_configs do
-	Config.OnChange(key, refresh)
+	if not listening[key] then
+		listening[key] = true
+		Config.OnChange(key, refresh)
+	end
 end
 
 Config.OnChange("printer_eggs", refresh)

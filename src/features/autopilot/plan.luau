@@ -534,6 +534,8 @@ export type PlanBoost = {
 	read Gain: number,
 	--always kept, quests ask for these
 	read Keep: number,
+	--only adds pollen of this color
+	read Color: string?,
 	--picks fields by itself, useless while a good field is boosted already
 	read Random: boolean?,
 }
@@ -545,7 +547,10 @@ const BOOSTS: { PlanBoost } = {
 	{ Item = "PurplePotion", Name = "Purple Potion", Seconds = 900, Gain = 0.7, Keep = 0 },
 	{ Item = "Glitter", Name = "Glitter", Seconds = 905, Gain = 0.45, Keep = 3 },
 	{ Item = "LoadedDice", Name = "Loaded Dice", Seconds = 900, Gain = 0.5, Keep = 1, Random = true },
-	{ Item = "BlueExtract", Name = "Blue Extract", Seconds = 600, Gain = 0.2, Keep = 5 },
+	{ Item = "BlueExtract", Name = "Blue Extract", Seconds = 600, Gain = 0.2, Keep = 5, Color = "Blue" },
+	{ Item = "RedExtract", Name = "Red Extract", Seconds = 600, Gain = 0.2, Keep = 5, Color = "Red" },
+	--also +10% instant conversion and +5% critical chance
+	{ Item = "TropicalDrink", Name = "Tropical Drink", Seconds = 600, Gain = 0.25, Keep = 5, Color = "White" },
 	{ Item = "SmoothDice", Name = "Smooth Dice", Seconds = 900, Gain = 0.3, Keep = 10, Random = true },
 	{ Item = "Enzymes", Name = "Enzymes", Seconds = 600, Gain = 0.1, Keep = 5 },
 	{ Item = "Glue", Name = "Glue", Seconds = 600, Gain = 0.1, Keep = 5 },
@@ -560,13 +565,15 @@ function Plan.GetBoost(
 	spare: { [string]: number? },
 	income: number,
 	is_boosted: boolean,
-	is_ready: (PlanBoost) -> boolean
+	is_ready: (PlanBoost) -> boolean,
+	color: string?
 ): PlanBoost?
 	for _, boost in BOOSTS do
 		const price = ITEM_VALUES[boost.Item] or math.huge
 		if
 			(spare[boost.Item] or 0) > boost.Keep
 			and not (boost.Random and is_boosted)
+			and (not boost.Color or boost.Color == color)
 			and boost.Gain * income * boost.Seconds / 3600 > price * BOOST_MARGIN
 			and is_ready(boost)
 		then
@@ -577,19 +584,31 @@ function Plan.GetBoost(
 end
 
 --what the blender makes when nothing else needs it
-const BOOST_STOCK: { [string]: number } = { Glitter = 6, BlueExtract = 12, Enzymes = 9 }
+const BOOST_STOCK: { [string]: number } = { Glitter = 6, BlueExtract = 12, RedExtract = 12, Enzymes = 9 }
 
 --- Boosts to craft while the blender would be empty, nil when they aren't worth their jelly yet
-function Plan.GetBoostCrafts(income: number): { PlanItem }?
+function Plan.GetBoostCrafts(income: number, color: string?): { PlanItem }?
 	const items: { PlanItem } = {}
 	for _, boost in BOOSTS do
 		const stock = BOOST_STOCK[boost.Item]
 		const price = ITEM_VALUES[boost.Item] or math.huge
-		if stock and boost.Gain * income * boost.Seconds / 3600 > price * BOOST_MARGIN then
+		const fits = not boost.Color or boost.Color == color
+		if stock and fits and boost.Gain * income * boost.Seconds / 3600 > price * BOOST_MARGIN then
 			table.insert(items, { Type = boost.Item, Amount = stock + boost.Keep })
 		end
 	end
 	return if #items > 0 then items else nil
+end
+
+--a full bag takes about this long at the hive, with the way there and back. The walk to the machine is taken off.
+const CONVERTER_SECONDS = 40
+
+--- True when the time a ticket converter saves makes more honey than its tickets are worth. In the end every ticket goes
+--- into mythic eggs, `egg_price` is what one costs.
+function Plan.IsConverterWorth(tickets: number, income: number, egg_price: number?): boolean
+	const egg = if egg_price and egg_price > 0 then (ITEM_VALUES.Mythic or 0) / egg_price else 0
+	const ticket = math.max(ITEM_VALUES.Ticket or 0, egg)
+	return income * CONVERTER_SECONDS / 3600 > tickets * ticket * BOOST_MARGIN
 end
 
 --- Honey for the next quest of Bucko Bee or Riley Bee, from the game files. It grows with every quest.
@@ -852,13 +871,15 @@ end
 const PLANNED_EVENTS: { [string]: boolean? } = { Festive = true, Bear = true, Digital = true, Puppy = true }
 --tabby gets stronger the longer it's in the hive, so it's always the first
 const FIRST_EVENTS = { "Tabby", "Photon", "Cobalt", "Crimson", "Festive" }
+--free for stingers, better than the plain bees of a young hive
+const STINGER_BEE = "Vicious"
 
 const function is_planned(name: string): boolean
 	return name == filler
 		or quotas[name] ~= nil
 		or target ~= nil and target.Final[name] ~= nil
 		or PLANNED_EVENTS[name] == true
-		or phase == "Growth" and table.find(FIRST_EVENTS, name) ~= nil
+		or phase == "Growth" and (table.find(FIRST_EVENTS, name) ~= nil or name == STINGER_BEE)
 end
 
 Plan.IsPlanned = is_planned
@@ -879,6 +900,16 @@ function Plan.GetFirstEvent(bees: { PlanBee }, can_buy: (string) -> boolean): st
 		end
 	end
 	return nil
+end
+
+--- True while the hive is still better with a Vicious Bee than without one
+function Plan.WantsStingerBee(bees: { PlanBee }): boolean
+	for _, bee in bees do
+		if bee.Type == STINGER_BEE then
+			return false
+		end
+	end
+	return phase == "Growth"
 end
 
 --- Types a star egg can still give before it has to be a mythic. `types` are all of them with their rarity.
@@ -1451,6 +1482,11 @@ const function has_wanted_mutation(bee: PlanBee): boolean
 	return false
 end
 
+--- A new mutation replaces the old one, and a protected bee keeps what it has
+const function can_mutate(bee: PlanBee): boolean
+	return not bee.Locked or next(bee.Mutations) == nil
+end
+
 --- Next bee to mutate. Combos come first, then bees without a mutation, then bad mutations.
 --- Mutating replaces the old mutation, so a bee with a good one is never returned.
 function Plan.GetMutationTarget(bees: { PlanBee }): (PlanBee?, string?)
@@ -1474,6 +1510,8 @@ function Plan.GetMutationTarget(bees: { PlanBee }): (PlanBee?, string?)
 				if bee.Mutations[mutation] then
 					done = bee
 					break
+				elseif not can_mutate(bee) then
+					continue
 				elseif
 					not best
 					--keep a good mutation when another bee can do it
@@ -1498,6 +1536,7 @@ function Plan.GetMutationTarget(bees: { PlanBee }): (PlanBee?, string?)
 			if
 				is_planned(bee.Type)
 				and not reserved[bee]
+				and can_mutate(bee)
 				and allowed(bee)
 				and (not best or bee.Gifted and not best.Gifted or bee.Gifted == best.Gifted and bee.Level > best.Level)
 			then

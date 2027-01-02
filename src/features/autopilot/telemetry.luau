@@ -53,6 +53,9 @@ const SWITCHES = {
 	"autopilot_mutate",
 	"autopilot_beequips",
 	"autopilot_boost",
+	"autopilot_converters",
+	"autopilot_printer",
+	"autopilot_runes",
 	"autopilot_learn",
 }
 const MESSAGE_DELAY = 2

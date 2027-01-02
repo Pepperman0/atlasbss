@@ -65,6 +65,11 @@ const toy_loot: { [string]: boolean? } = {
 	["Onett's Lid Art"] = true,
 }
 
+--- Presents under the tree at Beesmas, other ones every year
+const function IsGiftBox(name: string): boolean
+	return string.sub(name, -9) == " Gift Box"
+end
+
 const function checks(name: string, data: Types.ClientStatCache): boolean
 	const bee_req = bee_reqs[name]
 	if bee_req and State.Bees < bee_req then
@@ -131,6 +136,12 @@ const function GetCooldown(name: string, toy: Instance, data: Types.ClientStatCa
 
 	if name == "Wind Shrine" then
 		return WindShrine.GetCooldown(data)
+	end
+
+	if IsGiftBox(name) then
+		--every box only opens once, and the button knows when
+		const text, color = Remotes.Button("Toys", true, Player, toy)
+		return if text and color ~= "Red" then 0 else 300
 	end
 
 	const now = workspace:GetServerTimeNow()
@@ -354,7 +365,7 @@ const function DoToy(name: string, toy: Toy, waypoints: Types.Path?): boolean
 		return true
 	end
 
-	if toy_loot[name] then
+	if toy_loot[name] or IsGiftBox(name) then
 		wait_for_loot(name)
 		return not Context.Cancelled and collect_loot(name, toy.Position)
 	elseif name == "Snow Machine" or name == "Honeystorm" then
@@ -395,4 +406,5 @@ end
 return {
 	DoToy = DoToy,
 	GetCooldown = GetCooldown,
+	IsGiftBox = IsGiftBox,
 }

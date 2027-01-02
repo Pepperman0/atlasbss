@@ -154,6 +154,9 @@ export type AutopilotState = {
 	CanSwitch: boolean,
 	--settings in the other tabs that it controls
 	Managed: { [string]: boolean? },
+	--the sticker printer runs, and the hive still wants its Vicious Bee
+	Printer: boolean,
+	Claimer: boolean,
 }
 
 const Autopilot: AutopilotState = {
@@ -175,6 +178,8 @@ const Autopilot: AutopilotState = {
 	Mobs = {},
 	CanSwitch = false,
 	Managed = {},
+	Printer = false,
+	Claimer = false,
 }
 --purchases that failed, so they don't block the rest
 const skipped: { [string]: number? } = {}
@@ -185,6 +190,7 @@ local last_honey_field: string?
 local last_logged = 0
 local last_summary = 0
 local main_seen: number?
+local main_name = ""
 const warned_bosses: { [string]: boolean? } = {}
 
 const function get_level(bees: { Plan.PlanBee }): number
@@ -850,7 +856,7 @@ end
 
 --- Glitter and extracts for boosting, made when nothing else needs the blender
 const function GetBoostCrafts(): Plan.PlanOffer?
-	const wanted = Plan.GetBoostCrafts(Rates.GetIncome() or 0)
+	const wanted = Plan.GetBoostCrafts(Rates.GetIncome() or 0, main_color)
 	if not wanted or not Autopilot.Supplied then
 		return nil
 	end
@@ -872,7 +878,7 @@ const function UseBoost(): boolean
 	end
 	const field = Autopilot.Field
 	const is_boosted = field ~= nil and get_boost(field) >= 1 + BOOST_GAIN
-	return Boosts.Use(field, is_boosted, spare, Rates.GetIncome() or 0)
+	return Boosts.Use(field, is_boosted, spare, Rates.GetIncome() or 0, main_color)
 end
 
 --- Until the mask is made, everything for the next gear is saved and not only for the goal.
@@ -1298,6 +1304,9 @@ const function GetStuck(): { string }
 	const lines: { string } = {}
 	for _, quest in Quests.State.Stuck do
 		const why = if quest.Extra then quest.Extra.Why else nil
+		if Autopilot.Printer and why and string.find(why, "Sticker Printer", 1, true) then
+			continue
+		end
 		table.insert(lines, `{quest.Title}: {quest.Description}{if why then ` ({why})` else ""}`)
 	end
 	for _, entry in QuestHive.Stuck do
@@ -1522,6 +1531,9 @@ end
 --- Without the main there's nobody to support, so the alt keeps working on itself. A rejoin doesn't count as leaving.
 const function is_main_here(): boolean
 	const name = StateConfig.autopilot_main
+	if name ~= main_name then
+		main_name, main_seen = name, nil
+	end
 	if name == "" then
 		return false
 	elseif Services.Players:FindFirstChild(name) then
@@ -1559,7 +1571,9 @@ const function apply_settings(stage: Plan.PlanStage, level: number, bees: number
 	const learned = Fights.GetLearned()
 	const speed = StateConfig.autopilot_speed
 	const star_field = GetStarField()
-	local key = `{stage}_{math.floor(level)}_{main}_{Report.IsDry()}_{speed}_{main_color}_{star_field}`
+	const moon_charms = WantsMoonCharms()
+	local key =
+		`{stage}_{math.floor(level)}_{bees}_{moon_charms}_{main}_{Report.IsDry()}_{speed}_{main_color}_{star_field}`
 	const off: { string } = {}
 	for part, is_off in StateConfig.autopilot_leave do
 		if is_off then
@@ -1586,7 +1600,7 @@ const function apply_settings(stage: Plan.PlanStage, level: number, bees: number
 		Color = main_color,
 		Speed = speed,
 		Dry = Report.IsDry(),
-		WantsMoonCharms = WantsMoonCharms(),
+		WantsMoonCharms = moon_charms,
 		StarField = star_field,
 	}) do
 		Autopilot.Managed[id] = true
@@ -1602,6 +1616,17 @@ const ANOMALIES = { "bamboo_shoots", "brambles", "sunflower_beams" }
 const function update_anomalies()
 	const wanted: { [string]: boolean? } = {}
 	const allowed = StateConfig.autopilot_speed == "Fast" and not Report.IsDry()
+	--between quests they only cost a few minutes, which a big hive makes more from in a field. One could also be in the
+	--field that an alt with a guiding star stays out of.
+	if
+		allowed
+		and StateConfig.autopilot_runes
+		and Autopilot.Stage ~= "Support"
+		and not GetStarField()
+		and (Rates.GetIncome() or 0) < BUSY_INCOME
+	then
+		wanted.runes = true
+	end
 	for _, quest in if allowed then Quests.State.Extras else {} do
 		for _, name in if quest.Extra then quest.Extra.Tasks or {} else {} do
 			wanted[name] = true
@@ -1612,6 +1637,57 @@ const function update_anomalies()
 	Config.Set("runes", next(wanted) ~= nil)
 	for _, name in ANOMALIES do
 		Config.Set(name, (wanted[name] or wanted.runes) == true)
+	end
+end
+
+const PRINTER_EGG = "Basic Egg"
+const PRINTER_BEES = 25
+
+--- A sticker every hour for a basic egg. An egg for an empty slot is always more important.
+const function update_printer(bees: number, slots: number)
+	const on = StateConfig.autopilot_printer
+		and StateConfig.autopilot_speed ~= "Light"
+		and Autopilot.Stage ~= "Support"
+		and bees >= math.max(slots, PRINTER_BEES)
+		and not Report.IsDry()
+		and not Limits.IsPartOff("Stickers")
+	Autopilot.Printer = on
+	if StateConfig.autopilot_printer then
+		Autopilot.Managed.printer, Autopilot.Managed.printer_eggs = true, true
+		if on then
+			Config.Set("printer_eggs", { [PRINTER_EGG] = true })
+		end
+		Config.Set("printer", on)
+	end
+end
+
+const CONVERTERS = "Ticket Converters"
+--never the last ones, and a few stay while nobody looks
+const CONVERTER_TICKETS = 50
+
+const function update_converters(data: Types.ClientStatCache)
+	if not StateConfig.autopilot_converters then
+		return
+	end
+
+	const toy = workspace.Toys:FindFirstChild("Instant Converter")
+	const cost = if toy then toy:FindFirstChild("CostAmount") else nil
+	const tickets = if cost and cost:IsA("IntValue") then cost.Value else 1
+	const egg = Shop.Find("Mythic")
+	const wanted = not Report.IsDry()
+		and not Autopilot.EventBee
+		and (GetSpareItems().Ticket or 0) >= CONVERTER_TICKETS
+		and Plan.IsConverterWorth(tickets, Rates.GetIncome() or 0, if egg then Shop.GetTicketPrice(egg, data) else nil)
+
+	Autopilot.Managed.convert_allowed_instants = true
+	const allowed = table.clone(StateConfig.convert_allowed_instants or {})
+	if (allowed[CONVERTERS] == true) == wanted then
+		return
+	end
+	allowed[CONVERTERS] = if wanted then true else nil
+	Config.Set("convert_allowed_instants", allowed)
+	if wanted then
+		Config.Set("convert_instant", true)
 	end
 end
 
@@ -1918,6 +1994,9 @@ const function Refresh(force: boolean?)
 	Config.Set("hive_buy_treats", levels and not Report.IsDry())
 	Config.Set("hive_target_lvl", wanted_level)
 
+	Autopilot.Claimer = stage ~= "Support" and Plan.WantsStingerBee(bees)
+	update_printer(#bees, slots)
+	update_converters(data)
 	update_anomalies()
 	update_labels(bees)
 	log_status(bees)

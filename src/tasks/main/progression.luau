@@ -62,6 +62,15 @@ const TICKET_MATERIALS = { "MagicBean", "Gumdrops" }
 const GOAL_TICKETS = 60
 const TICKET_BATCH = { MagicBean = 5, Gumdrops = 150 }
 
+const PRINTER_EGG = "Basic"
+const PRINTER_SECONDS = 3600
+--most of an hour of honey that one sticker may cost
+const PRINTER_SHARE = 0.05
+
+const CLAIMER = "Vicious Bee Claimer"
+--when the game doesn't say what it costs
+const STINGERS = 250
+
 const CONDENSER = "Nectar Condenser"
 --a bit over what it costs
 const VIAL_HOURS = 12.1
@@ -301,10 +310,13 @@ const function buy_discovery_jelly(): boolean
 		return false
 	end
 
+	--the goal stays affordable while this happens on the side
+	const goal = Autopilot.State.Goal
+	const planned = if goal then goal.Total else 0
 	local amount = DISCOVERY_MAX
 	while amount >= DISCOVERY_MIN do
 		const cost = Shop.GetCost(item, data, amount)
-		if cost and cost <= Shop.GetHoney() then
+		if cost and cost <= Shop.GetHoney() - planned then
 			break
 		end
 		amount //= 2
@@ -334,7 +346,7 @@ const function get_reserved_tickets(data: Types.ClientStatCache): number
 end
 
 --- Magic beans and gumdrops for the slowest thing in `offers`. Stops at the first one that has to be saved for.
-const function buy_with_tickets(offers: { Plan.PlanOffer }, data: Types.ClientStatCache): boolean
+const function buy_with_tickets(offers: { Plan.PlanOffer }, data: Types.ClientStatCache): boolean | "saving"
 	const tickets = (Limits.GetEggs(data).Ticket or 0) - get_reserved_tickets(data)
 	for _, name in TICKET_MATERIALS do
 		const item = if Autopilot.IsSkipped(name) then nil else Shop.Find(name)
@@ -362,8 +374,8 @@ const function buy_with_tickets(offers: { Plan.PlanOffer }, data: Types.ClientSt
 		if honey ~= 0 or #price ~= 1 or cost.Type ~= "Ticket" then
 			continue
 		elseif cost.Amount > tickets then
-			--saves for it, something less urgent must not take the tickets
-			return false
+			--something less urgent must not take the tickets
+			return "saving"
 		end
 
 		const amount = math.min(missing, batch * (tickets // cost.Amount))
@@ -382,10 +394,11 @@ end
 const function buy_ticket_material(): boolean
 	const data = Remotes.Cache()
 	const goal = Autopilot.State.Goal
-	if goal and buy_with_tickets({ goal }, data) then
-		return true
+	const result = if goal then buy_with_tickets({ goal }, data) else false
+	if result then
+		return result == true
 	end
-	return buy_with_tickets(Autopilot.GetFutures(), data)
+	return buy_with_tickets(Autopilot.GetFutures(), data) == true
 end
 
 --- An old tool that a quest asks for, only when it's next to nothing
@@ -412,6 +425,71 @@ const function buy_quest_tool(): boolean
 		return true
 	end
 	return false
+end
+
+--- One for the Sticker Printer, when it's ready for the next
+const function buy_printer_egg(): boolean
+	const data = Remotes.Cache()
+	const item = if Autopilot.State.Printer and not Autopilot.IsSkipped(PRINTER_EGG)
+		then Shop.Find(PRINTER_EGG)
+		else nil
+	const last = data.SystemTimes.StickerPrinter
+	if
+		not item
+		or (Limits.GetEggs(data)[PRINTER_EGG] or 0) > 0
+		or last and workspace:GetServerTimeNow() - last < PRINTER_SECONDS
+	then
+		return false
+	end
+
+	const cost = Shop.GetCost(item, data, 1)
+	if not cost or cost > Shop.GetHoney() or cost > (Rates.GetIncome() or 0) * PRINTER_SHARE then
+		return false
+	elseif Report.Dry("buy printer egg", "buy a basic egg for the Sticker Printer") then
+		return false
+	end
+
+	if not Shop.Buy(item, 1) and not Context.Cancelled then
+		Autopilot.Fail(PRINTER_EGG)
+	end
+	return true
+end
+
+--- The Vicious Bee only costs stingers, and a growing hive has nothing better for most of its slots
+const function claim_vicious(): boolean
+	if not Autopilot.State.Claimer or Autopilot.IsSkipped(CLAIMER) or Autopilot.IsSkipped("hatch") then
+		return false
+	end
+	if (Limits.GetEggs(Remotes.Cache()).ViciousBee or 0) > 0 then
+		return false
+	end
+
+	const toy = workspace.Toys:FindFirstChild(CLAIMER)
+	const platform = if toy then toy:FindFirstChild("Platform") else nil
+	const cost = if toy then toy:FindFirstChild("CostAmount") else nil
+	const needed = (if cost then (cost :: any).Value else nil) or STINGERS
+	if not toy or not platform or not platform:IsA("BasePart") or (Autopilot.GetSpareItems().Stinger or 0) < needed then
+		return false
+	end
+
+	--red when there is one already
+	const text, color = Remotes.Button("Toys", true, Player, toy)
+	if not text or color == "Red" or Report.Dry("claim vicious", "trade", needed, "stingers for a Vicious Bee") then
+		return false
+	end
+
+	assert(State.Console).Status(nil, "Claiming a Vicious Bee")
+	Autopilot.Skip(CLAIMER, FAIL_COOLDOWN)
+	if Move(platform.Position, CLAIMER) then
+		Remotes.Button("Toys", nil, Player, toy)
+		WaitWhile(function()
+			return not Context.Cancelled and (Remotes.RefreshCache().Eggs.ViciousBee or 0) <= 0
+		end, 4)
+		if (Remotes.Cache().Eggs.ViciousBee or 0) > 0 then
+			Report.Event("Traded", needed, "stingers for a Vicious Bee")
+		end
+	end
+	return true
 end
 
 const function buy_diamond_egg(): boolean
@@ -653,6 +731,8 @@ Manager.Add("progression", function(): boolean
 		or buy_ticket_material()
 		or buy_diamond_egg()
 		or buy_quest_tool()
+		or claim_vicious()
+		or buy_printer_egg()
 		or state.Rolling and buy_rolling_jelly()
 		or state.Discovering and buy_discovery_jelly()
 		or goal and (make_vial(goal) or buy_materials())

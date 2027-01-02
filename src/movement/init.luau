@@ -14,7 +14,8 @@ const Shops = require("@s/movement/shops")
 
 const Pathfind = require("@s/movement/pathfinding").Pathfind
 const Hit = require("@s/tasks/farm/utils/hit")
-const Visited = require("@s/features/loot_token").Visited
+const LootToken = require("@s/features/loot_token")
+const Visited = LootToken.Visited
 
 const Walk = require("@s/movement/walk")
 const Stopped = Walk.Stopped
@@ -249,7 +250,7 @@ const function FarmParticle<K, V>(
 			if stuck > 0.1 then
 				if remove and id then
 					--behind a fence, for example: try something else first
-					Visited(Items.TokensIdMap[id :: any], id, os.clock())
+					LootToken.Stuck(Items.TokensIdMap[id :: any], id, os.clock())
 				end
 				return false
 			end

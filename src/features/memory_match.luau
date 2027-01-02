@@ -40,8 +40,9 @@ const function get_matches(active_game: MemoryMatchGame): { Types.MemoryMatchSlo
 	const matched = active_game.MatchedTiles
 	const revealed = active_game.RevealedTiles
 
-	const blacklist = StateConfig[`memorymatch_bl_{active_game.GameType.Name}`]
-	assert(type(blacklist) == "table")
+	--games of an npc, like the one from Spirit Bear, have no settings
+	const saved = StateConfig[`memorymatch_bl_{active_game.GameType.Name}`]
+	const blacklist = if type(saved) == "table" then saved else {}
 
 	const flipped = active_game.LastSelectedIndex
 	if flipped and not matched[flipped] then
@@ -147,6 +148,11 @@ const function click_slot(
 	return "ok"
 end
 
+const function get_title(active_game: MemoryMatchGame): string
+	const name = active_game.GameType.Name
+	return Titles[name] or `{name} Memory Match`
+end
+
 return function(): boolean
 	const console = assert(State.Console)
 	const active_game = debug.getupvalue(Remotes.MemoryMatchManager, 2) :: MemoryMatchGame?
@@ -157,7 +163,7 @@ return function(): boolean
 		return false
 	end
 
-	console.Status(true, `Doing {Titles[active_game.GameType.Name]}: {active_game.Chances} chances remaining`)
+	console.Status(true, `Doing {get_title(active_game)}: {active_game.Chances} chances remaining`)
 
 	const ready = WaitWhile(function()
 		return not Context.Cancelled
@@ -206,7 +212,7 @@ return function(): boolean
 			return false
 		end
 
-		console.Status(true, `Doing {Titles[active_game.GameType.Name]}: {active_game.Chances} chances remaining`)
+		console.Status(true, `Doing {get_title(active_game)}: {active_game.Chances} chances remaining`)
 		const matches = get_matches(active_game)
 
 		if matches then
@@ -299,6 +305,6 @@ return function(): boolean
 		table.insert(rewards_list, reward)
 	end
 
-	console.Status(true, `{Titles[active_game.GameType.Name]} Rewards: {table.concat(rewards_list, ", ")}`)
+	console.Status(true, `{get_title(active_game)} Rewards: {table.concat(rewards_list, ", ")}`)
 	return true
 end

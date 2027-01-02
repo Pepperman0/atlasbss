@@ -30,6 +30,10 @@ return UI.Tab("Toys", "rbxassetid://10747361919", {
 			UI.Switch("Auto Candles", "candles", false),
 			UI.Switch("Auto Gingerbread House", "gingerbread_house", false),
 			UI.Switch("Auto Onett's Lid Art", "onett_lid_art", false),
+			UI.Switch("Auto Gift Boxes", "gift_boxes", false, {
+				Tooltip = "Every box can be opened once, after helping enough characters decorate.",
+				ShowIf = { Id = IsBeesmas },
+			}),
 			UI.Switch("Auto Samovar", "samovar", false),
 			UI.Switch("Auto Stockings", "stockings", false),
 			UI.Switch("Auto Snow Machine", "snow_machine", false),

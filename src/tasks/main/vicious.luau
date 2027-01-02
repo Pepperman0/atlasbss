@@ -63,10 +63,12 @@ const function selectBee(): Model?
 	return nil
 end
 
-const function spike(): BasePart?
-	if Items.Vicious then
-		return nil
-	end
+--hundreds of particles are there at times, looking ten times a second is fast enough
+const SPIKE_INTERVAL = 0.1
+local nextSpike = 0
+local lastSpike: BasePart? = nil
+
+const function findSpike(): BasePart?
 	const particles = workspace:FindFirstChild("Particles")
 	if not particles then
 		return nil
@@ -99,6 +101,17 @@ const function spike(): BasePart?
 	end
 	const thorns = particles:FindFirstChild("WTs")
 	return (if thorns then find(thorns) else nil) or find(particles)
+end
+
+const function spike(): BasePart?
+	if Items.Vicious then
+		return nil
+	end
+	if os.clock() >= nextSpike or (lastSpike and not lastSpike.Parent) then
+		nextSpike = os.clock() + SPIKE_INTERVAL
+		lastSpike = findSpike()
+	end
+	return lastSpike
 end
 
 const function activate(): boolean

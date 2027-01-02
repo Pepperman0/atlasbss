@@ -142,6 +142,8 @@ const function get_quest_type(task_info: Types.QuestTask): string?
 		if StateConfig.quest_petals and type(tag) == "table" and tag[1] == "Petals" then
 			return "Petals"
 		end
+	elseif task_info.Type == "Feed Treats" then
+		return if StateConfig.quest_items then "Items" else nil
 	elseif task_info.Type == "Use Items" then
 		if task_info.Item == "RoyalJelly" then
 			return if StateConfig.quest_rj then "RJ" else nil
@@ -264,10 +266,12 @@ const function Refresh()
 			end
 
 			if type(tasks) == "table" then
+				local open = false
 				for i, task_prog in progress do
 					if task_prog[1] >= 1 then
 						continue
 					end
+					open = true
 
 					const task_info = tasks[i]
 					const quest_type = get_quest_type(task_info)
@@ -383,12 +387,21 @@ const function Refresh()
 							quest.Color = color
 							table.insert(list, quest)
 						end
-					elseif quest_type == "Items" and string.find(quest.Description, "Feed", 1, true) then
+					elseif
+						quest_type == "Items"
+						and (task_info.Type == "Feed Treats" or string.find(quest.Description, "Feed", 1, true))
+					then
 						quest.Type = "Feed"
-						quest.Item = task_info.Item
+						--any of them counts without one
+						quest.Item = task_info.Item or "Treat"
 						quest.Amount = get_amount(task_info, data)
 						quest.Progress = task_prog
 						table.insert(priority, quest)
+					elseif quest_type == "Items" then
+						if StateConfig.autopilot then
+							quest.Extra = { Kind = "Manual", Why = "these have to be used by you" }
+							table.insert(stuck, quest)
+						end
 					elseif
 						quest_type == "Craft"
 						or quest_type == "Share"
@@ -431,6 +444,20 @@ const function Refresh()
 						quest.Progress = task_prog
 						table.insert(planters, quest)
 					end
+				end
+
+				--nobody else walks there, his cave is only reached with gumdrops
+				if not open and StateConfig.autopilot and string.find(quest_data.NPC, "Gummy Bear", 1, true) then
+					const title = quest_data.DisplayName
+					const finished: QuestData = {
+						Type = "Extra",
+						Title = if type(title) == "string" then title else quest_data.Name,
+						Name = v.Name,
+						Description = "finished",
+						NPC = quest_data.NPC,
+						Extra = { Kind = "Manual", Why = "hand it in to Gummy Bear" },
+					}
+					table.insert(stuck, finished)
 				end
 			end
 		end

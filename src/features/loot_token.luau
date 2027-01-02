@@ -16,6 +16,8 @@ export type LootTries = {
 const MAX_TRIES = 4
 --the answer of the game takes a moment
 const RETRY_SECONDS = 0.5
+--bees can't move a token, so it stays behind whatever is in the way
+const STUCK_SECONDS = 5
 const RANGE = 4
 --closer after a miss
 const RETRY_RANGE = 2
@@ -41,6 +43,17 @@ const function Visited(token: LootTries?, id: any, now: number): boolean
 	return false
 end
 
+--- Something is in the way, a fence for example. Other tokens come first for a while.
+const function Stuck(token: LootTries?, id: any, now: number)
+	if not token then
+		return
+	elseif token.Item then
+		Visited(token, id, now)
+	else
+		token.RetryAt = now + STUCK_SECONDS
+	end
+end
+
 --- The token is still there when we arrive, and it wasn't visited just now.
 const function CanReach(token: LootTries?, now: number, distance: number, speed: number): boolean
 	if not token then
@@ -57,6 +70,7 @@ end
 
 return {
 	Visited = Visited,
+	Stuck = Stuck,
 	CanReach = CanReach,
 	Range = Range,
 }

@@ -145,6 +145,10 @@ const function hatch_events(bees: { Plan.PlanBee }, spare: { Plan.PlanBee }, dat
 
 	const first = Autopilot.State.EventBee
 	const names = table.clone(EVENT_BEES)
+	--claimed with stingers
+	if Plan.WantsStingerBee(bees) and get_amount(data, "ViciousBee") > 0 then
+		table.insert(names, "Vicious")
+	end
 	if first then
 		const index = table.find(names, first)
 		if index then
@@ -258,7 +262,9 @@ end
 --- Rolls with all royal jelly at once, only when the plan has nothing better to do with it
 const function roll_mythics(bees: { Plan.PlanBee }, replaceable: { Plan.PlanBee }, data: Types.ClientStatCache): boolean
 	const target = replaceable[1]
-	const jelly = get_amount(data, "RoyalJelly")
+	const owned = get_amount(data, "RoyalJelly")
+	--the rest was bought for gear
+	const jelly = owned - Autopilot.State.Jelly
 	if not target or not Autopilot.State.Rolling or jelly < ROLL_BATCH or Autopilot.IsSkipped("roll_mythic") then
 		return false
 	end
@@ -277,7 +283,7 @@ const function roll_mythics(bees: { Plan.PlanBee }, replaceable: { Plan.PlanBee 
 	if result and table.find(targets, result.Type) then
 		Health.Succeed("roll_mythic")
 		Report.Event(target.Type, "Bee became a", `{if result.Gifted then "gifted " else ""}{result.Type} Bee`)
-	elseif not Context.Cancelled and get_amount(Remotes.Cache(), "RoyalJelly") >= jelly then
+	elseif not Context.Cancelled and get_amount(Remotes.Cache(), "RoyalJelly") >= owned then
 		console.Error("Auto-Jelly didn't start")
 		Autopilot.Fail("roll_mythic")
 	end
@@ -292,11 +298,13 @@ const function roll_gifted(bees: { Plan.PlanBee }, data: Types.ClientStatCache):
 
 	const targets, average = Plan.GetGiftedTargets(bees, Bees.GetPlannedRarities())
 	const target = if #targets > 0 then Plan.GetGiftedSlot(bees, targets, Autopilot.GetSpareMode()) else nil
-	const jelly = get_amount(data, "RoyalJelly")
+	const owned = get_amount(data, "RoyalJelly")
+	--the rest was bought for gear
+	const jelly = owned - Autopilot.State.Jelly
 	--outside of rolling the jelly has to be spare, twice the average is enough most of the time
 	const enough = if Autopilot.State.Rolling
 		then jelly >= ROLL_BATCH
-		else (Autopilot.GetSpareItems().RoyalJelly or 0) >= average * 2
+		else math.min(jelly, Autopilot.GetSpareItems().RoyalJelly or 0) >= average * 2
 	if not target or not enough then
 		return false
 	end
@@ -313,7 +321,7 @@ const function roll_gifted(bees: { Plan.PlanBee }, data: Types.ClientStatCache):
 	if result and result.Gifted and table.find(targets, result.Type) then
 		Health.Succeed("roll_gifted")
 		Report.Event(target.Type, "Bee became a gifted", result.Type, "Bee")
-	elseif not Context.Cancelled and get_amount(Remotes.Cache(), "RoyalJelly") >= jelly then
+	elseif not Context.Cancelled and get_amount(Remotes.Cache(), "RoyalJelly") >= owned then
 		console.Error("Auto-Jelly didn't start")
 		Autopilot.Fail("roll_gifted")
 	end

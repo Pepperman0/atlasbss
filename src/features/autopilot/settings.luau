@@ -136,6 +136,7 @@ const beesmas = {
 	"candles",
 	"gingerbread_house",
 	"onett_lid_art",
+	"gift_boxes",
 	"samovar",
 	"stockings",
 	"snow_machine",

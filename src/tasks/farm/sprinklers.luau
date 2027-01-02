@@ -34,6 +34,22 @@ const SPRINKLER_POSITIONS: { [string]: { Vector3 }? } = {
 
 const RETRY_SECONDS = 10
 local retry_at = 0
+--a spot with something in front of it would keep everything after this task from running
+const MAX_FAILS = 3
+local fails = 0
+local blocked_until = 0
+
+--- Returns what the task has to return
+const function missed(cancelled: boolean): boolean
+	if not cancelled then
+		fails += 1
+		if fails >= MAX_FAILS then
+			fails = 0
+			blocked_until = os.clock() + RETRY_SECONDS
+		end
+	end
+	return false
+end
 
 Manager.Add("sprinklers", function(context)
 	const field = State.FieldName
@@ -70,6 +86,9 @@ Manager.Add("sprinklers", function(context)
 		end
 	end
 
+	if os.clock() < blocked_until then
+		return true
+	end
 	if placed and (os.clock() < retry_at or not SprinklerCheck.Missing(sprinkler, positions)) then
 		return true
 	end
@@ -85,7 +104,7 @@ Manager.Add("sprinklers", function(context)
 	const count = #positions
 	for i, pos in positions do
 		if context.Cancelled or context.Cancelled2 or not FarmParticle(pos, 4) then
-			return false
+			return missed(context.Cancelled ~= nil or context.Cancelled2 ~= nil)
 		end
 
 		task.wait(0.1)
@@ -96,7 +115,7 @@ Manager.Add("sprinklers", function(context)
 
 		const landed = Walk.WaitUntilLanded(State.Character, State.Humanoid)
 		if not landed or context.Cancelled or context.Cancelled2 then
-			return false
+			return missed(context.Cancelled ~= nil or context.Cancelled2 ~= nil)
 		end
 
 		Event.PlayerActivesCommand({
@@ -114,6 +133,7 @@ Manager.Add("sprinklers", function(context)
 	end, 1.5)
 	retry_at = if appeared then 0 else os.clock() + RETRY_SECONDS
 
+	fails = 0
 	SprinklerCheck.Placed(if spot then nil else field, spot)
 	return true
 end, { "ComboField", "NoFarm", "SkipSprinklers" })

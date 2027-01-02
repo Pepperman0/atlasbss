@@ -1,0 +1,849 @@
+--!nocheck
+-- Single files with everything around them faked. Every test here failed before its fix or feature was written:
+--   lune run tests/fixes.luau
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+local New = require("./fake_game/module")
+local Vector3 = roblox.Vector3
+
+local failed = 0
+local function test(name: string, fn)
+	local ok, err = pcall(fn, New())
+	if not ok then
+		failed += 1
+	end
+	print(if ok then `ok   {name}` else `FAIL {name}: {err}`)
+end
+local function same(got, wanted, what: string?)
+	if got ~= wanted then
+		error(`{what or "value"} is {got}, not {wanted}`, 2)
+	end
+end
+--- Collects the tasks a file adds
+local function new_manager()
+	local tasks = {}
+	return {
+		Tasks = tasks,
+		EnabledTasks = {},
+		Priorities = {},
+		Fallback = {},
+		Cancel = function() end,
+		CancelTask1 = function() end,
+		Add = function(name, fn)
+			tasks[name] = fn
+		end,
+	}
+end
+local function new_config(values)
+	return {
+		State = values,
+		Values = values,
+		Defaults = {},
+		Set = function(id, value)
+			values[id] = value
+		end,
+		OnChange = function() end,
+		Subscribe = function() end,
+	}
+end
+local console = {}
+for _, name in { "Status", "Log", "Warn", "Error" } do
+	console[name] = function() end
+end
+
+test("amounts can be written out", function(world)
+	local Limits = world.Load("features/autopilot/limits", { ["@s/core/config"] = new_config({}) })
+	same(Limits.ParseNumber("500m"), 5e8)
+	same(Limits.ParseNumber("500 million"), 5e8)
+	same(Limits.ParseNumber("2 billion"), 2e9)
+	same(Limits.ParseNumber("1.5bn"), 1.5e9)
+	same(Limits.ParseNumber("1e9"), 1e9)
+	same(Limits.ParseNumber("abc"), 0)
+end)
+
+test("Spirit Bear's memory match is played", function(world)
+	local clicks = 0
+	local slots = {}
+	for i = 1, 4 do
+		slots[i] = {
+			Index = i,
+			Tile = {
+				Flipped = true,
+				Button = {
+					IsA = function()
+						return true
+					end,
+					Activated = {},
+				},
+			},
+		}
+	end
+	local game_now = {
+		GameType = { Name = "SpiritBear" },
+		WaitingForResponse = false,
+		Chances = 1,
+		NumTiles = 4,
+		MatchedTiles = {},
+		RevealedTiles = {},
+		Grid = { SlotArray = slots, Alive = true, InputActive = true },
+	}
+	local Play = world.Load("features/memory_match", {
+		["@s/core/config"] = new_config({}),
+		["@s/state"] = { Context = {}, Console = console },
+		["@s/utils/constants/memory_match"] = { Titles = {} },
+		["@s/remotes/secure_call"] = function() end,
+	}, {
+		game = {
+			GetService = function()
+				return { Gui = { MemoryMatchGui = {} } }
+			end,
+		},
+		task = { wait = world.Wait, spawn = function() end },
+		debug = {
+			getupvalue = function()
+				return game_now
+			end,
+		},
+		getconnections = function()
+			clicks += 1
+			game_now.Chances = 0
+			return {}
+		end,
+	})
+	Play()
+	same(clicks, 1, "clicks")
+end)
+
+test("discord updates go on after an error", function(world)
+	local sent, loop = 0, nil
+	world.Load("startup/8.webhook", {
+		["@s/state"] = { Console = console },
+		["@s/core/config"] = new_config({ webhook = true, webhook_interval = 1 }),
+		["@s/core/tasks"] = {
+			Cancel = function() end,
+			Get = function() end,
+			Add = function(name, fn)
+				loop = if name == "webhook" then fn else loop
+			end,
+		},
+		["@s/listeners/events/item_packs"] = function() end,
+		["@s/features/webhook"] = function()
+			sent += 1
+			if sent == 1 then
+				error("no stats")
+			elseif sent == 3 then
+				coroutine.yield()
+			end
+		end,
+	})
+	coroutine.wrap(pcall)(loop)
+	same(sent, 3, "updates")
+end)
+
+test("the menu is only searched once for a label", function(world)
+	local searches = 0
+	local label = { Text = "Toys", Parent = true }
+	function label.IsA()
+		return true
+	end
+	local item = { ID = "toys", Title = "Toys", Target = {} }
+	function item.Target.GetDescendants()
+		searches += 1
+		return { label }
+	end
+	function item.Target.IsAncestorOf()
+		return true
+	end
+	label.IsDescendantOf = function()
+		return true
+	end
+	local Mark = world.Load("library/managed", {})
+	for _ = 1, 5 do
+		Mark({ item }, { toys = true }, true)
+	end
+	same(label.Text, "Toys (autopilot)")
+	same(searches, 1, "searches")
+	Mark({ item }, {}, true)
+	same(label.Text, "Toys")
+end)
+
+test("a token behind a fence is left alone for a while", function(world)
+	local Loot = world.Load("features/loot_token", {})
+	local honey = { Bucket1 = { [1] = true }, End = 100 }
+	Loot.Stuck(honey, 1, 10)
+	same(Loot.CanReach(honey, 10.1, 1, 50), false, "reachable right after it")
+	same(Loot.CanReach(honey, 20, 1, 50), true, "reachable later")
+	local item = { Bucket1 = { [1] = true }, End = 100, Item = true }
+	Loot.Stuck(item, 1, 10)
+	same(item.Tries, 1, "tries of an item")
+end)
+
+test("the sprinklers are searched once after a walk", function(world)
+	local searches = 0
+	local gadgets = {
+		GetChildren = function()
+			searches += 1
+			return {
+				{
+					Name = "Basic Sprinkler",
+					IsA = function()
+						return true
+					end,
+					GetPivot = function()
+						return { Position = Vector3.zero }
+					end,
+				},
+			}
+		end,
+	}
+	local Check = world.Load("features/sprinkler_check", { ["@s/state"] = {} }, {
+		workspace = {
+			FindFirstChild = function()
+				return gadgets
+			end,
+		},
+	})
+	Check.Arrived()
+	for _ = 1, 20 do
+		same(Check.Missing("Basic Sprinkler", { Vector3.zero }), false, "missing")
+	end
+	same(searches, 1, "searches")
+end)
+
+test("a sprinkler spot that can't be reached doesn't stop the farming", function(world)
+	local Manager = new_manager()
+	local walks = 0
+	world.Load("tasks/farm/sprinklers", {
+		["@s/core/manager"] = Manager,
+		["@s/core/config"] = new_config({ follow = "None" }),
+		["@s/state"] = { FieldName = "Clover Field", FieldPosition = Vector3.zero, Root = {}, Humanoid = {} },
+		["@s/remotes"] = {
+			Event = { PlayerActivesCommand = function() end },
+			Cache = function()
+				return { EquippedSprinkler = "Silver Soakers" }
+			end,
+		},
+		["@s/movement/walk"] = {
+			Jump = function() end,
+			WaitUntilLanded = function()
+				return true
+			end,
+		},
+		["@s/movement"] = {
+			FarmParticle = function(pos)
+				walks += 1
+				return pos.X < 0
+			end,
+		},
+		["@s/features/sprinkler_check"] = {
+			Missing = function()
+				return true
+			end,
+			Find = function()
+				return false
+			end,
+			Placed = function() end,
+		},
+	})
+	local farmed = 0
+	for _ = 1, 20 do
+		farmed += if Manager.Tasks.sprinklers({}) then 1 else 0
+		world.Wait()
+	end
+	assert(farmed >= 10, `only {farmed} of 20 passes got to farm after {walks} walks`)
+end)
+
+local function new_bee_fight(world, where)
+	local Manager = new_manager()
+	local bee = {}
+	local root = {
+		Position = Vector3.zero,
+		IsA = function()
+			return true
+		end,
+	}
+	bee.Parent = true
+	bee.Name = "Vicious Bee (Lvl 5)"
+	bee.FindFirstChild = function(_, name)
+		return if name == "HumanoidRootPart" then root else nil
+	end
+	local wake
+	local Combat = world.Load("features/combat", {
+		["@s/core/manager"] = Manager,
+		["@s/core/config"] = new_config({ autofarm = true, vicious = true }),
+		["@s/state"] = {
+			Active = true,
+			Humanoid = { Health = 100 },
+			Root = root,
+			Context = {},
+			Console = console,
+			Task1 = { Priority = 50 },
+		},
+		["@s/core/listeners"] = { Add = function() end },
+		["@s/movement/field"] = {
+			FieldNames = { ["Clover Field"] = true },
+			Set = function() end,
+			Find = function()
+				return where.Field
+			end,
+		},
+		["@s/remotes"] = {
+			Events = {
+				ReceiveAlert = { OnClientEvent = { Connect = function() end } },
+				ServerMonsterEvent = { OnClientEvent = { Connect = function() end } },
+			},
+		},
+	}, { workspace = { Monsters = true } })
+	Manager.EnabledTasks.vicious = true
+	Manager.Priorities.vicious = 1
+	Combat.FieldTask("vicious", "vicious", {
+		Name = "Vicious Bee",
+		Select = function()
+			return bee
+		end,
+		Wake = function()
+			wake = true
+			return true
+		end,
+	})
+	return Manager, function()
+		return wake
+	end
+end
+
+test("farming goes on while a Vicious Bee is between two fields", function(world)
+	local Manager = new_bee_fight(world, { Field = nil })
+	same(Manager.Tasks.vicious({}), true, "goes on to the next task")
+end)
+
+local function new_progression(world, account)
+	local Manager = new_manager()
+	local bought = {}
+	local state = {
+		Printer = account.Printer,
+		Claimer = account.Claimer,
+		Jelly = 0,
+		Offers = {},
+		Funds = {},
+		Goal = account.Goal,
+		Discovering = account.Discovering,
+	}
+	local function falsy()
+		return false
+	end
+	local prices = account.Tickets or {}
+	local used = {}
+	local claimer = { Name = "Vicious Bee Claimer" }
+	function claimer.FindFirstChild()
+		return {
+			Position = Vector3.zero,
+			IsA = function()
+				return true
+			end,
+		}
+	end
+	world.Load("tasks/main/progression", {
+		["@s/core/manager"] = Manager,
+		["@s/core/config"] = new_config({ autopilot = true }),
+		["@s/state"] = { Context = {}, Console = console },
+		["@s/remotes"] = {
+			Cache = function()
+				return {
+					Honeycomb = {},
+					Eggs = account.Eggs,
+					Totals = {},
+					UnlockedCells = 25,
+					SystemTimes = account.Times or {},
+				}
+			end,
+			RefreshCache = function()
+				return { Eggs = account.Eggs, Totals = {} }
+			end,
+			Button = function(_, look)
+				if look then
+					return "text", if account.Owned then "Red" else nil
+				end
+				table.insert(used, "claimer")
+				account.Eggs.ViciousBee = 1
+				return nil
+			end,
+		},
+		["@s/features/quests"] = { State = { List = {} } },
+		["@s/features/autopilot"] = {
+			State = state,
+			Refresh = falsy,
+			Reset = falsy,
+			UseBoost = falsy,
+			IsSkipped = falsy,
+			NeedsTypes = falsy,
+			GetFutures = function()
+				return account.Futures or {}
+			end,
+			GetBoostCrafts = function() end,
+			GetSpareItems = function()
+				return account.Eggs
+			end,
+			Fail = falsy,
+			Skip = falsy,
+		},
+		["@s/movement"] = {
+			Move = function()
+				return true
+			end,
+		},
+		["@s/features/autopilot/plan"] = {
+			SupportGear = {},
+			HasMaterials = falsy,
+		},
+		["@s/features/autopilot/limits"] = {
+			GetEggs = function(data)
+				return data.Eggs
+			end,
+		},
+		["@s/features/autopilot/report"] = { Dry = falsy, Start = falsy, Event = falsy },
+		["@s/features/autopilot/rates"] = {
+			Start = falsy,
+			GetIncome = function()
+				return account.Income or 0
+			end,
+		},
+		["@s/features/autopilot/amulets"] = {
+			IsGenerator = falsy,
+			GetReroll = function() end,
+			HasMoon = falsy,
+		},
+		["@s/features/autopilot/blender"] = {
+			Run = function()
+				return true
+			end,
+		},
+		["@s/features/autopilot/watchdog"] = falsy,
+		["@s/features/autopilot/shop"] = {
+			Find = function(name)
+				return if name == "RoyalJelly" or name == "Basic" or prices[name] then name else nil
+			end,
+			CanReach = function()
+				return true
+			end,
+			CanBuy = function()
+				return true
+			end,
+			GetHoney = function()
+				return account.Honey
+			end,
+			GetCost = function(item, _, amount)
+				if prices[item] then
+					return 0, { { Type = "Ticket", Amount = prices[item] * amount } }
+				end
+				return amount * (if item == "Basic" then 1e7 else 1e6), {}
+			end,
+			Buy = function(item, amount)
+				bought[item] = (bought[item] or 0) + amount
+				return true
+			end,
+		},
+	}, {
+		workspace = {
+			Toys = {
+				FindFirstChild = function(_, name)
+					return if name == claimer.Name then claimer else nil
+				end,
+			},
+			GetServerTimeNow = function()
+				return 1e6
+			end,
+		},
+	})
+	Manager.Tasks.progression({})
+	return bought, used
+end
+
+test("jelly for new gifted types leaves the goal its honey", function(world)
+	local goal = { Name = "Belt", Honey = 3e9, Total = 3e9, Needs = { Raw = {}, Crafts = {} } }
+	local bought = new_progression(world, { Honey = 3.5e9, Eggs = {}, Goal = goal, Discovering = true })
+	assert((bought.RoyalJelly or 0) > 0, "nothing was bought")
+	assert(bought.RoyalJelly * 1e6 <= 0.5e9, `{bought.RoyalJelly} jelly was bought, 500 can be paid`)
+end)
+
+test("tickets that the goal saves for aren't spent on later gear", function(world)
+	local function offer(raw)
+		return { Name = "x", Honey = 1e12, Total = 1e12, Needs = { Raw = raw, Crafts = {} } }
+	end
+	local bought = new_progression(world, {
+		Honey = 0,
+		Eggs = { Ticket = 20 },
+		Tickets = { MagicBean = 5, Gumdrops = 0.1 },
+		Goal = offer({ MagicBean = 5 }),
+		Futures = { offer({ Gumdrops = 150 }) },
+	})
+	same(bought.Gumdrops, nil, "gumdrops")
+end)
+
+local function new_hive(world, account)
+	local Manager = new_manager()
+	local rolled
+	local bee = { Type = "Rad", Rarity = "Rare", Level = 1, X = 1, Y = 1, Mutations = {} }
+	local function nothing() end
+	world.Load("tasks/main/autopilot_hive", {
+		["@s/core/manager"] = Manager,
+		["@s/core/config"] = new_config({ autopilot_gift = true, autopilot_jelly = true }),
+		["@s/state"] = { Context = {}, Console = console },
+		["@s/remotes"] = {
+			Cache = function()
+				return { Eggs = { RoyalJelly = account.Jelly }, UnlockedCells = 1 }
+			end,
+			RefreshCache = nothing,
+			StatTools = { GetDiscoveredGiftedTypesCount = nothing },
+			GetBeeRarities = nothing,
+		},
+		["@s/features/autopilot"] = {
+			State = { Jelly = account.Bought, Rolling = account.Rolling, Discover = {} },
+			IsSkipped = nothing,
+			NeedsTypes = nothing,
+			NeedsPassive = nothing,
+			HasMask = nothing,
+			GetSpareMode = nothing,
+			Refresh = nothing,
+			Fail = nothing,
+			GetSpareItems = function()
+				return { RoyalJelly = account.Jelly }
+			end,
+		},
+		["@s/features/autopilot/limits"] = {
+			GetEggs = function(data)
+				return data.Eggs
+			end,
+		},
+		["@s/features/autopilot/plan"] = {
+			SetPhase = nothing,
+			WantsStingerBee = nothing,
+			GetPhase = nothing,
+			GetEmptySlot = nothing,
+			GetFiller = nothing,
+			GetSpareBees = function()
+				return if account.Gift then {} else { bee }
+			end,
+			GetMissingGifted = nothing,
+			GetGiftOrder = function()
+				return {}
+			end,
+			GetJellyTargets = function()
+				return {}, 0
+			end,
+			GetGiftedTargets = function()
+				return if account.Gift then { "Cool" } else {}, 100
+			end,
+			GetGiftedSlot = function()
+				return bee
+			end,
+			GetMythicTargets = function()
+				return { "Tadpole" }
+			end,
+			GetDiscoverySlot = nothing,
+			GetMutationTarget = nothing,
+			GetComboSwap = nothing,
+		},
+		["@s/features/autopilot/bees"] = {
+			Get = function()
+				return { bee }
+			end,
+			GetPlannedRarities = nothing,
+			RollToTypes = function(_, _, amount)
+				rolled = amount
+			end,
+		},
+		["@s/features/autopilot/shop"] = {
+			Find = nothing,
+			GetHoney = function()
+				return 0
+			end,
+		},
+		["@s/features/autopilot/report"] = { Dry = nothing, Event = nothing },
+		["@s/features/autopilot/quest_hive"] = { Next = nothing },
+	})
+	Manager.Tasks.autopilot_hive({})
+	return rolled
+end
+
+test("mythic rolls leave the jelly for gear", function(world)
+	same(new_hive(world, { Jelly = 5000, Bought = 3000, Rolling = true }), 2000, "rolled jelly")
+end)
+test("gifted rolls leave the jelly for gear", function(world)
+	same(new_hive(world, { Jelly = 5000, Bought = 3000, Gift = true }), 2000, "rolled jelly")
+end)
+
+test("jelly for a quest stops at a bee the plan wants", function(world)
+	local Manager = new_manager()
+	local used = {}
+	local bee = { Type = "Rad", Rarity = "Rare", X = 1, Y = 1 }
+	local other = { Type = "Rad", Rarity = "Rare", X = 2, Y = 1 }
+	local function nothing() end
+	world.Load("tasks/main/quests_priority", {
+		["@s/core/manager"] = Manager,
+		["@s/core/config"] = new_config({ autopilot = true }),
+		["@s/state"] = { Context = {}, Console = console },
+		["@s/remotes"] = {
+			Cache = function()
+				return { Eggs = { RoyalJelly = 50 } }
+			end,
+			RefreshCache = nothing,
+		},
+		["@s/features/quests"] = {
+			Refresh = nothing,
+			Reset = nothing,
+			State = {
+				Extras = {},
+				Priority = { { Type = "RJ", Title = "Q", Description = "D", Amount = 4, Progress = { 0 } } },
+			},
+		},
+		["@s/features/autopilot/report"] = { Dry = nothing },
+		["@s/features/autopilot/limits"] = {
+			GetEggs = function(data)
+				return data.Eggs
+			end,
+		},
+		["@s/features/autopilot"] = {
+			CanSpendJelly = function()
+				return true
+			end,
+		},
+		["@s/features/autopilot/plan"] = {
+			--Cool is the only one the plan is missing
+			GetSpareBees = function(bees)
+				local spare = {}
+				for _, one in bees do
+					if one.Type ~= "Cool" then
+						table.insert(spare, one)
+					end
+				end
+				return spare
+			end,
+		},
+		["@s/features/autopilot/bees"] = {
+			Get = function()
+				return { bee, other }
+			end,
+			Use = function(x)
+				table.insert(used, x)
+				local slot = if x == 1 then bee else other
+				slot.Type = if x == 1 and #used == 2 then "Cool" else "Rad"
+				return slot
+			end,
+		},
+	})
+	Manager.Tasks.quests_priority({})
+	same(bee.Type, "Cool", "the bee on the first slot")
+	same(#used, 4, "used jelly")
+end)
+
+test("a protected bee keeps its mutation", function(world)
+	local Model = world.Load("features/autopilot/model", {})
+	local Plan = world.Load("features/autopilot/plan", {})
+	Plan.SetTarget({
+		Name = "Test",
+		Final = { Bucko = 1 },
+		Growth = { Bucko = 1 },
+		Combos = {},
+		GrowthCombos = {},
+		Fillers = 0,
+		Slots = 45,
+		SlotsMax = 50,
+		Level = 12,
+		SupportGear = {},
+		Must = {},
+		Skip = {},
+	}, Model.Gear)
+	local bee = { Type = "Bucko", Level = 9, Rarity = "Event", X = 1, Y = 1, Gifted = false, Mutations = {} }
+	bee.Mutations["Gather Amount"] = true
+	Plan.SetPhase({ bee })
+	same(Plan.GetMutationTarget({ bee }), bee, "a bee that isn't protected")
+	bee.Locked = true
+	same(Plan.GetMutationTarget({ bee }), nil, "a protected bee")
+	bee.Mutations = {}
+	same(Plan.GetMutationTarget({ bee }), bee, "a protected bee without one")
+end)
+
+test("presents that were taken don't count as failed tries", function(world)
+	local Manager = new_manager()
+	local eggs = { Present = 6 }
+	local given = 0
+	local offer = { Type = "Options", Options = { { Text = "Give Present to Onett." } } }
+	local platform = {
+		Position = Vector3.zero,
+		IsA = function()
+			return true
+		end,
+	}
+	local npc = { Name = "Onett", Events = {}, Model = {
+		FindFirstChild = function()
+			return platform
+		end,
+	} }
+	local dialog = { Visible = false, TextBox = { Text = "" } }
+	local function nothing() end
+	local question = { Visible = false }
+	world.Services.LocalPlayer =
+		{ PlayerGui = { ScreenGui = { QuestionBox = question }, Camera = { Controllers = {} } } }
+	world.Load("tasks/main/claim_quests", {
+		["@s/core/manager"] = Manager,
+		["@s/core/config"] = new_config({ autopilot = true, quest_claim = {} }),
+		["@s/state"] = { Context = {}, Console = console, Bees = 50 },
+		["@s/movement"] = {
+			Move = function()
+				return true
+			end,
+		},
+		["@s/features/dialog"] = {
+			Gui = dialog,
+			Want = nothing,
+			Run = function()
+				dialog.Visible = false
+				eggs.Present -= 1
+				given += 1
+			end,
+		},
+		["@s/remotes"] = {
+			Cache = function()
+				return { Eggs = eggs }
+			end,
+			RefreshCache = function()
+				return { Eggs = eggs }
+			end,
+			Button = function()
+				dialog.Visible = true
+			end,
+			NPCData = { Onett = npc },
+			ResolveOverrideEvent = function()
+				return offer
+			end,
+		},
+		["@s/features/autopilot/limits"] = { IsPartOff = nothing },
+		["@s/features/autopilot/report"] = { IsDry = nothing, Event = nothing },
+		["@s/features/autopilot/stats"] = { Count = nothing },
+		["@s/features/autopilot/targets"] = {
+			GetActive = function()
+				return { Presents = { "Onett" } }
+			end,
+		},
+	})
+	local stop = world.Now + 900
+	while world.Now < stop do
+		Manager.Tasks.claim_quests({})
+		world.Wait(1)
+	end
+	same(given, 6, "presents")
+end)
+
+test("the printer gets a basic egg every hour", function(world)
+	local rich = { Honey = 1e9, Income = 1e9, Eggs = {}, Printer = true }
+	same(new_progression(world, rich).Basic, 1, "eggs")
+	rich.Times = { StickerPrinter = 1e6 - 600 }
+	same(new_progression(world, rich).Basic, nil, "eggs while it waits")
+	same(
+		new_progression(world, { Honey = 1e9, Income = 1e9, Eggs = { Basic = 2 }, Printer = true }).Basic,
+		nil,
+		"extra eggs"
+	)
+	same(
+		new_progression(world, { Honey = 1e9, Income = 1e8, Eggs = {}, Printer = true }).Basic,
+		nil,
+		"eggs of a slow account"
+	)
+	same(new_progression(world, { Honey = 1e9, Income = 1e9, Eggs = {} }).Basic, nil, "eggs without the printer")
+end)
+
+test("a growing hive claims its Vicious Bee", function(world)
+	local _, used = new_progression(world, { Honey = 0, Eggs = { Stinger = 300 }, Claimer = true })
+	same(#used, 1, "claims")
+	_, used = new_progression(world, { Honey = 0, Eggs = { Stinger = 300 }, Claimer = true, Owned = true })
+	same(#used, 0, "claims with one already")
+	_, used = new_progression(world, { Honey = 0, Eggs = { Stinger = 300 } })
+	same(#used, 0, "claims of a full hive")
+end)
+
+test("a boost fits the color of the hive", function(world)
+	local Plan = world.Load("features/autopilot/plan", {})
+	local function best(items, color)
+		local boost = Plan.GetBoost(items, 1e12, false, function()
+			return true
+		end, color)
+		return boost and boost.Item
+	end
+	same(best({ BlueExtract = 20 }, "Blue"), "BlueExtract")
+	same(best({ BlueExtract = 20 }, "Red"), nil, "blue extract on red")
+	same(best({ RedExtract = 20 }, "Red"), "RedExtract")
+	same(best({ TropicalDrink = 20 }, "White"), "TropicalDrink")
+	same(best({ TropicalDrink = 20 }, "Blue"), nil, "tropical drink on blue")
+	same(best({ TropicalDrink = 2 }, "White"), nil, "a drink that quests need")
+	for _, item in Plan.GetBoostCrafts(1e12, "Red") do
+		assert(item.Type ~= "BlueExtract", "a red hive crafts blue extract")
+	end
+end)
+
+test("a ticket converter has to earn more than its ticket", function(world)
+	local Plan = world.Load("features/autopilot/plan", {})
+	same(Plan.IsConverterWorth(1, 1e9, 500), false, "one billion an hour")
+	same(Plan.IsConverterWorth(1, 20e9, 500), true, "twenty billion an hour")
+	same(Plan.IsConverterWorth(5, 20e9, 500), false, "five tickets")
+end)
+
+local function new_toys(world, button)
+	return world.Load("features/toys", {
+		["@s/state"] = { Bees = 50, Context = {}, Console = console },
+		["@s/remotes"] = { Button = button },
+	})
+end
+test("a gift box is opened once it's ready", function(world)
+	local data = { Eggs = {}, ToyTimes = {}, Totals = {} }
+	local color = "Red"
+	local Toys = new_toys(world, function()
+		return "text", color
+	end)
+	local box = { FindFirstChild = function() end }
+	assert(Toys.IsGiftBox("Pectin Gift Box") and not Toys.IsGiftBox("Stockings"), "wrong toys are gift boxes")
+	assert(Toys.GetCooldown("Pectin Gift Box", box, data) >= 300, "it isn't ready yet")
+	color = nil
+	same(Toys.GetCooldown("Pectin Gift Box", box, data), 0, "cooldown")
+end)
+
+local function read_quest(world, task_info, npc, done)
+	local config = setmetatable({ autopilot = true }, {
+		__index = function()
+			return true
+		end,
+	})
+	local Quests = world.Load("features/quests", {
+		["@s/core/config"] = { State = config, Values = config },
+		["@s/movement/field"] = { FieldNames = {} },
+		["@s/features/quest_extras"] = function() end,
+		["@s/remotes"] = {
+			Cache = function()
+				return { Quests = { Active = { { Name = "Q" } } } }
+			end,
+			QuestData = { Q = { Name = "Q", NPC = npc or "Black Bear", Tasks = { task_info } } },
+			QuestProgress = function()
+				return { { if done then 1 else 0 } }
+			end,
+		},
+	})
+	Quests.Refresh()
+	return Quests.State
+end
+test("quest tasks that nothing does are shown", function(world)
+	local quests =
+		read_quest(world, { Type = "Use Items", Item = "Gumdrops", Amount = 9, Description = "Use 9 Gumdrops." })
+	same(#quests.Stuck, 1, "gumdrops")
+	quests = read_quest(world, { Type = "Use Items", Item = "Treat", Amount = 9, Description = "Feed 9 Treats." })
+	same(#quests.Stuck, 0, "treats")
+	same(#quests.Priority, 1, "treats to feed")
+	quests = read_quest(world, { Type = "Feed Treats", Amount = 1, Description = "Feed any Treat." })
+	same(quests.Priority[1] and quests.Priority[1].Item, "Treat", "any treat")
+	local goo = { Type = "Collect Pollen", Amount = 9, Description = "x" }
+	same(#read_quest(world, goo, "Gummy Bear", true).Stuck, 1, "a finished quest of Gummy Bear")
+	same(#read_quest(world, goo, "Black Bear", true).Stuck, 0, "a finished quest of Black Bear")
+end)
+
+if failed > 0 then
+	print(`{failed} failed`)
+	process.exit(1)
+end

@@ -36,6 +36,8 @@ const function Missing(name: string, positions: { Vector3 }): boolean
 	if arrived or now - checked_at >= CHECK_SECONDS then
 		checked_at = now
 		last_found = Find(name, positions)
+		--one look is enough after a walk, without an answer from the game the walk itself counts
+		arrived = arrived and not works
 	end
 	return if works then not last_found else arrived
 end

@@ -30,7 +30,13 @@ const function is_ready(boost: Plan.PlanBoost): boolean
 end
 
 --- Uses one item. `spare` is what no goal needs, `income` the honey per hour. Returns true when something was used.
-const function Use(field: string?, is_boosted: boolean, spare: { [string]: number? }, income: number): boolean
+const function Use(
+	field: string?,
+	is_boosted: boolean,
+	spare: { [string]: number? },
+	income: number,
+	color: string?
+): boolean
 	if Health.IsDisabled("boosts") then
 		return false
 	end
@@ -42,7 +48,7 @@ const function Use(field: string?, is_boosted: boolean, spare: { [string]: numbe
 
 	const boost = Plan.GetBoost(spare, income, is_boosted, function(boost)
 		return (fails[boost.Item] or 0) < MAX_FAILS and is_ready(boost)
-	end)
+	end, color)
 	if not boost or Report.Dry(`use {boost.Name}`, "use", boost.Name, "in", field) then
 		return false
 	end

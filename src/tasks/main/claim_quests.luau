@@ -175,6 +175,8 @@ const function check_present()
 	while true do
 		const data = Remotes.RefreshCache()
 		if (data.Eggs.Present or 0) < last.Before then
+			--only tries that didn't work count
+			last_try, tries = "", 0
 			Stats.Count("Presents", last.Name)
 			Stats.Present = `{last.Name} took one`
 			Report.Event("Gave a present to", last.Name)

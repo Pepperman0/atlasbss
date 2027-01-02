@@ -18,7 +18,14 @@ const function refresh(initial_delay: number)
 			task.wait(initial_delay)
 
 			while true do
-				SendWebhook()
+				--one that breaks must not end all the ones after it
+				const ok, err = pcall(function()
+					SendWebhook()
+				end)
+				const console = State.Console
+				if not ok and console then
+					console.Warn("The webhook couldn't be sent:", err)
+				end
 				task.wait(StateConfig.webhook_interval * 60)
 			end
 		end)

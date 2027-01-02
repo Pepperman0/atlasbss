@@ -136,6 +136,15 @@ return UI.Tab("Autopilot", "rbxassetid://10723407389", {
 			UI.Switch("Use Boosts", "autopilot_boost", true, {
 				Tooltip = "Uses spare glitter, dice, extracts and potions when they make more honey than they're worth.",
 			}),
+			UI.Switch("Use Ticket Converters", "autopilot_converters", true, {
+				Tooltip = "Empties a full bag with spare tickets, once the time it saves makes more honey than a ticket is worth.",
+			}),
+			UI.Switch("Print Stickers", "autopilot_printer", true, {
+				Tooltip = "Buys a basic egg for the Sticker Printer every hour, once it costs less than 5% of an hour of honey.",
+			}),
+			UI.Switch("Play Runes", "autopilot_runes", true, {
+				Tooltip = "Activates runes that fit your hive combos and plays what they start. Stops once farming makes more than 150m an hour, quests still get them.",
+			}),
 			UI.Switch("Learn The Best Fields", "autopilot_learn", true, {
 				Tooltip = "Tries every honey and material field for half an hour, then uses what really gave the most.",
 			}),

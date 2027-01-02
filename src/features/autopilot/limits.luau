@@ -83,9 +83,23 @@ const function IsOff(name: string): boolean
 	return string.find(name, "Amulet Generator", 1, true) ~= nil and IsPartOff("Star Amulets")
 end
 
-const MULTIPLIERS: { [string]: number? } = { k = 1e3, m = 1e6, b = 1e9, t = 1e12, qd = 1e15 }
+const MULTIPLIERS: { [string]: number? } = {
+	k = 1e3,
+	thousand = 1e3,
+	m = 1e6,
+	mil = 1e6,
+	million = 1e6,
+	b = 1e9,
+	bn = 1e9,
+	bil = 1e9,
+	billion = 1e9,
+	t = 1e12,
+	tn = 1e12,
+	trillion = 1e12,
+	qd = 1e15,
+}
 
---- 500m, 1.5b or a plain number
+--- 500m, 1.5 billion or a plain number
 const function ParseNumber(text: unknown): number
 	if type(text) == "number" then
 		return math.max(0, text)
@@ -94,6 +108,10 @@ const function ParseNumber(text: unknown): number
 	end
 
 	const clean = string.lower((string.gsub(text, "[%s,_]", "")))
+	const plain = tonumber(clean)
+	if plain and plain == plain then
+		return math.max(0, plain)
+	end
 	const number, suffix = string.match(clean, "^(%d*%.?%d+)(%a*)$")
 	const value = tonumber(number or "")
 	const multiplier = if suffix == "" then 1 else MULTIPLIERS[suffix or "?"]
