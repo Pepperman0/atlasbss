@@ -1725,6 +1725,65 @@ test("an account without bees doesn't stand at the hive converting", function(wo
 	same(presses, 1, "presses with a bee")
 end)
 
+--- A hive for the planner, `types` says how many of each
+local function plan_bees(types: { [string]: number }, level: number, rarities: { [string]: string })
+	local bees = {}
+	for name, amount in types do
+		for _ = 1, amount do
+			local i = #bees
+			table.insert(bees, {
+				X = i % 5 + 1,
+				Y = i // 5 + 1,
+				Type = name,
+				Level = level,
+				Rarity = rarities[name] or "Rare",
+				Gifted = false,
+				Mutations = {},
+				Beequip = false,
+			})
+		end
+	end
+	return bees
+end
+
+test("a red hive stays red when it gets a new slot", function(world)
+	local bees = plan_bees({ Bubble = 47 }, 18, {})
+	local config = new_config({
+		autopilot_target = "Red Main",
+		autopilot_convert = true,
+		autopilot_star_field = {},
+	})
+	local Plan = world.Load("features/autopilot/plan", {})
+	local Targets = world.Load("features/autopilot/targets", {})
+	local Autopilot = world.Load("features/autopilot", {
+		["@s/core/config"] = config,
+		["@s/features/autopilot/plan"] = Plan,
+		["@s/features/autopilot/targets"] = Targets,
+		["@s/features/autopilot/model"] = { Gear = {} },
+		["@s/features/autopilot/bees"] = {
+			Get = function()
+				return bees
+			end,
+		},
+		["@s/features/autopilot/shop"] = {
+			Find = function(name)
+				return { Name = name }
+			end,
+			Owns = function()
+				return true
+			end,
+		},
+		["@s/features/wind_shrine"] = { Planned = {} },
+	})
+	Autopilot.Reset()
+	same(Autopilot.GetTarget().Color, "Red", "color with 47 bees at level 18")
+
+	--a new slot always starts with a level 1 bee, and a red hive has three more slots than a blue one
+	table.insert(bees, plan_bees({ Bubble = 1 }, 1, {})[1])
+	Autopilot.Reset()
+	same(Autopilot.GetTarget().Color, "Red", "color after the first egg in a new slot")
+end)
+
 if failed > 0 then
 	print(`{failed} failed`)
 	process.exit(1)

@@ -201,6 +201,24 @@ const function get_level(bees: { Plan.PlanBee }): number
 	return if #bees > 0 then total / #bees else 0
 end
 
+--- Average of the `count` strongest bees
+const function get_top_level(bees: { Plan.PlanBee }, count: number): number
+	const levels: { number } = {}
+	for _, bee in bees do
+		table.insert(levels, bee.Level)
+	end
+	table.sort(levels, function(a: number, b: number)
+		return a > b
+	end)
+
+	count = math.min(count, #levels)
+	local total = 0
+	for i = 1, count do
+		total += levels[i]
+	end
+	return if count > 0 then total / count else 0
+end
+
 --- The target that is worked on right now, red and white ones start out as a blue hive
 const function GetTarget(): Targets.Target
 	return Targets.GetActive(StateConfig.autopilot_target)
@@ -229,7 +247,9 @@ const function CanSwitch(data: Types.ClientStatCache, bees: { Plan.PlanBee }): b
 			return false
 		end
 	end
-	return get_level(bees) >= via.Level
+	--only as many bees as the blue hive has. The new hive has more slots, and the level 1 bee in the first new one would
+	--turn everything back to blue until it's leveled.
+	return get_top_level(bees, Targets.Get(via.Name).Slots) >= via.Level
 end
 
 --- Fields where the guiding star should land, nil for every other target. It only lands in one of the five fields this
