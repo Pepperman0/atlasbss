@@ -3990,7 +3990,7 @@ Tween08 = TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 	LayoutTween = TweenInfo.new(0.08, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
 }
 end a.ab=function()local ab=a.cache.ab if not ab then ab={c=aa()}a.cache.ab=ab end return ab.c end end do local function aa()
-const ab = "https://raw.githubusercontent.com/Pepperman0/atlasbss/autopilot-12/release/autopilot.luau"
+const ab = "https://raw.githubusercontent.com/Pepperman0/atlasbss/autopilot/release/autopilot.luau"
 
 const function ac(ad, ae)
 if ad == "script.lua" then
