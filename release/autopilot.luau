@@ -52,7 +52,7 @@ TeleportService = (c"TeleportService"),
 	ExperienceService = (c"ExperienceService"),
 }
 end a.a=function()local c=a.cache.a if not c then c={c=b()}a.cache.a=c end return c.c end end do local function b()
-return "Atlas Autopilot #20"
+return "Atlas Autopilot #21"
 end a.b=function()local c=a.cache.b if not c then c={c=b()}a.cache.b=c end return c.c end end do local function b()
 
 const c = a.b()
@@ -40996,7 +40996,7 @@ return {
 end a.av=function()local ab=a.cache.av if not ab then ab={c=aa()}a.cache.av=ab end return ab.c end end do local function aa()
 const ab = a.c()
 
-const ac = "https://raw.githubusercontent.com/Pepperman0/atlasbss/autopilot/release/autopilot.luau"
+const ac = "https://raw.githubusercontent.com/Pepperman0/atlasbss-autopilot/autopilot/release/autopilot.luau"
 
 const function ad(ae, af)
 if ae == "script.lua" then
@@ -49738,7 +49738,7 @@ const at = math.max(ah, math.ceil(as.Y) + 2)
 				ap = at
 				an.Size = UDim2.new(1, 0, 0, at)
 				if am then
-					am(at)
+					am(an, at)
 				end
 			end
 		end
@@ -52351,8 +52351,10 @@ return function(ai)
 	const function aj()
 		const ak = af.autopilot and not af.autopilot_all_tabs
 		for al, am in ai.Tabs do
-			if am then
-				am.Button.Visible = not ak or ah[am.Button.TextLabel.Text] == true
+
+const an = if am then am.Button:FindFirstChild"TextLabel"else nil
+			if am and an and an:IsA"TextLabel"then
+				am.Button.Visible = not ak or ah[an.Text] == true
 			end
 		end
 	end
@@ -52360,21 +52362,25 @@ return function(ai)
 ac.UI = ai
 	ae.Subscribe("autopilot", aj)
 	ae.Subscribe("autopilot_all_tabs", aj)
-	aj()
 
-const function ak(al)
-		ai.SetTitle(if type(al) == "string" then al else nil)
+const ak, al = pcall(aj)
+	if not ak then
+		warn("Failed to hide tabs:", al)
 	end
 
-ag("window_title", ak)
-	ak(af.window_title)
-
-const function al(am)
-		ai.SetMobileToggle(am == true)
+const function am(an)
+		ai.SetTitle(if type(an) == "string" then an else nil)
 	end
 
-ag("mobile_toggle", al)
-	al(af.mobile_toggle)
+ag("window_title", am)
+	am(af.window_title)
+
+const function an(ao)
+		ai.SetMobileToggle(ao == true)
+	end
+
+ag("mobile_toggle", an)
+	an(af.mobile_toggle)
 
 if af.mobile_toggle and af.start_minimized then
 		ai.Main.Visible = false
@@ -56379,10 +56385,7 @@ local aK
 local aL = false
 
 if aI.Kind == "label" then
-					local aM
-aM = ai(aF.Box, aI.Text, aI.ID, aI.Options, function(aO)
-						aF.SetChildHeight(aM, aO)
-					end)
+					ai(aF.Box, aI.Text, aI.ID, aI.Options, aF.SetChildHeight)
 					continue
 				elseif aI.Kind == "space" then
 					ah(aF.Box, aI.Height)
