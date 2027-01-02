@@ -53847,32 +53847,6 @@ const R = math.max(M.Fillers, M.Slots - Q)
 	return math.max(0, M.Fillers - S), P + math.max(0, R - S)
 end
 
-ab.HasRoomForOthers=function(K)
-const L, M = o, p
-	if not L or not M then
-		return true
-	end
-
-local N = L.Fillers
-	for O, P in L.Final do
-		N += if O ~= M then P or 0 else 0
-	end
-
-const O = v(K)
-	local P = 0
-	for Q, R in K do
-		if R.Rarity == "Mythic" and R.Type ~= M then
-			const S = L.Final[R.Type] or 0
-			if S == 0 then
-				P += 1
-			elseif O[R.Type] > S then
-				P += 1 - S / O[R.Type]
-			end
-		end
-	end
-	return P + 1 <= L.SlotsMax - N
-end
-
 const K = 5
 
 ab.SetPhase=function(L)
@@ -56150,6 +56124,7 @@ end)
 		not ay
 		or az.BEE_TYPE_SETTING ~= "RollToBeeType"
 		or az.STOP_RARITY_SETTING ~= "RollToBeeTypeStopRarity"
+		or az.IGNORE_HIGHER_SETTING ~= "RollToBeeTypeIgnoreHigher"
 	then
 		for aA, b in { "roll_mythic", "roll_gifted" } do
 			if not ap[b] then
@@ -59154,12 +59129,10 @@ const aP = aj.GetMythicTargets(aK, ai.GetPlannedRarities())
 const aR = ae.Console
 aR.Status(nil, "Rolling", aO, "royal jelly for", aQ)
 
-const aS = aj.GetMissingMythics(aK, ai.GetPlannedRarities())
-	const aT = #aL <= aS + 1 or not aj.HasRoomForOthers(aK)
-	const aU = ai.RollToTypes(aN, aP, aO, false, false, aT)
-	if aU and table.find(aP, aU.Type) then
+const aS = ai.RollToTypes(aN, aP, aO, false, false, true)
+	if aS and table.find(aP, aS.Type) then
 		al.Succeed"roll_mythic"
-am.Event(aN.Type, "Bee became a", `{if aU.Gifted then "gifted " else ""}{aU.Type} Bee`)
+am.Event(aN.Type, "Bee became a", `{if aS.Gifted then "gifted " else ""}{aS.Type} Bee`)
 	elseif not af.Cancelled and aB(ag.Cache(), "RoyalJelly") >= aO then
 		aR.Error"Auto-Jelly didn't start"
 ah.Fail"roll_mythic"
