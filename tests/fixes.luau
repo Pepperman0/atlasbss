@@ -1026,6 +1026,83 @@ test("nobody walks through a closed bee gate", function(world)
 	same(crosses({ Bees = 10 }), true, "walking through it with 10 bees")
 end)
 
+test("jump shortcuts don't go through a closed gate", function(world)
+	local Map, points = new_map(world, { Types = 0, Bees = 40 })
+	local from, to = 334, 166
+	local middle = points[from]:Lerp(points[to], 0.5)
+	local Closed = new_map(world, { Types = 0, Bees = 9, Door = middle })
+	--jumps are off at the first search, and turned on later
+	Closed.GetPath(from, to, false, false)
+	local path = Closed.GetPath(from, to, false, true)
+	local jumped = false
+	for _, point in path or {} do
+		jumped = jumped or point.Label == "Jump1" and point.Position == points[to]
+	end
+	same(jumped, false, "jumping through it")
+end)
+
+test("hidden stickers in locked places are left alone", function(world)
+	local function sticker(id, x)
+		return {
+			ID = id,
+			Type = `Sticker {id}`,
+			Part = {
+				Position = Vector3.new(x, 0, 0),
+				Parent = true,
+				ClickDetector = { MaxActivationDistance = 50, MouseClick = {} },
+				IsDescendantOf = function()
+					return true
+				end,
+			},
+		}
+	end
+	--the nearer one is behind a gate
+	local locked, open = sticker(1, 100), sticker(2, 300)
+	local State = { Root = { Position = Vector3.new(0, 0, 0) }, Context = {}, Console = console }
+	local manager = new_manager()
+	local went = {}
+	local looking_for
+	world.Load("tasks/main/hidden_stickers", {
+		["@s/core/manager"] = manager,
+		["@s/state"] = State,
+		["@s/core/config"] = new_config({ hidden_stickers = true }),
+		["@s/remotes"] = { HiddenStickers = { locked, open }, SecureCall = function() end },
+		["@s/movement"] = {
+			Move = function(pos)
+				table.insert(went, pos.X)
+				State.Root.Position = pos
+				return true
+			end,
+		},
+		["@s/movement/pathfinding"] = {
+			GetPath = function(_, goal)
+				return if goal.X == 100 then nil else {}
+			end,
+			IsLocked = function(_, goal)
+				return goal.X == 100
+			end,
+		},
+		["@s/movement/pathfinding/find_nodes"] = {
+			--the point next to a sticker is right at it
+			Find = function(_, pos)
+				looking_for = pos
+				return 1, 2
+			end,
+		},
+		["@s/movement/pathfinding/mesh_data/waypoints"] = setmetatable({}, {
+			__index = function()
+				return looking_for
+			end,
+		}),
+	}, {
+		getconnections = function()
+			return {}
+		end,
+	})
+	manager.Tasks.hidden_stickers({ Cancelled = false })
+	same(went[1], 300, "the place that was walked to")
+end)
+
 test("an account with one bee walks everywhere", function(world)
 	--where the cannon lands for the fields without a gate, and Brown Bear
 	local places = { ["Blue Flower Field"] = 326, ["Clover Field"] = 685, ["Brown Bear"] = 777 }

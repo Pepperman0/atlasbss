@@ -5,6 +5,7 @@ const Remotes = require("@s/remotes")
 const Waypoints: Types.Waypoints = require("@s/movement/pathfinding/mesh_data/waypoints")
 const Connections = require("@s/movement/pathfinding/mesh_data/connections") :: Types.Connections
 const CannonLinks = require("@s/movement/pathfinding/mesh_data/cannonlinks") :: Types.Connections
+const JumpLinks = require("@s/movement/pathfinding/mesh_data/jumplinks") :: Types.Connections
 
 --every other shortcut is a place that the red cannon shoots to
 const RED_CANNON = "Red Cannon"
@@ -68,23 +69,6 @@ const function crosses(a: Vector3, b: Vector3, half: Vector3): boolean
 	return true
 end
 
---- Length of the longest connection of every point, so that most of them can be skipped
-const function get_reach(): { [number]: number }
-	const reach: { [number]: number } = {}
-	for from, edges in Connections do
-		const point = Waypoints[from]
-		local most = 0
-		for to in edges do
-			const target = Waypoints[to]
-			if point and target then
-				most = math.max(most, (target - point).Magnitude)
-			end
-		end
-		reach[from] = most
-	end
-	return reach
-end
-
 local gates: { Gate }?
 
 --- Every gate with the connections that go through its door. The map never changes, so one search is enough.
@@ -92,8 +76,29 @@ const function get_gates(): { Gate }
 	if gates then
 		return gates
 	end
+
+	--jumps are only in the mesh while they're turned on, which can change later
+	const links: { Link } = {}
+	for _, mesh in { Connections, JumpLinks } do
+		for from, edges in mesh do
+			const shortcuts = CannonLinks[from]
+			for to in edges do
+				--cannons fly over gates
+				if not (shortcuts and shortcuts[to]) and Waypoints[from] and Waypoints[to] then
+					table.insert(links, { From = from, To = to })
+				end
+			end
+		end
+	end
+
+	--the longest one of every point, so that most of them can be skipped
+	const reach: { [number]: number } = {}
+	for _, link in links do
+		const length = (Waypoints[link.To] - Waypoints[link.From]).Magnitude
+		reach[link.From] = math.max(reach[link.From] or 0, length)
+	end
+
 	const list: { Gate } = {}
-	const reach = get_reach()
 	const folder = workspace:FindFirstChild("Gates")
 	for _, model in if folder then folder:GetChildren() else {} do
 		const door, requirements = model:FindFirstChild("Door"), model:FindFirstChild("Requirements")
@@ -104,27 +109,18 @@ const function get_gates(): { Gate }
 		const half = door.Size * 0.5 + DOOR_MARGIN
 		const radius = half.Magnitude
 		const frame, center = door.CFrame, door.Position
-		const links: { Link } = {}
-		for from, edges in Connections do
-			const point = Waypoints[from]
-			if not point or (point - center).Magnitude > radius + reach[from] then
+		const through: { Link } = {}
+		for _, link in links do
+			const start = Waypoints[link.From]
+			if (start - center).Magnitude > radius + reach[link.From] then
 				continue
 			end
-			const start = frame:PointToObjectSpace(point)
-			const shortcuts = CannonLinks[from]
-			for to in edges do
-				--those fly over it
-				if shortcuts and shortcuts[to] then
-					continue
-				end
-				const target = Waypoints[to]
-				if target and crosses(start, frame:PointToObjectSpace(target), half) then
-					table.insert(links, { From = from, To = to })
-				end
+			if crosses(frame:PointToObjectSpace(start), frame:PointToObjectSpace(Waypoints[link.To]), half) then
+				table.insert(through, link)
 			end
 		end
-		if #links > 0 then
-			table.insert(list, { Requirements = requirements, Links = links })
+		if #through > 0 then
+			table.insert(list, { Requirements = requirements, Links = through })
 		end
 	end
 	gates = list

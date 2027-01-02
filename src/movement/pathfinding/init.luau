@@ -238,5 +238,6 @@ end
 
 return {
 	GetPath = GetPath,
+	IsLocked = IsLocked,
 	Pathfind = Pathfind,
 }

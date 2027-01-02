@@ -15,7 +15,8 @@ const Remotes = require("@s/remotes")
 const SecureCall = Remotes.SecureCall
 
 const Move = require("@s/movement").Move
-const GetPath = require("@s/movement/pathfinding").GetPath
+const Pathfinding = require("@s/movement/pathfinding")
+const GetPath, IsLocked = Pathfinding.GetPath, Pathfinding.IsLocked
 const FindNodes = require("@s/movement/pathfinding/find_nodes").Find
 const Waypoints = require("@s/movement/pathfinding/mesh_data/waypoints")
 
@@ -23,16 +24,21 @@ const CLICK_RANGE = 40
 const RETRY_COOLDOWN = 300
 const retry_at: { [number]: number? } = {}
 
+--- The point of the mesh that a sticker can be clicked from
+const function get_spot(pos: Vector3): Vector3?
+	const _, id = FindNodes(State.Root.Position, pos, Waypoints)
+	const spot = if id then Waypoints[id] else nil
+	return if spot and (spot - pos).Magnitude <= CLICK_RANGE then spot else nil
+end
+
 const function move_to_sticker(pos: Vector3): boolean
 	const start = State.Root.Position
 	if (start - pos).Magnitude <= CLICK_RANGE then
 		return true
 	end
 
-	const _, id = FindNodes(start, pos, Waypoints)
-	const spot = if id then Waypoints[id] else nil
-
-	if not spot or (spot - pos).Magnitude > CLICK_RANGE then
+	const spot = get_spot(pos)
+	if not spot then
 		return false
 	end
 
@@ -40,7 +46,18 @@ const function move_to_sticker(pos: Vector3): boolean
 	return path ~= nil and Move(spot, "Hidden Sticker", path)
 end
 
-const function get_nearest(): Types.HiddenSticker?
+--- True when it takes something that this account hasn't unlocked to get near it
+const function is_locked_away(pos: Vector3): boolean
+	const start = State.Root.Position
+	if (start - pos).Magnitude <= CLICK_RANGE then
+		return false
+	end
+
+	const spot = get_spot(pos)
+	return spot ~= nil and IsLocked(start, spot)
+end
+
+const function find_nearest(): Types.HiddenSticker?
 	const pos = State.Root.Position
 	local nearest_distance = math.huge
 	local nearest
@@ -61,6 +78,17 @@ const function get_nearest(): Types.HiddenSticker?
 	end
 
 	return nearest
+end
+
+--- The nearest one that the account can get to
+const function get_nearest(): Types.HiddenSticker?
+	local sticker = find_nearest()
+	while sticker and is_locked_away(sticker.Part.Position) do
+		--looked at again later, the account may have unlocked it by then
+		retry_at[sticker.ID] = os.clock() + RETRY_COOLDOWN
+		sticker = find_nearest()
+	end
+	return sticker
 end
 
 const function can_click(part: index<Types.HiddenSticker, "Part">): boolean
