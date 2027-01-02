@@ -52,12 +52,14 @@ const function Post(embeds: { WebhookEmbed }?, image: string?, content: string?)
 			.. "\n--boundary--"
 	end
 
-	return HttpRequest({
+	const _, code = HttpRequest({
 		Method = "POST",
 		Url = StateConfig.webhook_url,
 		Headers = { ["Content-Type"] = content_type },
 		Body = body,
-	}, "Failed to send webhook:") ~= nil
+	}, "Failed to send webhook:")
+	--some executors leave out the empty body that discord answers with
+	return code ~= nil
 end
 
 const function SendEmbed(title: string, description: string): boolean

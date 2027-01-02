@@ -4,6 +4,7 @@ const StateConfig = require("@s/core/config").State
 const Player = require("@s/services").LocalPlayer
 const Busy = require("@s/features/autopilot/bees").Busy
 
+const Stats = require("@s/features/autopilot/stats")
 const Alert = require("@s/features/autopilot/report").Alert
 
 const CHECK_INTERVAL = 10
@@ -43,6 +44,8 @@ return function(enabled: boolean)
 			elseif os.clock() - last_change > STUCK_TIME then
 				assert(State.Console).Warn("Nothing happened for a while, respawning")
 				Alert("Nothing happened for 4 minutes, respawning")
+				const current = State.Task1
+				Stats.Count("Fails", `stuck in {if current then current.Name else "nothing"}`)
 				last_change = os.clock()
 				State.Humanoid.Health = 0
 			end

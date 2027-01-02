@@ -16,6 +16,7 @@ const PlanterTypes = Remotes.PlanterTypes
 const Field = require("@s/movement/field")
 const Move = require("@s/movement").Move
 const Loot = require("@s/features/loot")
+const Stats = require("@s/features/autopilot/stats")
 
 const FULLY_GROWN_ONLY: { [string]: boolean? } = {
 	Ticket = true,
@@ -112,6 +113,7 @@ const function Harvest(planter: Types.Planter): boolean
 		return false
 	end
 
+	const before = table.clone(Remotes.Cache().Eggs :: { [string]: number? })
 	if planter.Active then
 		planter.Collected = true
 		Remotes.Event.PlanterModelCollect(planter.ActorID)
@@ -141,6 +143,7 @@ const function Harvest(planter: Types.Planter): boolean
 
 	Planters.SaveState()
 	Loot(field, 8)
+	Stats.Harvest(planter.Type, field, (Stats.Compare(before, Remotes.Cache().Eggs :: { [string]: number? })))
 
 	--todo webhook.stats["Total Planters"] += 1
 	return true

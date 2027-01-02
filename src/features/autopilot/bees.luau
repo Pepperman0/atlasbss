@@ -6,6 +6,7 @@ const Remotes = require("@s/remotes")
 const Move = require("@s/movement").Move
 const Plan = require("@s/features/autopilot/plan")
 const Report = require("@s/features/autopilot/report")
+const Stats = require("@s/features/autopilot/stats")
 
 const Services = require("@s/services")
 const Player = Services.LocalPlayer
@@ -297,9 +298,14 @@ const function RollToTypes(
 
 	local result: Plan.PlanBee? = nil
 	if applied then
+		const jelly = Remotes.Cache().Eggs.RoyalJelly or 0
 		result = UseUntil(bee.X, bee.Y, "RoyalJelly", amount, false)
+		const kind = if throwaway then "new types" elseif gifted then "gifted" else "mythic"
+		Stats.Count("Jelly", kind, math.max(0, jelly - (Remotes.Cache().Eggs.RoyalJelly or 0)))
 		if result then
 			const hit = table.find(targets, result.Type) ~= nil and (result.Gifted or not gifted)
+			const found = if result.Gifted then `gifted {result.Type}` else result.Type
+			Stats.Count("Rolls", if hit then found else `{kind} miss`)
 			const keep = hit and not (throwaway and not Plan.IsPlanned(result.Type))
 			leftovers[`{bee.X},{bee.Y}`] = if keep or result.Rarity == "Mythic" then nil else result.Type
 		end

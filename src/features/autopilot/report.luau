@@ -2,6 +2,7 @@ const Types = require("@s/types")
 const State = require("@s/state")
 const StateConfig = require("@s/core/config").State
 const Tasks = require("@s/core/tasks")
+const Stats = require("@s/features/autopilot/stats")
 const Webhook = require("@s/integrations/webhook")
 const Player = require("@s/services").LocalPlayer
 
@@ -69,6 +70,7 @@ const function Event(...: unknown)
 end
 
 const function report_error(text: string)
+	Stats.Count("Errors", text)
 	const key = string.sub(text, 1, 120)
 	const now = os.clock()
 	const old = errors[key]

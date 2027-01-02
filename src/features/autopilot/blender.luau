@@ -8,6 +8,7 @@ const Plan = require("@s/features/autopilot/plan")
 const Shop = require("@s/features/autopilot/shop")
 const Health = require("@s/features/autopilot/health")
 const Report = require("@s/features/autopilot/report")
+const Stats = require("@s/features/autopilot/stats")
 
 const CRAFT_SECONDS = 300
 --an hour per order, so a changed plan never waits long
@@ -258,6 +259,7 @@ const function Run(offers: { Plan.PlanOffer }, tickets: number): boolean
 	if placed then
 		requests[craft.Type] = nil
 		console.Log("Blending", craft.Amount, craft.Type)
+		Stats.Count("Crafts", craft.Type, craft.Amount)
 
 		if TICKET_CRAFTS[craft.Type] and math.ceil(craft.Amount / CRAFTS_PER_TICKET) <= tickets then
 			Remotes.Event.BlenderCommand("SpeedUpOrder")
@@ -273,6 +275,7 @@ const function Run(offers: { Plan.PlanOffer }, tickets: number): boolean
 		next_try = os.clock() + RETRY_COOLDOWN
 	elseif not Context.Cancelled then
 		console.Error("The blender didn't accept", describe(craft))
+		Stats.Count("Fails", `blend {craft.Type}`)
 		refused_until[craft.Type] = os.clock() + REFUSED_COOLDOWN
 	end
 

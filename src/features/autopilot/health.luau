@@ -8,6 +8,7 @@ const Plan = require("@s/features/autopilot/plan")
 const Bees = require("@s/features/autopilot/bees")
 const Shop = require("@s/features/autopilot/shop")
 const Report = require("@s/features/autopilot/report")
+const Stats = require("@s/features/autopilot/stats")
 
 const VERSION_PATH = `atlas/_autopilot_version_{Player.UserId}.txt`
 
@@ -168,6 +169,7 @@ end
 
 --- Seconds to wait after something failed, doubles every time it fails again
 const function Fail(key: string): number
+	Stats.Count("Fails", key)
 	const now = os.clock()
 	const old = fails[key]
 	const entry = if old and now - old.Last <= MAX_COOLDOWN * 2 then old else { Count = 0, Last = now }

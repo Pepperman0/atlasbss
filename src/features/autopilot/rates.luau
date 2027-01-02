@@ -1,6 +1,9 @@
 const State = require("@s/state")
 const Tasks = require("@s/core/tasks")
 const Remotes = require("@s/remotes")
+const Stats = require("@s/features/autopilot/stats")
+
+const FormatNum = require("@s/utils/format").FormatNum
 
 const Services = require("@s/services")
 const Player = Services.LocalPlayer
@@ -156,12 +159,21 @@ const function check_purchases()
 	for _, purchase in waiting do
 		promised *= 1 + purchase.Gain
 	end
+	const names: { string } = {}
+	for _, purchase in waiting do
+		table.insert(names, purchase.Name)
+	end
 	table.clear(waiting)
 	if not now or promised <= 1 then
 		return
 	end
 
 	const real = now / math.max(first.Before, 1) - 1
+	Stats.Note(
+		`{table.concat(names, " and ")} {FormatNum(first.Before)}/h to {FormatNum(now)}/h, expected {math.round(
+			(promised - 1) * 100
+		)}% more, got {math.round(real * 100)}%`
+	)
 	const share = math.clamp(real / (promised - 1), MIN_SHARE, MAX_SHARE)
 	const learned = fields[GAINS] or { Hours = 1, Honey = 1, Items = {} }
 	fields[GAINS] = learned
@@ -236,16 +248,12 @@ const function Start()
 			const gained = math.max(0, honey - last_honey)
 			add_recent(gained)
 
-			if field and field == last_field then
-				const items: { [string]: number } = {}
-				for name, amount in eggs do
-					const diff = (amount or 0) - (last_items[name] or 0)
-					if diff > 0 then
-						items[name] = diff
-					end
-				end
-				Add(field, (now - last_time) / 3600, gained, items)
+			const items, used = Stats.Compare(last_items, eggs)
+			const farmed = if field == last_field then field else nil
+			if farmed then
+				Add(farmed, (now - last_time) / 3600, gained, items)
 			end
+			Stats.Sample(now - last_time, task_name, farmed, gained, items, used)
 
 			last_field, last_honey, last_time = field, honey, now
 			last_items = table.clone(eggs)

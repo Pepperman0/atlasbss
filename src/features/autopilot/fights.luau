@@ -2,6 +2,7 @@ const State = require("@s/state")
 const Tasks = require("@s/core/tasks")
 const Remotes = require("@s/remotes")
 const Report = require("@s/features/autopilot/report")
+const Stats = require("@s/features/autopilot/stats")
 
 const Services = require("@s/services")
 const Player = Services.LocalPlayer
@@ -137,6 +138,7 @@ const function Start()
 				const current = State.Task1
 				last_task = if current then current.Name else nil
 			elseif was_alive and last_task then
+				Stats.Count("Deaths", last_task)
 				AddDeath(last_task)
 			end
 			was_alive = alive

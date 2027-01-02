@@ -6,6 +6,7 @@ const Field = require("@s/movement/field")
 const Plan = require("@s/features/autopilot/plan")
 const Health = require("@s/features/autopilot/health")
 const Report = require("@s/features/autopilot/report")
+const Stats = require("@s/features/autopilot/stats")
 
 --the server needs a moment to take the item
 const CONFIRM_SECONDS = 2
@@ -55,10 +56,12 @@ const function Use(field: string?, is_boosted: boolean, spare: { [string]: numbe
 	if after < before then
 		fails[boost.Item] = nil
 		assert(State.Console).Log("Used", boost.Name, "in", field)
+		Stats.Count("Boosts", boost.Name)
 		return true
 	end
 
 	--tries again soon, and stops when it never works
+	Stats.Count("Fails", `use {boost.Name}`)
 	const count = (fails[boost.Item] or 0) + 1
 	fails[boost.Item] = count
 	last_used[boost.Item] = os.clock() - boost.Seconds + RETRY_COOLDOWN

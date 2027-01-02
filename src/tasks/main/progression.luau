@@ -24,6 +24,7 @@ const Plan = require("@s/features/autopilot/plan")
 const Shop = require("@s/features/autopilot/shop")
 const Health = require("@s/features/autopilot/health")
 const Rates = require("@s/features/autopilot/rates")
+const Telemetry = require("@s/features/autopilot/telemetry")
 const Report = require("@s/features/autopilot/report")
 const Watchdog = require("@s/features/autopilot/watchdog")
 const Amulets = require("@s/features/autopilot/amulets")
@@ -571,6 +572,7 @@ const function refresh()
 	if enabled then
 		Report.Start()
 		Rates.Start()
+		Telemetry.Start()
 		Health.Check()
 		Fights.Start()
 
@@ -580,6 +582,7 @@ const function refresh()
 	else
 		Report.Stop()
 		Rates.Stop()
+		Telemetry.Stop()
 		Fights.Stop()
 	end
 
@@ -590,6 +593,7 @@ const function refresh()
 end
 
 refresh()
+Config.OnChange("autopilot_send_data", Telemetry.SendNow)
 Config.OnChange("autopilot", refresh)
 Config.OnChange("autopilot_mode", refresh)
 Config.OnChange("autopilot_main", refresh)

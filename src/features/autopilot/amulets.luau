@@ -8,6 +8,7 @@ const StateConfig = require("@s/core/config").State
 const Plan = require("@s/features/autopilot/plan")
 const Targets = require("@s/features/autopilot/targets")
 const Report = require("@s/features/autopilot/report")
+const Stats = require("@s/features/autopilot/stats")
 
 const Services = require("@s/services")
 const Player = Services.LocalPlayer
@@ -176,6 +177,7 @@ const function Use(name: string): boolean
 	const opened = PopUp.Visible
 	if opened then
 		console.Log("Made an amulet at the", name)
+		Stats.Count("Bought", name)
 	end
 	Remotes.RefreshCache()
 	return opened

@@ -7,6 +7,7 @@ const Shops = require("@s/movement/shops")
 const Move = require("@s/movement").Move
 const Plan = require("@s/features/autopilot/plan")
 const Report = require("@s/features/autopilot/report")
+const Stats = require("@s/features/autopilot/stats")
 
 const Services = require("@s/services")
 const Player = Services.LocalPlayer
@@ -279,6 +280,8 @@ const function Buy(item: ShopItem, amount: number?): boolean
 	Remotes.RefreshCache()
 
 	if ok then
+		Stats.Count("Bought", item.Name, amount or item.Pack.Amount)
+		Stats.Count("Spent", item.Name, honey)
 		if item.Pack.Category == "Eggs" then
 			console.Log("Bought", label, "for", FormatNum(honey), "honey")
 		else
