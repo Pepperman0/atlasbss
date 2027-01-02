@@ -52,7 +52,7 @@ TeleportService = (c"TeleportService"),
 	ExperienceService = (c"ExperienceService"),
 }
 end a.a=function()local c=a.cache.a if not c then c={c=b()}a.cache.a=c end return c.c end end do local function b()
-return "Atlas Autopilot #27"
+return "Atlas Autopilot #28"
 end a.b=function()local c=a.cache.b if not c then c={c=b()}a.cache.b=c end return c.c end end do local function b()
 
 const c = a.b()
@@ -41324,7 +41324,13 @@ al()
 	return ag ~= nil and ag == ac.autopilot_target
 end
 
+const function an()
+al()
+	return ag
+end
+
 return {
+	GetStartedTarget = an,
 	Load = al,
 	Start = aj,
 	IsStarted = am,
@@ -41588,7 +41594,12 @@ const aR = os.clock()
 		ax[aQ] = aR + as
 		const aS = ac.Console
 		if aS then
-			aS.Log("Dry run: would", ...)
+			aS.Log(
+				if ag.IsStarted()
+					then "Dry run: would"
+					else "Press Start in Autopilot > Setup. Until then it only farms, it would",
+				...
+			)
 		end
 	end
 	return true
@@ -53064,6 +53075,8 @@ const ae= {
 }
 
 return {
+
+NoTarget = "Pick One",
 	Targets = { "Blue Main", "Tad Alt", "Fuzzy Alt", "Guiding Alt", "Tide Account", "Red Main", "White Main" },
 	Speeds = { "Fast", "Balanced", "Light" },
 	SpeedInfo = ad,
@@ -53164,12 +53177,13 @@ const ad = a.bW()
 const ae = a.s().AllFields
 
 const af= { Wrap = true }
+const ag = { ad.NoTarget, table.unpack(ad.Targets) }
 
 return ac.Tab("Autopilot", "rbxassetid://10723407389", {
 	ac.NavBar("Home", {
 		ac.Folder("Autopilot", {
 			ac.Switch("Autopilot", "autopilot", false, {
-				Tooltip = "Runs the whole account. It changes most settings in the other tabs, and only farms until you press Start in Setup.",
+				Tooltip = "Runs the whole account. After turning it on, open Setup and do steps 1 to 3. Until then it only farms.",
 			}),
 			ac.Switch("Pause", "autopilot_pause", false, {
 				Tooltip = "Stops everything, the character stands still until this is turned off.",
@@ -53178,6 +53192,11 @@ return ac.Tab("Autopilot", "rbxassetid://10723407389", {
 			ac.Label("Turn on Autopilot to begin", "autopilot_headline", af),
 			ac.Label("", "autopilot_progress", af),
 			ac.Label("", "autopilot_time", af),
+			ac.Label(
+				"Other tabs are hidden while it's on. Show All Atlas Tabs in Advanced brings them back.",
+				nil,
+				af
+			),
 		}, { Enabled = true }),
 
 ac.Folder("Right Now", {
@@ -53191,11 +53210,16 @@ ac.Folder("Right Now", {
 ac.Folder("Why Did It Do That", {
 			ac.Label("Nothing yet", "autopilot_why", af),
 		}, { Enabled = true }),
+
+ac.Folder("Something Wrong?", {
+			ac.Label("Press this and paste it to whoever is helping you. It has no usernames in it.", nil, af),
+			ac.Button("Copy Info For Help", "autopilot_help"),
+		}, { Right = true, Enabled = true }),
 	}),
 
 ac.NavBar("Setup", {
-		ac.Folder("1. What Should It Become", {
-			ac.Dropdown("Target", "autopilot_target", ad.Targets, "Tad Alt", { Width = 200 }),
+		ac.Folder("1. Pick What It Should Become", {
+			ac.Dropdown("Target", "autopilot_target", ag, ad.NoTarget, { Width = 200 }),
 			ac.Label("", "autopilot_target_info", af),
 			ac.Dropdown("Field For The Guiding Star", "autopilot_star_field", ae, "Pine Tree Forest", {
 				Width = 200,
@@ -53216,12 +53240,12 @@ ac.NavBar("Setup", {
 			),
 		}, { Enabled = true }),
 
-ac.Folder("2. Check The Plan", {
-			ac.Label("Turn on Autopilot to see the plan for this account", "autopilot_plan", af),
+ac.Folder("2. Read The Plan", {
+			ac.Label("Turn on the Autopilot switch in Home to see the plan", "autopilot_plan", af),
 			ac.Button("Refresh", "autopilot_plan_refresh"),
 		}, { Right = true, Enabled = true }),
 
-ac.Folder("3. Start", {
+ac.Folder("3. Press Start Twice", {
 			ac.Label(
 				"Until you press Start it only farms. Nothing is bought, hatched, fed or given away.",
 				"autopilot_started",
@@ -53229,9 +53253,6 @@ ac.Folder("3. Start", {
 			),
 			ac.Button("Start", "autopilot_start", {
 				Confirm = "This spends honey, tickets and items by the plan, and replaces the bees it lists. Press again to confirm.",
-			}),
-			ac.Switch("Only Show What It Would Do", "autopilot_dry", false, {
-				Tooltip = "Keeps farming, but only writes down what it would buy, craft, hatch, feed, roll or donate.",
 			}),
 		}, { Right = true, Enabled = true }),
 	}),
@@ -53334,6 +53355,9 @@ ac.NavBar("Advanced", {
 		ac.Folder("Atlas", {
 			ac.Switch("Show All Atlas Tabs", "autopilot_all_tabs", false, {
 				Tooltip = "While autopilot is on, the tabs it manages are hidden. Settings marked with (autopilot) can be changed back by it.",
+			}),
+			ac.Switch("Only Show What It Would Do", "autopilot_dry", false, {
+				Tooltip = "Keeps farming, but only writes down what it would buy, craft, hatch, feed, roll or donate.",
 			}),
 			ac.Dropdown("Mode", "autopilot_mode", { "Auto", "Grow", "Support" }, "Auto", {
 				Width = 200,
@@ -62418,303 +62442,310 @@ const aq = a.aw()
 const ar = a.aD()
 const as = a.aK()
 const at = a.az()
+const au = a.b()
 
-const au = 12
-const av = 8
+const av = 12
+const aw = 8
 
-const aw = 5
 const ax = 5
-const ay = 8
+const ay = 5
+const az = 8
 
-const az, aA = 20, 2.9
-const aB, aC = 0.65, 1.5
+const aA, aB = 20, 2.9
+const aC, aD = 0.65, 1.5
 
-const function aD(aE, aF)
-	const aG = ab.GetUpdateEvent(aE)
-	if aG then
-		aG(aF)
+const function aE(aF, aG)
+	const aH = ab.GetUpdateEvent(aF)
+	if aH then
+		aH(aG)
 	end
 end
 
-const function aE(aF, aG)	return `{aF} {aG}{if aF == 1 then "" else "s"}`
+const function aF(aG, aH)	return `{aG} {aH}{if aG == 1 then "" else "s"}`
 end
 
-const function aF(aG, aH)
-const aI= {}
-	for aJ in aG do
-		table.insert(aI, aJ)
+const function aG(aH, aI)
+const aJ= {}
+	for aK in aH do
+		table.insert(aJ, aK)
 	end
-	table.sort(aI, function(aJ, aK)
-return if aG[aJ] == aG[aK] then aJ < aK else aG[aJ] > aG[aK]
+	table.sort(aJ, function(aK, aL)
+return if aH[aK] == aH[aL] then aK < aL else aH[aK] > aH[aL]
 	end)
 
-const aJ= {}
-	for aK = 1, math.min(#aI, aH) do
-		table.insert(aJ, `{aG[aI[aK] ]} {aI[aK]}`)
+const aK= {}
+	for aL = 1, math.min(#aJ, aI) do
+		table.insert(aK, `{aH[aJ[aL] ]} {aJ[aL]}`)
 	end
-	const aK = #aI - aH
-	return table.concat(aJ, ", ") .. (if aK > 0 then ` and {aK} more types` else "")
-end
-
-const function aG(aH)
-local aI = 0
-	for aJ, aK in aH do
-		aI += aK.Level
-	end
-	return if #aH > 0 then aI / #aH else 0
+	const aL = #aJ - aI
+	return table.concat(aK, ", ") .. (if aL > 0 then ` and {aL} more types` else "")
 end
 
 const function aH(aI)
-const aJ = #aI
-	const aK = if aJ < 15
+local aJ = 0
+	for aK, aL in aI do
+		aJ += aL.Level
+	end
+	return if #aI > 0 then aJ / #aI else 0
+end
+
+const function aI(aJ)
+const aK = #aJ
+	const aL = if aK < 15
 		then "new"
-		elseif aJ < 30 then "early"
-		elseif aJ < 45 or aG(aI) < 12 then "mid-game"
+		elseif aK < 30 then "early"
+		elseif aK < 45 or aH(aJ) < 12 then "mid-game"
 		else "late-game"
 
-const aL = ak.CountColors(aI)
-	const aM = math.max(aL.Blue, aL.Red, aL.White)
-	const aO = if aJ < 10 or aM < aJ * 0.5
+const aM = ak.CountColors(aJ)
+	const aO = math.max(aM.Blue, aM.Red, aM.White)
+	const aP = if aK < 10 or aO < aK * 0.5
 		then "mixed"
-		elseif aM == aL.Blue then "blue"
-		elseif aM == aL.Red then "red"
+		elseif aO == aM.Blue then "blue"
+		elseif aO == aM.Red then "red"
 		else "white"
-	return `{aK} account with a {aO} hive`
+	return `{aL} account with a {aP} hive`
 end
 
-const function aI(aJ, aK, aL, aM)
-const aO = if aL > 0 then math.clamp(aK / aL, 0, 1) else 1
-	const aP = math.floor(aO * au + 0.5)
-	return `{string.rep("■", aP)}{string.rep("□", au - aP)}  {aJ} {aM or `{aK}/{aL}`}`
+const function aJ(aK, aL, aM, aO)
+const aP = if aM > 0 then math.clamp(aL / aM, 0, 1) else 1
+	const aQ = math.floor(aP * av + 0.5)
+	return `{string.rep("■", aQ)}{string.rep("□", av - aQ)}  {aK} {aO or `{aL}/{aM}`}`
 end
 
-const function aJ(aK)
-const aL = ad.Cache()
-	const aM = ai.GetTarget()
-	const aO = aG(aK)
-	const aP = {
-		aI("Bees", #aK, aM.Slots),
-		aI("Level", aO, aM.Level, `{string.format("%.1f", aO)}/{aM.Level}`),
+const function aK(aL)
+const aM = ad.Cache()
+	const aO = ai.GetTarget()
+	const aP = aH(aL)
+	const aQ = {
+		aJ("Bees", #aL, aO.Slots),
+		aJ("Level", aP, aO.Level, `{string.format("%.1f", aP)}/{aO.Level}`),
 	}
 
-const aQ = aM.Core or aM.Filler
-	if aQ and aM.Fillers > 0 then
-		local aR = 0
-		for aS, aT in aK do
-			aR += if aT.Type == aQ then 1 else 0
+const aR = aO.Core or aO.Filler
+	if aR and aO.Fillers > 0 then
+		local aS = 0
+		for aT, aU in aL do
+			aS += if aU.Type == aR then 1 else 0
 		end
-		table.insert(aP, aI(`{aQ} Bees`, aR, aM.Fillers))
+		table.insert(aQ, aJ(`{aR} Bees`, aS, aO.Fillers))
 	end
 
-if #aM.Must > 0 then
-		local aR = 0
-		const aS= {}
-		for aT, aU in aM.Must do
-			const aV = an.Find(aU)
-			if aV and an.Owns(aV, aL) then
-				aR += 1
+if #aO.Must > 0 then
+		local aS = 0
+		const aT= {}
+		for aU, aV in aO.Must do
+			const aW = an.Find(aV)
+			if aW and an.Owns(aW, aM) then
+				aS += 1
 			else
-				table.insert(aS, aU)
+				table.insert(aT, aV)
 			end
 		end
 		table.insert(
-			aP,
-			aI(
+			aQ,
+			aJ(
 				"Gear",
-				aR,
-				#aM.Must,
-				`{aR}/{#aM.Must}{if #aS > 0 then `, missing {table.concat(aS, ", ")}` else ""}`
+				aS,
+				#aO.Must,
+				`{aS}/{#aO.Must}{if #aT > 0 then `, missing {table.concat(aT, ", ")}` else ""}`
 			)
 		)
 	end
 
-if aM.NeedsPassive then
-		const aR = ao.GetPassive(aL) == aM.Passives[1]
-		table.insert(aP, aI(aM.Passives[1], if aR then 1 else 0, 1))
+if aO.NeedsPassive then
+		const aS = ao.GetPassive(aM) == aO.Passives[1]
+		table.insert(aQ, aJ(aO.Passives[1], if aS then 1 else 0, 1))
 	end
-	return aP
-end
-
-const function aK()
-const aL = ai.State
-	if aL.Ready then
-		return "The target is finished, everything from here on makes it better."
-	end
-
-const aM = as.GetRecent() or as.GetIncome() or 0
-	const aO = math.max(0, aL.Left - an.GetHoney())
-	if aM <= 0 or aO <= 0 then
-		return "Time left: it has to farm for a while first"
-	end
-
-const aP = aO / aM
-	const aQ = aA * math.log(1 + aP / az)
-	const aR, aS = aQ * aB, aQ * aC
-	const aT = if aS < 1
-		then "less than a day"
-		elseif aS < 3 then `{math.max(1, math.floor(aR))} to {math.ceil(aS)} days`
-		else `about {math.max(1, math.floor(aR))} to {math.ceil(aS)} days`
-	return `Time left: {aT} of running (an estimate from simulations, luck with mythic bees changes it a lot)`
+	return aQ
 end
 
 const function aL()
-const aM = ad.Cache()
-	const aO = am.Get(aM)
-	if #aO == 0 and (aM.Eggs.Basic or 0) == 0 then
+const aM = ai.State
+	if aM.Ready then
+		return "The target is finished, everything from here on makes it better."
+	end
+
+const aO = as.GetRecent() or as.GetIncome() or 0
+	const aP = math.max(0, aM.Left - an.GetHoney())
+	if aO <= 0 or aP <= 0 then
+		return "Time left: it has to farm for a while first"
+	end
+
+const aQ = aP / aO
+	const aR = aB * math.log(1 + aQ / aA)
+	const aS, aT = aR * aC, aR * aD
+	const aU = if aT < 1
+		then "less than a day"
+		elseif aT < 3 then `{math.max(1, math.floor(aS))} to {math.ceil(aT)} days`
+		else `about {math.max(1, math.floor(aS))} to {math.ceil(aT)} days`
+	return `Time left: {aU} of running (an estimate from simulations, luck with mythic bees changes it a lot)`
+end
+
+const function aM()
+if ac.autopilot_target == ag.NoTarget then
+		return "Pick a target in step 1, then the plan shows here"
+	end
+
+const aO = ad.Cache()
+	const aP = am.Get(aO)
+	if #aP == 0 and (aO.Eggs.Basic or 0) == 0 then
 		return "The stats of this account haven't loaded yet, press Refresh in a moment"
 	end
 
-const aP = al.Get(ac.autopilot_target)
-	const aQ = ai.GetTarget()
-	const aR= {}
+const aQ = al.Get(ac.autopilot_target)
+	const aR = ai.GetTarget()
+	const aS= {}
 
-local aS, aT, aU = 0, 0, 0
-	const aV= {}
-	for aW, aX in aO do
-		aS += if aX.Gifted then 1 else 0
-		aT += if aX.Rarity == "Mythic" then 1 else 0
-		aU += if aX.Rarity == "Event" then 1 else 0
-		aV[aX.Type] = (aV[aX.Type] or 0) + 1
+local aT, aU, aV = 0, 0, 0
+	const aW= {}
+	for aX, aY in aP do
+		aT += if aY.Gifted then 1 else 0
+		aU += if aY.Rarity == "Mythic" then 1 else 0
+		aV += if aY.Rarity == "Event" then 1 else 0
+		aW[aY.Type] = (aW[aY.Type] or 0) + 1
 	end
-	table.insert(aR, `YOU HAVE: a {aH(aO)}`)
+	table.insert(aS, `YOU HAVE: a {aI(aP)}`)
 	table.insert(
-		aR,
-		`{aE(#aO, "bee")} at level {string.format("%.1f", aG(aO))}, {aS} gifted, {aT} mythic, {aU} event, {af(
+		aS,
+		`{aF(#aP, "bee")} at level {string.format("%.1f", aH(aP))}, {aT} gifted, {aU} mythic, {aV} event, {af(
 			ae.CoreStats.Honey.Value
 		)} honey`
 	)
 
-table.insert(aR, "")
-	table.insert(aR, `IT BECOMES: {aP.Name}`)
+table.insert(aS, "")
+	table.insert(aS, `IT BECOMES: {aQ.Name}`)
 	table.insert(
-		aR,
-		`{aQ.Slots} bees at level {aQ.Level}{if aQ.Filler
-			then `, at least {aQ.Fillers} {aQ.Core or aQ.Filler} Bees`
-			else ""}{if #aQ.Must > 0 then `, {table.concat(aQ.Must, ", ")}` else ""}`
+		aS,
+		`{aR.Slots} bees at level {aR.Level}{if aR.Filler
+			then `, at least {aR.Fillers} {aR.Core or aR.Filler} Bees`
+			else ""}{if #aR.Must > 0 then `, {table.concat(aR.Must, ", ")}` else ""}`
 	)
-	if aP.Via then
+	if aQ.Via then
 		table.insert(
-			aR,
+			aS,
 			`It grows as a blue hive first and switches with the {table.concat(
-				{ aP.Via.Gear, table.unpack(aP.Via.Also or {}) },
+				{ aQ.Via.Gear, table.unpack(aQ.Via.Also or {}) },
 				" and "
-			)} at level {aP.Via.Level}.`
+			)} at level {aQ.Via.Level}.`
 		)
 	end
 
-const aW= {}
-	local aX = 0
-	for aY, aZ in aj.GetSpareBees(aO, ai.GetSpareMode(), true) do
-		aW[aZ.Type] = (aW[aZ.Type] or 0) + 1
-		aX += 1
+const aX= {}
+	local aY = 0
+	for aZ, a_ in aj.GetSpareBees(aP, ai.GetSpareMode(), true) do
+		aX[a_.Type] = (aX[a_.Type] or 0) + 1
+		aY += 1
 	end
-	table.insert(aR, "")
+	table.insert(aS, "")
 	table.insert(
-		aR,
-		if aX > 0
-			then `BEES IT MAY REPLACE ({aX}): {aF(aW, ay)}`
+		aS,
+		if aY > 0
+			then `BEES IT MAY REPLACE ({aY}): {aG(aX, az)}`
 			else "BEES IT MAY REPLACE: none right now"
 	)
 	table.insert(
-		aR,
+		aS,
 		if aj.CanReplaceMythics()
 			then "Blue mythic bees without a gift, mutation or beequip are replaced as well."
 			else "Mythic bees are never replaced."
 	)
 	if ac.autopilot_rule == "Only If Needed" then
-		table.insert(aR, "Gifted and event bees outside the plan only go when nothing else is left.")
-	end
-
-const aY= {}
-	for aZ, a_ in ai.State.Queue do
-		if #aY < ax then
-			table.insert(aY, `{#aY + 1}. {a_.Name} ({af(a_.Total)})`)
-		end
-	end
-	table.insert(aR, "")
-	table.insert(aR, if #aY > 0 then "FIRST PURCHASES:" else "FIRST PURCHASES: nothing yet")
-	for aZ, a_ in aY do
-		table.insert(aR, a_)
+		table.insert(aS, "Gifted and event bees outside the plan only go when nothing else is left.")
 	end
 
 const aZ= {}
-	if aP.Experimental then
-		table.insert(aZ, "Turning red or white hasn't been tested on a real account yet, only the blue part.")
+	for a_, a0 in ai.State.Queue do
+		if #aZ < ay then
+			table.insert(aZ, `{#aZ + 1}. {a0.Name} ({af(a0.Total)})`)
+		end
+	end
+	table.insert(aS, "")
+	table.insert(aS, if #aZ > 0 then "FIRST PURCHASES:" else "FIRST PURCHASES: nothing yet")
+	for a_, a0 in aZ do
+		table.insert(aS, a0)
+	end
+
+const a_= {}
+	if aQ.Experimental then
+		table.insert(a_, "Turning red or white hasn't been tested on a real account yet, only the blue part.")
 		table.insert(
-			aZ,
+			a_,
 			"Guides say that these hives earn little when nobody plays, and take months to get. Pick Blue Main if it should run by itself."
 		)
 	end
-	const a_, a0 = ai.GetStarField(), ai.GetStarRank()
-	if a_ then
+	const a0, a1 = ai.GetStarField(), ai.GetStarRank()
+	if a0 then
 		table.insert(
-			aZ,
-			if a0 and a0 >= aw
-				then `The star can't land in {a_} yet: {a0} fields have less pollen, it has to be one of the lowest {aw}.`
-				else `The star can land in {a_}, or in one of the other fields with the least pollen.`
+			a_,
+			if a1 and a1 >= ax
+				then `The star can't land in {a0} yet: {a1} fields have less pollen, it has to be one of the lowest {ax}.`
+				else `The star can land in {a0}, or in one of the other fields with the least pollen.`
 		)
 	end
-	if aP.Supports and ac.autopilot_main == "" then
-		table.insert(aZ, "No main account is set, so it only works on itself.")
+	if aQ.Supports and ac.autopilot_main == "" then
+		table.insert(a_, "No main account is set, so it only works on itself. Type your main's username in step 1.")
 	end
-	const a1 = ak.CountColors(aO)
-	local a2 = 0
-	for a3, a4 in aV do
-		if am.GetRarity(a3) == "Mythic" and a3 ~= aQ.Filler and not aQ.Final[a3] then
-			a2 += a4
+	const a2 = ak.CountColors(aP)
+	local a3 = 0
+	for a4, a5 in aW do
+		if am.GetRarity(a4) == "Mythic" and a4 ~= aR.Filler and not aR.Final[a4] then
+			a3 += a5
 		end
 	end
-	if a2 > 0 then
+	if a3 > 0 then
 		table.insert(
-			aZ,
-			`This target has no use for {aE(a2, "mythic bee")} you have. They stay, but take up slots.`
+			a_,
+			`This target has no use for {aF(a3, "mythic bee")} you have. They stay, but take up slots.`
 		)
 	end
 	if
-		not aP.Color
-		and #aO >= 30
-		and math.max(a1.Red, a1.White) > a1.Blue * 2
-		and aG(aO) >= 12
+		not aQ.Color
+		and #aP >= 30
+		and math.max(a2.Red, a2.White) > a2.Blue * 2
+		and aH(aP) >= 12
 	then
-		table.insert(aZ, "This hive is already far on another color, and this target turns it blue.")
+		table.insert(a_, "This hive is already far on another color, and this target turns it blue.")
 	end
 	if not ah.CanSend() then
-		table.insert(aZ, "Without a webhook you only see what it does in here.")
+		table.insert(a_, "Without a webhook you only see what it does in here.")
 	end
-	if #aZ > 0 then
-		table.insert(aR, "")
-		table.insert(aR, "GOOD TO KNOW:")
-		for a3, a4 in aZ do
-			table.insert(aR, `- {a4}`)
+	if #a_ > 0 then
+		table.insert(aS, "")
+		table.insert(aS, "GOOD TO KNOW:")
+		for a4, a5 in a_ do
+			table.insert(aS, `- {a5}`)
 		end
 	end
-	return table.concat(aR, "\n")
-end
-
-const function aM()
-const aO= {}
-	if not aq.IsStarted() then
-		table.insert(aO, "Check the plan in Setup and press Start")
-	end
-	if ai.State.CanSwitch then
-		table.insert(
-			aO,
-			`Ready to turn into a {ac.autopilot_target}. Turn on "Replace Blue Mythic Bees" in Limits to begin`
-		)
-	end
-	for aP, aQ in ai.GetStuck() do
-		table.insert(aO, aQ)
-	end
-	return aO
+	return table.concat(aS, "\n")
 end
 
 const function aO()
+const aP= {}
+	if not aq.IsStarted() then
+		table.insert(aP, "Open Setup and do steps 1 to 3")
+	end
+	if ai.State.CanSwitch then
+		table.insert(
+			aP,
+			`Ready to turn into a {ac.autopilot_target}. Turn on "Replace Blue Mythic Bees" in Limits to begin`
+		)
+	end
+	for aQ, aR in ai.GetStuck() do
+		table.insert(aP, aR)
+	end
+	return aP
+end
+
+const function aP()
 if not ac.autopilot then
 		return "Turn on Autopilot to begin"
 	elseif ac.autopilot_pause then
 		return "Paused"
 	elseif not aq.IsStarted() then
-		return "Only farming for now. Open Setup, check the plan and press Start."
+		return if ac.autopilot_target == ag.NoTarget
+			then "Only farming for now. Next: open Setup and pick what this account should become."
+			else "Only farming for now. Next: open Setup, read the plan and press Start."
 	elseif ac.autopilot_dry then
 		return "Farming, and only writing down what it would do"
 	elseif ai.State.Ready then
@@ -62722,105 +62753,149 @@ if not ac.autopilot then
 	elseif ai.State.Stage == "Support" then
 		return `Supporting {ac.autopilot_main}`
 	end
-	return `Working towards: {ac.autopilot_target}`
+	const aQ = `Working towards: {ac.autopilot_target}`
+	const aR = #aO()
+	if aR == 0 then
+		return aQ
+	end
+	return `{aQ}. {aR} {if aR == 1 then "thing needs" else "things need"} you, see Needs You.`
 end
 
-const function aP()
-const aQ= {}
-	const aR, aS = ap.GetKeptHoney(), ap.GetKeptTickets()
-	const aT = tostring(ac.autopilot_keep_honey or "")
-	if aR > 0 then
-		table.insert(aQ, `Always keeps {af(aR)} honey.`)
-	elseif aT ~= "" and aT ~= "0" then
-		table.insert(aQ, `"{aT}" isn't a number, so no honey is kept. Write it like 500m or 2b.`)
+const function aQ(aR, aS)
+if not aS or aS == "" then
+		return aR
 	end
-	if aS > 0 then
-		table.insert(aQ, `Always keeps {af(aS)} tickets.`)
-	end
-	return if #aQ > 0 then table.concat(aQ, " ") else "No honey or tickets are kept back."
-end
-
-const function aQ(aR)
-local aS, aT = 0, 0
-	for aU, aV in aR do
-		if aV.Locked then
-			aS += 1
-		elseif aV.Rarity == "Mythic" and not aj.CanReplaceMythics() then
-			aT += 1
-		end
-	end
-	return `{aS + aT} of {aE(#aR, "bee")} protected right now{if aT > 0
-		then `, {aT} of them because they're mythic`
-		else ""}.`
+	return (string.gsub(aR, (string.gsub(aS, "%p", "%%%0")), "<name>"))
 end
 
 const function aR()
-	const aS = al.Get(ac.autopilot_target)
-	aD("autopilot_target_info", aS.Info .. (if aS.Experimental then " Experimental." else ""))
-	aD("autopilot_speed_info", ag.SpeedInfo[ac.autopilot_speed] or "")
-	aD("autopilot_rule_info", ag.RuleInfo[ac.autopilot_rule] or "")
-	aD("autopilot_limits_info", aP())
-	aD("autopilot_headline", aO())
-	aD(
+const function aS(aT)
+return if aT then "yes" else "no"
+	end
+	const aT = ar.GetDisabled()
+	const aU = {
+		au,
+		`Autopilot: {aS(ac.autopilot)}, paused: {aS(ac.autopilot_pause)}, only showing: {aS(
+			ac.autopilot_dry
+		)}`,
+		`Target: {ac.autopilot_target}`,
+		`Started: {aS(aq.IsStarted())}`,
+		`Bees: {#am.Get(ad.Cache())}`,
+		`Turned off by itself: {if #aT > 0 then table.concat(aT, ", ") else "nothing"}`,
+		"Needs you:",
+	}
+	for aV, aW in aO() do
+		table.insert(aU, `- {aW}`)
+	end
+	table.insert(aU, "Last decisions:")
+	for aV, aW in at.GetDecisions(15) do
+		table.insert(aU, `- {aW}`)
+	end
+	return aQ(aQ(table.concat(aU, "\n"), ac.autopilot_main), ae.Name)
+end
+
+const function aS()
+const aT= {}
+	const aU, aV = ap.GetKeptHoney(), ap.GetKeptTickets()
+	const aW = tostring(ac.autopilot_keep_honey or "")
+	if aU > 0 then
+		table.insert(aT, `Always keeps {af(aU)} honey.`)
+	elseif aW ~= "" and aW ~= "0" then
+		table.insert(aT, `"{aW}" isn't a number, so no honey is kept. Write it like 500m or 2b.`)
+	end
+	if aV > 0 then
+		table.insert(aT, `Always keeps {af(aV)} tickets.`)
+	end
+	return if #aT > 0 then table.concat(aT, " ") else "No honey or tickets are kept back."
+end
+
+const function aT(aU)
+local aV, aW = 0, 0
+	for aX, aY in aU do
+		if aY.Locked then
+			aV += 1
+		elseif aY.Rarity == "Mythic" and not aj.CanReplaceMythics() then
+			aW += 1
+		end
+	end
+	return `{aV + aW} of {aF(#aU, "bee")} protected right now{if aW > 0
+		then `, {aW} of them because they're mythic`
+		else ""}.`
+end
+
+const function aU()
+	const aV = al.Get(ac.autopilot_target)
+	aE(
+		"autopilot_target_info",
+		if ac.autopilot_target == ag.NoTarget
+			then "Your main account: Blue Main, Red Main, White Main or Tide Account. An extra account that helps your main: Tad, Fuzzy or Guiding Alt."
+			else aV.Info .. (if aV.Experimental then " Experimental." else "")
+	)
+	aE("autopilot_speed_info", ag.SpeedInfo[ac.autopilot_speed] or "")
+	aE("autopilot_rule_info", ag.RuleInfo[ac.autopilot_rule] or "")
+	aE("autopilot_limits_info", aS())
+	aE("autopilot_headline", aP())
+	aE(
 		"autopilot_started",
 		if aq.IsStarted()
 			then `Started. {if ac.autopilot
 				then "You can change everything here at any time."
 				else "Turn on Autopilot to continue."}`
-			else "Until you press Start it only farms. Nothing is bought, hatched, fed or given away."
+			else "Until you press Start twice it only farms. Nothing is bought, hatched, fed or given away."
 	)
 end
 
-const function aS()
-	aR()
+const function aV()
+	aU()
 	if not ac.autopilot then
 		return
 	end
 
-const aT = am.Get(ad.Cache())
-	aD("autopilot_progress", table.concat(aJ(aT), "\n"))
-	aD("autopilot_time", aK())
-	aD("autopilot_lock_info", aQ(aT))
+const aW = am.Get(ad.Cache())
+	aE("autopilot_progress", table.concat(aK(aW), "\n"))
+	aE("autopilot_time", aL())
+	aE("autopilot_lock_info", aT(aW))
 
-const aU = aM()
-	for aV, aW in aU do
-		aU[aV] = `- {aW}`
+const aX = aO()
+	for aY, aZ in aX do
+		aX[aY] = `- {aZ}`
 	end
-	aD("autopilot_stuck", if #aU > 0 then table.concat(aU, "\n") else "Nothing right now")
+	aE("autopilot_stuck", if #aX > 0 then table.concat(aX, "\n") else "Nothing right now")
 
-const aV = ai.GetLongQuests()
-	aD("autopilot_later", if #aV > 0 then table.concat(aV, "\n") else "None")
+const aY = ai.GetLongQuests()
+	aE("autopilot_later", if #aY > 0 then table.concat(aY, "\n") else "None")
 
-const aW = ar.GetDisabled()
-	aD(
+const aZ = ar.GetDisabled()
+	aE(
 		"autopilot_health",
-		if #aW > 0
-			then `These stopped working and are off until the next start: {table.concat(aW, ", ")}. Everything else goes on. A game update is the usual reason.`
+		if #aZ > 0
+			then `These stopped working: {table.concat(aZ, ", ")}. Everything else goes on. To try them again, rejoin and run the script again. A game update is the usual reason.`
 			else "Nothing, everything works"
 	)
 
-const aX = at.GetDecisions(av)
-	aD("autopilot_why", if #aX > 0 then table.concat(aX, "\n") else "Nothing yet")
+const a_ = at.GetDecisions(aw)
+	aE("autopilot_why", if #a_ > 0 then table.concat(a_, "\n") else "Nothing yet")
 end
 
-const function aT()
+const function aW()
 	if not ac.autopilot then
-		aD("autopilot_plan", "Turn on Autopilot to see the plan for this account")
+		aE("autopilot_plan", "Turn on the Autopilot switch in Home to see the plan")
 		return
 	end
 	ai.Refresh(true)
-	aD("autopilot_plan", aL())
+	aE("autopilot_plan", aM())
 end
 
 return {
-	GetKind = aH,
-	GetPlan = aL,
-	GetTime = aK,
-	GetNeeds = aM,
-	GetProgress = aJ,
-	Update = aS,
-	UpdateInfo = aR,
-	UpdatePlan = aT,
+	GetHelp = aR,
+	GetKind = aI,
+	GetPlan = aM,
+	GetTime = aL,
+	GetNeeds = aO,
+	GetProgress = aK,
+	Update = aV,
+	UpdateInfo = aU,
+	UpdatePlan = aW,
 }
 end a.c9=function()local ab=a.cache.c9 if not ab then ab={c=aa()}a.cache.c9=ab end return ab.c end end do local function aa()
 const ab = a.k()
@@ -62834,10 +62909,11 @@ const ah = a.c8()
 const ai = a.aA()
 const aj = a.c9()
 const ak = a.az()
+const al = a.bW()
 
-const al = 5
+const am = 5
 
-const am = {
+const an = {
 	"autopilot_target",
 	"autopilot_star_field",
 	"autopilot_rule",
@@ -62851,19 +62927,35 @@ const am = {
 	"autopilot_speed",
 }
 
-const an = 30
-const ao = 60
+const ao = 30
+const ap = 60
 
-const function ap()
-	const aq = ad.UI
-	if aq then
-		pcall(ah, aq.Items, af.State.Managed, ac.autopilot)
+const function aq()
+	const ar = ad.UI
+	if ar then
+		pcall(ah, ar.Items, af.State.Managed, ac.autopilot)
 	end
 end
 
-const function aq()
+local ar = false
+
+const function as()
+	const at = ad.Notify
+	if ar or not at or not ac.autopilot or ag.IsStarted() then
+		return
+	end
+	ar = true
+	at(
+		"Autopilot",
+		"It only farms for now. Open Autopilot > Setup, pick what this account should become, read the plan and press Start.",
+		{ Type = "warning", Persistent = true }
+	)
+end
+
+const function at()
+	as()
 	ae.Cancel"autopilot_overview"
-ap()
+aq()
 	aj.UpdateInfo()
 	if not ac.autopilot then
 		return
@@ -62873,24 +62965,33 @@ ae.Add("autopilot_overview", function()
 		while true do
 
 pcall(aj.Update)
-			ap()
-			task.wait(al)
+			aq()
+			task.wait(am)
 		end
 	end)
 	task.defer(aj.UpdatePlan)
 end
 
-const function ar(as)
-	const at = getgenv().setfpscap
-	if type(at) == "function" and (as == "Light" or ad.LightMode) then
-		ad.LightMode = as == "Light"
-		pcall(at, if as == "Light" then an else ao)
+const function au(av)
+	const aw = getgenv().setfpscap
+	if type(aw) == "function" and (av == "Light" or ad.LightMode) then
+		ad.LightMode = av == "Light"
+		pcall(aw, if av == "Light" then ao else ap)
 	end
 end
 
-ab.Subscribe("autopilot", aq)
-for as, at in am do
-	ab.Subscribe(at, function()
+const function av()
+	const aw = ag.GetStartedTarget()
+	if aw == "Tad Alt" and ac.autopilot_target == al.NoTarget then
+		ab.Set("autopilot_target", aw)
+	end
+end
+
+av()
+ab.Subscribe("autopilot_target", av)
+ab.Subscribe("autopilot", at)
+for aw, ax in an do
+	ab.Subscribe(ax, function()
 		af.Reset()
 		aj.UpdateInfo()
 		if ac.autopilot then
@@ -62898,13 +62999,17 @@ for as, at in am do
 		end
 	end)
 end
-ab.Subscribe("autopilot_speed", ar)
+ab.Subscribe("autopilot_speed", au)
 ab.OnChange("autopilot_plan_refresh", aj.UpdatePlan)
 
 ab.OnChange("autopilot_start", function()
-	const as = ad.Notify
+	const aw = ad.Notify
 if not ac.autopilot then
-		as("Autopilot", "Turn on Autopilot in Home first", { Type = "error" })
+		aw("Autopilot", "First turn on the Autopilot switch in Home.", { Type = "error" })
+		return
+	end
+	if ac.autopilot_target == al.NoTarget then
+		aw("Autopilot", "First pick what this account should become, in step 1.", { Type = "error" })
 		return
 	end
 
@@ -62914,18 +63019,24 @@ ai.ResetOwnSlots()
 	af.Reset()
 	aj.Update()
 	ak.Event("Started the plan for", ac.autopilot_target)
-	as("Autopilot", `Started: {ac.autopilot_target}`)
+	aw("Autopilot", `Started: {ac.autopilot_target}. It does the rest, check Needs You now and then.`)
 end)
 
-ab.OnChange("autopilot_pause", function(as)
+ab.OnChange("autopilot_help", function()
+	const aw = ad.Notify
+setclipboard(aj.GetHelp())
+	aw("Autopilot", "Copied. Paste it to whoever is helping you.")
+end)
+
+ab.OnChange("autopilot_pause", function(aw)
 	if ac.autopilot then
-		ab.Set("autofarm", as ~= true)
+		ab.Set("autofarm", aw ~= true)
 		aj.UpdateInfo()
 	end
 end)
 
-ar(ac.autopilot_speed)
-aq()
+au(ac.autopilot_speed)
+at()
 return nil
 end a.da=function()local ab=a.cache.da if not ab then ab={c=aa()}a.cache.da=ab end return ab.c end end do local function aa()
 const ab = a.h()
