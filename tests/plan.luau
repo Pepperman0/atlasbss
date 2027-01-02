@@ -32,7 +32,7 @@ local target = {
 	SlotsMax = 50,
 	Level = 12,
 	SupportGear = {},
-	Must = {},
+	Must = { "Petal Belt" },
 	Skip = {},
 }
 Plan.SetTarget(target, Model.Gear)
@@ -42,7 +42,7 @@ assert(Plan.IsPetalSaved({}, 1), "the first petal is for the belt")
 assert(not Plan.IsPetalSaved({}, 2), "two petals are enough for both")
 assert(not Plan.IsPetalSaved({ ["Petal Belt"] = true }, 1), "the next petal is for the wand")
 assert(not Plan.IsPetalSaved({ ["Coconut Belt"] = true }, 1), "a better belt needs no petal")
-target.Skip = { ["Petal Belt"] = true }
+target.Must = {}
 Plan.SetTarget(target, Model.Gear)
-assert(not Plan.IsPetalSaved({}, 1), "a target without the belt can use the wand")
-print("ok   the first Spirit Petal is saved for the belt")
+assert(not Plan.IsPetalSaved({}, 1), "an account that doesn't need the belt buys the wand first")
+print("ok   the first Spirit Petal goes to the right item")

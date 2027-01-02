@@ -67,17 +67,10 @@ Plan.MaterialFields = material_fields
 
 const BELT = "Petal Belt"
 
---- The first Spirit Petal is for the belt. Both need one, it can't be farmed and the belt is what lasts.
+--- Accounts that have to own the belt use their first Spirit Petal for it, Tide Popper replaces their wand later. For
+--- everyone else the wand pays for itself much sooner. Both need a petal and it can't be farmed.
 function Plan.IsPetalSaved(owned: { [string]: boolean? }, petals: number): boolean
-	if petals >= 2 or owned[BELT] or owned["Coconut Belt"] then
-		return false
-	end
-	for _, item in gear do
-		if item.Name == BELT then
-			return true
-		end
-	end
-	return false
+	return must[BELT] == true and petals < 2 and not owned[BELT] and not owned["Coconut Belt"]
 end
 
 --- Gear that isn't owned or already replaced by something better
