@@ -968,7 +968,8 @@ end)
 
 --- The real map, with an account that discovered this many bee types and has this many bees
 local function new_map(world, account)
-	local State = { Bees = account.Bees, Humanoid = { WalkSpeed = 30 } }
+	local humanoid = { WalkSpeed = 30, UseJumpPower = true, JumpPower = account.JumpPower or 1000 }
+	local State = { Bees = account.Bees, Humanoid = humanoid }
 	local toys, gates = {}, {}
 	local function module(req)
 		return { Req = req }
@@ -1004,6 +1005,7 @@ local function new_map(world, account)
 			return if type(path) == "table" then path.Req else stubs[path] or world.Services
 		end,
 		workspace = {
+			Gravity = 196.2,
 			Toys = {
 				FindFirstChild = function(_, name)
 					return toys[name]
@@ -1046,10 +1048,13 @@ local function new_map(world, account)
 	for _, name in { "waypoints", "connections", "edge_rules", "node_rules", "cannonlinks", "jumplinks" } do
 		stubs[`@s/{data}{name}`] = world.Load(data .. name, {})
 	end
-	for _, name in { "shortcut_cost", "access", "route_rules", "search" } do
+	for _, name in { "shortcut_cost", "access", "route_rules", "search", "jump_limits" } do
 		stubs[`@s/movement/pathfinding/{name}`] = world.Load(`movement/pathfinding/{name}`, stubs, globals)
 	end
-	return world.Load("movement/pathfinding", stubs, globals), stubs["@s/movement/pathfinding/mesh_data/waypoints"]
+	return world.Load("movement/pathfinding", stubs, globals),
+		stubs["@s/movement/pathfinding/mesh_data/waypoints"],
+		stubs["@s/movement/pathfinding/jump_limits"],
+		humanoid
 end
 local function labels(path)
 	local list = {}
@@ -1101,6 +1106,62 @@ test("jump shortcuts don't go through a closed gate", function(world)
 		jumped = jumped or point.Label == "Jump1" and point.Position == points[to]
 	end
 	same(jumped, false, "jumping through it")
+end)
+
+--- If a path uses the jump onto `target`
+local function jumps_to(path, target)
+	for _, point in path or {} do
+		if string.find(point.Label, "^Jump1?$") and point.Position == target then
+			return true
+		end
+	end
+	return false
+end
+
+test("a new account walks around a jump that's too high for it", function(world)
+	--up to Clover Field, 16 studs. 55 is what every account has without boots, which gets it 7.7 studs up.
+	local from, to = 334, 166
+	local New, points = new_map(world, { Types = 0, Bees = 5, JumpPower = 55 })
+	local path = New.GetPath(from, to, false, true)
+	same(path ~= nil, true, "there's another way")
+	same(jumps_to(path, points[to]), false, "jumping with 55")
+	same(points[to].Y - points[from].Y, 16, "height of the jump")
+
+	local Strong = new_map(world, { Types = 0, Bees = 5, JumpPower = 90 })
+	same(jumps_to(Strong.GetPath(from, to, false, true), points[to]), true, "jumping with 90")
+end)
+
+test("a jump that keeps failing is left alone until the jump power goes up", function(world)
+	local from, to = 334, 166
+	local Map, points, Limits, humanoid = new_map(world, { Types = 0, Bees = 5, JumpPower = 90 })
+	local function jumps()
+		return jumps_to(Map.GetPath(from, to, false, true), points[to])
+	end
+	Limits.Fail(points[to])
+	same(jumps(), true, "after one try")
+	Limits.Fail(points[to])
+	same(jumps(), false, "after two tries")
+	humanoid.JumpPower = 100
+	same(jumps(), true, "with better boots")
+	humanoid.JumpPower = 90
+	world.Wait(3600)
+	same(jumps(), true, "an hour later")
+end)
+
+test("a jump without a way around it is still tried", function(world)
+	local Map = new_map(world, { Types = 0, Bees = 50, JumpPower = 90 })
+	local Weak = new_map(world, { Types = 0, Bees = 50, JumpPower = 55 })
+	--every place that could be reached before has to stay reachable
+	local checked, lost = 0, 0
+	for to = 1, 3600, 45 do
+		local ok, path = pcall(Map.GetPath, 1, to, false, true)
+		if ok and path then
+			checked += 1
+			lost += if Weak.GetPath(1, to, false, true) then 0 else 1
+		end
+	end
+	same(checked > 20, true, `{checked} places checked`)
+	same(lost, 0, "places without a path")
 end)
 
 test("hidden stickers in locked places are left alone", function(world)

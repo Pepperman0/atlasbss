@@ -4,6 +4,7 @@ const StateConfig = require("@s/core/config").State
 
 const Search = require("@s/movement/pathfinding/search")
 const Blocked = require("@s/movement/pathfinding/route_rules")
+const JumpLimits = require("@s/movement/pathfinding/jump_limits")
 const RunCustomPath = require("@s/movement/pathfinding/paths")
 const GetGliderRoute = require("@s/movement/pathfinding/glide").GetRoute
 
@@ -91,7 +92,28 @@ const function GetPath(
 		end
 		else nil
 
-	return Search(waypoints, connections, from, to, start, destination, cannon_links, blocked, start_blocked)
+	const function search(jumps: { { read From: number, read To: number } }): Path?
+		local without = blocked
+		if #jumps > 0 then
+			const edges: Types.BlockedEdges = {}
+			for node, row in if blocked and blocked.Edges then blocked.Edges else {} do
+				edges[node] = table.clone(row)
+			end
+			for _, jump in jumps do
+				const row = edges[jump.From] or {}
+				row[jump.To] = true
+				edges[jump.From] = row
+			end
+			without = { Edges = edges, Nodes = if blocked then blocked.Nodes else nil } :: Types.Blocked
+		end
+		return Search(waypoints, connections, from, to, start, destination, cannon_links, without, start_blocked)
+	end
+
+	if custom_connections or ignore_locked then
+		return search({})
+	end
+	--a jump that isn't a shortcut can be the only way, so it's still tried when there's nothing else
+	return search(JumpLimits.GetBlocked(true)) or search(JumpLimits.GetBlocked(false))
 end
 
 --- True when the only thing in the way is something this account hasn't unlocked. From inside of such a place there is no
@@ -216,8 +238,13 @@ const function Pathfind(waypoint: Vector3, name: string?, waypoints: Path?): boo
 				const radius = if is_night_edge then 1.2 else nil
 
 				if not WalkRoute(humanoid, root, target, next_target, start_y, radius) then
+					if should_jump and not Stopped(humanoid) then
+						JumpLimits.Fail(target)
+					end
 					success = false
 					break
+				elseif should_jump then
+					JumpLimits.Succeed(target)
 				end
 			end
 		end
