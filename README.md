@@ -5,7 +5,7 @@
     <a href="AUTOPILOT.md">Guide</a> ·
     <a href="AUTOPILOT.md#known-issues">Known issues</a> ·
     <a href="CONTRIBUTING.md">Contributing</a> ·
-    <a href="https://github.com/Pepperman0/atlasbss/issues">Report a problem</a>
+    <a href="https://github.com/Pepperman0/atlasbss-autopilot/issues">Report a problem</a>
   </p>
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg" alt="License: AGPL-3.0-only" /></a>
@@ -14,7 +14,7 @@
 </div>
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/Pepperman0/atlasbss/autopilot/release/autopilot.luau"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Pepperman0/atlasbss-autopilot/autopilot/release/autopilot.luau"))()
 ```
 
 > [!WARNING]

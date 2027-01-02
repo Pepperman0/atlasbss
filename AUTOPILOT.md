@@ -5,7 +5,7 @@ Autopilot runs a whole Bee Swarm Simulator account by itself: fields, quests, be
 It's a fork of [Atlas BSS](https://github.com/Chris12089/atlasbss) and is still being tested. Read [what hasn't been tested](#what-hasnt-been-tested) before you use it on an account you care about.
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/Pepperman0/atlasbss/autopilot/release/autopilot.luau"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Pepperman0/atlasbss-autopilot/autopilot/release/autopilot.luau"))()
 ```
 
 ## Start in 5 steps
