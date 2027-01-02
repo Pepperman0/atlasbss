@@ -223,6 +223,17 @@ function Plan.GetCraftHours(offer: PlanOffer): number
 	return hours
 end
 
+--- Hours of farming for everything an offer still misses, without what shops sell
+function Plan.GetFarmHours(offer: PlanOffer, can_get: (string) -> boolean): number
+	local hours = 0
+	for name, amount in offer.Needs.Raw do
+		if material_fields[name] and not can_get(name) then
+			hours += amount / Plan.GetDefaultDrops(name)
+		end
+	end
+	return hours
+end
+
 --- Hours until every material is there, farming and blending happen next to each other
 const function get_material_hours(
 	offer: PlanOffer,

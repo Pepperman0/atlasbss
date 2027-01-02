@@ -58,6 +58,8 @@ const PASSIVE_GAIN = 0.5
 const MAX_SLOT_HOURS = 120
 const IDLE_SHARE = 0.5
 const FUTURE_SLOTS = 30
+--above 0 farming for materials starts before the honey is there, 1 is when both would be done at the same time
+const MATERIALS_EARLY = 0
 --how many gifted types the best star amulet needs
 const SUPREME_TYPES = 40
 --hours of blending that other gear may take away from it
@@ -583,7 +585,8 @@ const function find_amulets(state: HiveState, offers: { Plan.PlanOffer }): Plan.
 		Honey = jelly * get_jelly_price(),
 		Total = jelly * get_jelly_price() + cost,
 		Needs = { Crafts = {}, Raw = {} },
-		Gain = math.max(get_gain(next_tier, nil), if NeedsPassive(data) then PASSIVE_GAIN else 0),
+		--the types also count for every tier after this one
+		Gain = math.max(get_gain(next_tier, nil) * 2, if NeedsPassive(data) then PASSIVE_GAIN else 0),
 	}
 	Autopilot.Discover = found
 	table.insert(offers, offer)
@@ -1292,14 +1295,21 @@ const function Refresh(force: boolean?)
 
 	const waiting = if goal and next(goal.Needs.Raw) ~= nil
 		then goal
-		elseif future and honey >= future.Total then future
+		elseif
+			future
+			and (
+				honey >= future.Total
+				or Plan.GetFarmHours(future, can_get) * MATERIALS_EARLY
+					> (future.Total - honey) / math.max(income.Income, 1)
+			)
+		then future
 		else goal
 
 	local field, reason
 	if waiting then
 		field, reason = Plan.GetMaterialField(
 			waiting,
-			honey,
+			if waiting == future then math.huge else honey,
 			FieldAvailable,
 			if StateConfig.autopilot_learn then Rates.GetItem else nil
 		)
