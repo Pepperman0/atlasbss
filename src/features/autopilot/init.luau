@@ -55,7 +55,8 @@ const ROLL_IDLE_HONEY = 5e9
 const PASSIVE_ROLLS = 6
 --an account that only exists for a passive goes for it first, a doubled honey rate also finds it sooner though
 const PASSIVE_GAIN = 0.5
-const MAX_SLOT_HOURS = 120
+--saving longer than this for one more slot isn't worth it, then a gifted bee outside the plan goes instead
+const MAX_SLOT_HOURS = 24
 const IDLE_SHARE = 0.5
 const FUTURE_SLOTS = 30
 --what the slowest material adds to its field once honey isn't what the target waits for, as a share of the income
@@ -464,7 +465,7 @@ const function is_full(data: Types.ClientStatCache, bees: { Plan.PlanBee }): boo
 		and #Plan.GetSpareBees(bees, "Mythic") == 0
 end
 
---- Another slot is better than giving up a gifted bee, unless it takes weeks
+--- Another slot is better than giving up a gifted bee, unless it takes more than a day
 const function can_add_slot(data: Types.ClientStatCache): boolean
 	const item = if (data.UnlockedCells or 25) < Plan.SLOTS_MAX then Shop.Find(SLOT) else nil
 	const price = if item then Shop.GetCost(item, data) else nil
