@@ -68,6 +68,8 @@ It never spends Robux and never trades. No setting changes that.
 
 Reports are off by default and only go to your own Discord webhook. Your username isn't in them unless you turn that on. They have the bees, items, honey and problems of the last two hours, which is what makes a bug fixable.
 
+Separately from that, Atlas connects to a server run by the original Atlas developer. It's on by default and is used to follow your main and for the honey picture in the webhook. It gets your Roblox user ID, the field you farm, who you follow and the numbers in that picture. Turn off **Enable Websocket** in the Settings tab to stop it. You may have to turn on **Show All Atlas Tabs** in Advanced to see that tab.
+
 To report a problem, open an issue with the report file, the release number from the window title and what you expected to happen.
 
 ## What hasn't been tested
