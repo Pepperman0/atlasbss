@@ -9,6 +9,7 @@ const Hive = require("@s/features/hive")
 const Remotes = require("@s/remotes")
 const Move = require("@s/movement").Move
 const Autopilot = require("@s/features/autopilot")
+const Shop = require("@s/features/autopilot/shop")
 const Stats = require("@s/features/autopilot/stats")
 const Shops = require("@s/movement/shops")
 
@@ -107,7 +108,8 @@ Manager.Add("hive", function(context): boolean
 			worked = true
 			data = Remotes.Cache()
 		else
-			const honey = Player.CoreStats.Honey.Value
+			--without the honey that autopilot has to keep
+			const honey = if StateConfig.autopilot then Shop.GetHoney() else Player.CoreStats.Honey.Value
 			const budget = if StateConfig.autopilot then math.min(honey, Autopilot.State.LevelBudget) else honey
 			--a bit more than planned, otherwise rounding leaves the last bee one treat short
 			const affordable = math.min(honey, budget * 1.01) // Hive.TREAT_PRICE
