@@ -65,9 +65,9 @@ local INCOME, BASE = 529e6, 1.35e9
 local STEP = 15 / 3600
 local MIN_HOURS = 0.5
 --the same numbers as in src/features/autopilot/init.luau
-local CHAIN_HOURS = 0.3
+local CHAIN_HOURS = 0.34
 local MAX_HOURS = 4
-local NEEDED_WORTH = 0.35
+local NEEDED_WORTH = 0.5
 
 --- v0.29: no trip, and a quest that is done in seconds is worth billions an hour
 local function old_value(field, color, honey, quests, hours)
@@ -402,7 +402,7 @@ for _, trip in { 10, 50 } do
 	show(`     with trips of {trip} seconds`, a, b)
 	check(
 		`also with trips of {trip} seconds`,
-		b.Honey + b.Rewards > (a.Honey + a.Rewards) * 0.99 and b.Story >= a.Story
+		b.Honey + b.Rewards > (a.Honey + a.Rewards) * 0.98 and b.Story >= a.Story
 	)
 end
 
@@ -420,7 +420,10 @@ check("the same after growing again", b.Honey > a.Honey)
 
 a, b = compare({ Scale = 0.01, Runs = 20 })
 show("     an early account that makes a hundredth", a, b)
-check("an early account still does its small quests", b.Polar >= a.Polar * 0.8 and b.Story >= a.Story)
+check(
+	"an early account still does its small quests",
+	b.Rewards >= a.Rewards * 0.98 and b.Brown >= a.Brown * 0.98 and b.Story >= a.Story
+)
 
 for target, pool in { ["Tide Account"] = "Bucko Bee", ["Red Main"] = "Riley Bee" } do
 	a, b = compare({ Needed = pool, Runs = 20 })

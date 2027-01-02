@@ -852,7 +852,7 @@ const BOOST_GAIN, WIND_GAIN = 0.45, 0.3
 const MIN_BOOST_TIME = 90
 --quests that only come once lead to the next one, and the last ones of a chain have the best rewards. Hours of the best
 --field that one of them may cost, and how many at least for the quests that a target needs hundreds of.
-const CHAIN_HOURS, NEEDED_HOURS = 0.3, 0.35
+const CHAIN_HOURS, NEEDED_HOURS = 0.34, 0.5
 --goo only comes from the few tokens that make it
 const GOO_SHARE = 0.03
 --one is thrown every three seconds, so this lasts for a while
