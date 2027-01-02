@@ -1851,6 +1851,44 @@ test("treats for levels leave the honey that has to stay", function(world)
 	same(bought * 10000 <= 100e9, true, `{bought * 10000 / 1e9}b spent of 100b`)
 end)
 
+test("a rejoin doesn't turn the helpers back into the growing hive", function(world)
+	local Plan = world.Load("features/autopilot/plan", {})
+	local Targets = world.Load("features/autopilot/targets", {})
+	local target = Targets.Get("Tad Alt")
+	local types = table.clone(target.Growth)
+	local rarities = { Tadpole = "Mythic", Festive = "Event" }
+	--a full hive with two mythic bees and nothing that the growing hive could give up
+	types.Tadpole = 2
+	types.Bubble += 1
+	Plan.SetTarget(target, {})
+	local count = 0
+	for _, amount in types do
+		count += amount
+	end
+	types.Tadpole += 45 - count
+	types.Bubble -= 1
+	local bees = plan_bees(types, 12, rarities)
+	while #bees < 45 do
+		table.insert(bees, plan_bees({ Tadpole = 1 }, 12, rarities)[1])
+	end
+	Plan.SetPhase(bees)
+	same(Plan.GetPhase(), "Final", "phase of the full hive")
+
+	--the final one wants a Rage Bee and no Baby Bees
+	for _, bee in bees do
+		if bee.Type == "Baby" then
+			bee.Type = "Rage"
+			break
+		end
+	end
+	Plan.SetPhase(bees)
+	same(Plan.GetPhase(), "Final", "phase after the first helper")
+
+	Plan.SetTarget(target, {})
+	Plan.SetPhase(bees)
+	same(Plan.GetPhase(), "Final", "phase after a rejoin")
+end)
+
 if failed > 0 then
 	print(`{failed} failed`)
 	process.exit(1)

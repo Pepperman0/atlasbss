@@ -1286,8 +1286,15 @@ function Plan.SetPhase(bees: { PlanBee })
 	end
 
 	const full = #bees >= current.Slots and final ~= current.Growth
-	if full and phase == "Growth" and #Plan.GetSpareBees(bees, "Mythic", true) == 0 then
-		out_of_spares = true
+	if full and phase == "Growth" then
+		--Helpers that only the final hive wants don't count. They're already part of it after a rejoin, and would be rolled
+		--back into bees of the growing hive.
+		const counts = count_types(bees)
+		local spares = 0
+		for _, bee in Plan.GetSpareBees(bees, "Mythic", true) do
+			spares += if counts[bee.Type] <= (final[bee.Type] or 0) then 0 else 1
+		end
+		out_of_spares = spares == 0
 	end
 
 	const wanted: PlanPhase = if full and (mythics >= MYTHICS_FOR_FINAL or out_of_spares) then "Final" else "Growth"
