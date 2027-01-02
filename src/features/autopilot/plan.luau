@@ -904,6 +904,19 @@ end
 
 Plan.IsPlanned = is_planned
 
+--- Bees of a combo that the finished hive should have
+const function is_in_combo(name: string): boolean
+	const current = target
+	for _, combo in if current then current.Combos else {} do
+		for _, slot in combo.Slots do
+			if slot.Type == name then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 --- Event bee to save tickets for while the hive still has to grow
 function Plan.GetFirstEvent(bees: { PlanBee }, can_buy: (string) -> boolean): string?
 	if phase ~= "Growth" then
@@ -1040,7 +1053,7 @@ function Plan.GetSpareBees(bees: { PlanBee }, mode: PlanSpareMode?, borrowed: bo
 		end)
 	elseif mode == "Everything" then
 		take(0, function(bee)
-			return bee.Rarity ~= "Mythic" and not is_planned(bee.Type)
+			return bee.Rarity ~= "Mythic" and not is_planned(bee.Type) and not is_in_combo(bee.Type)
 		end)
 		--more than the hive has a place for, even when they're gifted
 		take(0, function(bee)

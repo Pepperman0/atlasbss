@@ -1889,6 +1889,28 @@ test("a rejoin doesn't turn the helpers back into the growing hive", function(wo
 	same(Plan.GetPhase(), "Final", "phase after a rejoin")
 end)
 
+test("the Tabby Bee of a planned combo isn't a spare one", function(world)
+	local Plan = world.Load("features/autopilot/plan", {})
+	local Targets = world.Load("features/autopilot/targets", {})
+	local rarities = { Tabby = "Event", Bear = "Event", Puppy = "Event", Buoyant = "Mythic", Cobalt = "Event" }
+	for name, kept in { ["Blue Main"] = true, ["Tide Account"] = true, ["Tad Alt"] = false } do
+		Plan.SetTarget(Targets.Get(name), {})
+		local bees = plan_bees({ Tabby = 1, Bear = 1, Puppy = 1, Cobalt = 1, Buoyant = 43 }, 15, rarities)
+		Plan.SetPhase(bees)
+		if name ~= "Tad Alt" then
+			same(Plan.GetPhase(), "Final", "phase")
+		end
+		local spare = {}
+		for _, bee in Plan.GetSpareBees(bees, "Everything") do
+			spare[bee.Type] = true
+		end
+		if kept then
+			same(spare.Tabby, nil, `{name} gives up Tabby Bee`)
+			same(spare.Cobalt, true, `{name} gives up Cobalt Bee`)
+		end
+	end
+end)
+
 if failed > 0 then
 	print(`{failed} failed`)
 	process.exit(1)
