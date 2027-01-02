@@ -84,11 +84,18 @@ function Scheduler.Run(seconds: number, stop: (() -> boolean)?)
 	local finish = now + seconds
 	while now < finish and not (stop and stop()) do
 		now += FRAME
-		local due, later = {}, {}
-		for _, entry in waiting do
-			table.insert(if entry.Time <= now then due else later, entry)
+		local due = {}
+		local kept = 0
+		for i = 1, #waiting do
+			local entry = waiting[i]
+			waiting[i] = nil
+			if entry.Time <= now then
+				table.insert(due, entry)
+			else
+				kept += 1
+				waiting[kept] = entry
+			end
 		end
-		waiting = later
 		table.sort(due, function(a, b)
 			return if a.Time == b.Time then a.ID < b.ID else a.Time < b.Time
 		end)

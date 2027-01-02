@@ -281,13 +281,26 @@ local function find_child(data, name: string)
 	return nil
 end
 
+--methods a class has, looked up once. All of them are there before the script starts.
+local method_cache = {}
 local function find_method(class, name: string)
-	for class_name, list in methods do
-		if class_name ~= "Instance" and class.Bases[class_name] and list[name] then
-			return list[name]
-		end
+	local known = method_cache[class]
+	if not known then
+		known = {}
+		method_cache[class] = known
 	end
-	return methods.Instance[name]
+	local method = known[name]
+	if method == nil then
+		method = methods.Instance[name] or false
+		for class_name, list in methods do
+			if class_name ~= "Instance" and class.Bases[class_name] and list[name] then
+				method = list[name]
+				break
+			end
+		end
+		known[name] = method
+	end
+	return method
 end
 
 local function get_name(instance): string
@@ -442,6 +455,7 @@ Fake.Fire = function(instance, name: string, ...)
 end
 Fake.Methods = function(class_name: string, list)
 	methods[class_name] = methods[class_name] or {}
+	table.clear(method_cache)
 	for name, method in list do
 		methods[class_name][name] = method
 	end

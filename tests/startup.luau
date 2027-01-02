@@ -6,6 +6,7 @@
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
+local task = require("@lune/task")
 
 --what ships. Another file can be tested with ATLAS_SCRIPT.
 local SCRIPT = process.env.ATLAS_SCRIPT or "dist/script.luau"
@@ -137,10 +138,27 @@ if wanted then
 	error(`There is no account "{wanted}"`)
 end
 
---every account gets its own process, nothing can be left over from the one before
-local failed = 0
-for _, account in ACCOUNTS do
-	local result = process.exec("lune", { "run", "tests/startup.luau", account.Name })
+--every account gets its own process, nothing can be left over from the one before. A few run at once, GitHub has 4 cores.
+local WORKERS = 4
+local results = {}
+local started, running, failed = 0, 0, 0
+while started < #ACCOUNTS or running > 0 do
+	if started < #ACCOUNTS and running < WORKERS then
+		started += 1
+		running += 1
+		local index = started
+		task.spawn(function()
+			local ok, result = pcall(process.exec, "lune", { "run", "tests/startup.luau", ACCOUNTS[index].Name })
+			results[index] = if ok then result else { ok = false, stdout = "", stderr = tostring(result) }
+			running -= 1
+		end)
+	else
+		task.wait(0.02)
+	end
+end
+
+for i, account in ACCOUNTS do
+	local result = results[i]
 	print(`{if result.ok then "ok  " else "FAIL"} {account.Name}`)
 	if not result.ok then
 		failed += 1
