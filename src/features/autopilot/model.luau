@@ -518,6 +518,12 @@ function Model.GuessIncome(rate: number): number
 	return 15000 + rate / (known :: number) * REAL_RATE
 end
 
+--- Gear that replaces each other is one kind, everything else is its own
+function Model.GetGearKind(name: string): string
+	const item = gear_by_name[name]
+	return if item and item.Line then item.Line else name
+end
+
 --- How much more honey gear makes, 0.1 is 10% more
 function Model.GetGearGain(
 	name: string,

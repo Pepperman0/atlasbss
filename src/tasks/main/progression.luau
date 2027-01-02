@@ -21,6 +21,7 @@ const Nectars = require("@s/utils/constants/planters/nectars")
 
 const Autopilot = require("@s/features/autopilot")
 const Blender = require("@s/features/autopilot/blender")
+const Model = require("@s/features/autopilot/model")
 const Plan = require("@s/features/autopilot/plan")
 const Shop = require("@s/features/autopilot/shop")
 const Health = require("@s/features/autopilot/health")
@@ -118,7 +119,7 @@ const function buy(offer: Plan.PlanOffer?): boolean
 	else
 		Health.Succeed(offer.Name)
 		if done then
-			Rates.AddPurchase(offer.Name, offer.Gain or 0)
+			Rates.AddPurchase(Model.GetGearKind(offer.Name), offer.Gain or 0)
 		end
 	end
 	return true

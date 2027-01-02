@@ -19,6 +19,9 @@ const RECENT_HOURS = 1
 --saved next to the fields, a rejoin would start from nothing otherwise
 const INCOME = "@Income"
 const INCOME_SECONDS = 1800
+--bought but not measured yet. Saved like a field, so a rejoin doesn't lose it: `Hours` played since the last purchase,
+--`Honey` per hour before the first one and the gain that every kind promised.
+const WAITING = "@Waiting"
 
 --only these stay in one field, quests and bosses give honey and items that have nothing to do with it
 const FARM_TASKS: { [string]: boolean? } = { set_field = true, quests = true }
@@ -154,6 +157,8 @@ end
 
 --- A hive that changed its color makes something else everywhere
 const function ForgetFields()
+	--the income would change because of the color and not because of what was bought
+	fields[WAITING] = nil
 	for name in fields do
 		if string.sub(name, 1, 1) ~= "@" or string.sub(name, 1, #POLLEN) == POLLEN then
 			fields[name] = nil
@@ -161,61 +166,79 @@ const function ForgetFields()
 	end
 end
 
---how much of the promised gain earlier purchases really brought, saved with the rest
+--how much of the promised gain earlier purchases really brought, saved with the rest. `Items` has every kind of gear,
+--`Hours` counts all purchases and `Honey` adds up their shares.
 const GAINS = "@Gains"
 const MIN_SHARE, MAX_SHARE = 0.5, 1.5
+--the same item is rarely bought twice, so what a purchase teaches counts for its kind. Other kinds only follow a bit.
+const OTHER_KINDS = 0.25
 
---- Corrects a gain from the model with what similar gear did on this account
-const function Correct(name: string, gain: number): number
+--- Corrects a gain from the model with what gear of the same kind did on this account
+const function Correct(kind: string, gain: number): number
 	const learned = fields[GAINS]
-	const share = if learned then learned.Items[name] or learned.Honey / math.max(learned.Hours, 1) else 1
-	return gain * math.clamp(if share > 0 then share else 1, MIN_SHARE, MAX_SHARE)
+	if not learned then
+		return gain
+	end
+	const average = learned.Honey / math.max(learned.Hours, 1)
+	const share = learned.Items[kind] or 1 + (average - 1) * OTHER_KINDS
+	return gain * math.clamp(share, MIN_SHARE, MAX_SHARE)
 end
 
-type Purchase = { Name: string, Gain: number, Before: number, Time: number }
-const waiting: { Purchase } = {}
---one before it has to be over before the next one can be measured
-const MEASURE_SECONDS = 2 * 3600
+--the last hour has to be completely after the purchase
+const MEASURE_HOURS = RECENT_HOURS
 
 --- Remembers the income before something was bought, so the real gain can be checked later
-const function AddPurchase(name: string, gain: number)
-	const before = GetIncome()
-	if before and gain >= 0.05 then
-		table.insert(waiting, { Name = name, Gain = gain, Before = before, Time = os.clock() })
+const function AddPurchase(kind: string, gain: number)
+	const waiting = fields[WAITING]
+	const before = if waiting then waiting.Honey else GetIncome()
+	if not before or before <= 0 or gain < 0.05 then
+		return
 	end
+
+	const items = if waiting then waiting.Items else {}
+	items[kind] = (1 + (items[kind] or 0)) * (1 + gain) - 1
+	fields[WAITING] = { Hours = 0, Honey = before, Items = items }
+	save()
 end
 
 const function check_purchases()
-	const first = waiting[1]
-	if not first or os.clock() - first.Time < MEASURE_SECONDS then
+	const waiting = fields[WAITING]
+	const first = recent[1]
+	--after a rejoin the income has to settle again first
+	if not waiting or waiting.Hours < MEASURE_HOURS or not first or os.clock() - first.Time < INCOME_SECONDS then
+		return
+	end
+	const now = GetRecent()
+	if not now then
 		return
 	end
 
 	--more than one at once can only be judged together
-	const now = GetRecent()
+	fields[WAITING] = nil
 	local promised = 1
-	for _, purchase in waiting do
-		promised *= 1 + purchase.Gain
+	const kinds: { string } = {}
+	for kind, gain in waiting.Items do
+		promised *= 1 + gain
+		table.insert(kinds, kind)
 	end
-	const names: { string } = {}
-	for _, purchase in waiting do
-		table.insert(names, purchase.Name)
-	end
-	table.clear(waiting)
-	if not now or promised <= 1 then
+	if promised <= 1 then
 		return
 	end
 
-	const real = now / math.max(first.Before, 1) - 1
+	const real = now / math.max(waiting.Honey, 1) - 1
 	Stats.Note(
-		`{table.concat(names, " and ")} {FormatNum(first.Before)}/h to {FormatNum(now)}/h, expected {math.round(
+		`{table.concat(kinds, " and ")} {FormatNum(waiting.Honey)}/h to {FormatNum(now)}/h, expected {math.round(
 			(promised - 1) * 100
 		)}% more, got {math.round(real * 100)}%`
 	)
 	const share = math.clamp(real / (promised - 1), MIN_SHARE, MAX_SHARE)
 	const learned = fields[GAINS] or { Hours = 1, Honey = 1, Items = {} }
 	fields[GAINS] = learned
-	--`Hours` counts the purchases and `Honey` adds up their shares, half of the old ones are forgotten after a while
+	for _, kind in kinds do
+		--one result can be luck, so it only moves halfway
+		learned.Items[kind] = ((learned.Items[kind] or 1) + share) / 2
+	end
+	--half of the old ones are forgotten after a while
 	if learned.Hours >= 12 then
 		learned.Hours /= 2
 		learned.Honey /= 2
@@ -286,6 +309,10 @@ const function Start()
 			--buying things isn't a loss
 			const gained = math.max(0, honey - last_honey)
 			add_recent(gained)
+			const waiting = fields[WAITING]
+			if waiting then
+				waiting.Hours += (now - last_time) / 3600
+			end
 
 			const items, used = Stats.Compare(last_items, eggs)
 			const farmed = if field == last_field then field else nil

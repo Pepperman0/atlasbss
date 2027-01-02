@@ -383,7 +383,7 @@ const function find_gear(recipes: { [string]: Plan.PlanRecipe? }, state: HiveSta
 	for _, gear in Plan.GetGearCandidates(state.Owned, skip) do
 		const offer = get_offer(gear.Name, recipes)
 		if offer then
-			offer.Gain = Rates.Correct(gear.Name, get_gear_gain(gear.Name, state))
+			offer.Gain = Rates.Correct(Model.GetGearKind(gear.Name), get_gear_gain(gear.Name, state))
 			table.insert(offers, offer)
 		end
 	end
