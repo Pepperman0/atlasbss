@@ -441,7 +441,7 @@ const function get_spare_tickets(): number
 	const data = Remotes.Cache()
 	--a mythic egg is worth a few hours of jelly at most then, but nothing else makes the blender faster
 	if (Rates.GetIncome() or 0) >= TICKET_INCOME and #Autopilot.GetFutures() > 0 then
-		return data.Eggs.Ticket or 0
+		return math.max(0, math.floor((data.Eggs.Ticket or 0) - get_reserved_tickets(data)))
 	end
 
 	const mask = Shop.Find(DIAMOND_MASK)

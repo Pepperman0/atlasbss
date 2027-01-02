@@ -58,8 +58,8 @@ const PASSIVE_GAIN = 0.5
 const MAX_SLOT_HOURS = 120
 const IDLE_SHARE = 0.5
 const FUTURE_SLOTS = 30
---above 0 farming for materials starts before the honey is there, 1 is when both would be done at the same time
-const MATERIALS_EARLY = 0
+--what the slowest material adds to its field once honey isn't what the target waits for, as a share of the income
+const MATERIALS_WORTH = 1
 --how many gifted types the best star amulet needs
 const SUPREME_TYPES = 40
 --hours of blending that other gear may take away from it
@@ -879,6 +879,9 @@ const function IsQuestField(quest: Types.QuestData, field: string): boolean
 end
 
 --- The field that makes the most with its boosts and with every quest it helps
+--field of the material that the target will wait for the longest
+local wanted_field: string?, wanted_item: string?
+
 const function get_best_field(income: number): (string?, string?)
 	const quests, hours = get_quests(income)
 	local base = 0
@@ -901,9 +904,14 @@ const function get_best_field(income: number): (string?, string?)
 		const boost = get_boost(field)
 		const with_quests = Plan.GetFieldValue(field, color, honey, quests, hours)
 		const value = with_quests * boost * (if field == Autopilot.Field then STAY else 1)
+			+ (if field == wanted_field then base * MATERIALS_WORTH else 0)
 		if value > most then
 			best, most = field, value
-			reason = if with_quests > honey * 1.05 then "quests" elseif boost > 1 then "a boost" else nil
+			reason = if field == wanted_field
+				then wanted_item
+				elseif with_quests > honey * 1.05 then "quests"
+				elseif boost > 1 then "a boost"
+				else nil
 		end
 	end
 	return best, reason
@@ -1293,23 +1301,32 @@ const function Refresh(force: boolean?)
 		Report.Dry(`donate {donation.Item}`, "donate", donation.Amount, donation.Item, "to the Wind Shrine")
 	end
 
+	--once the materials take longer than all the honey that's left, their field counts for more
+	local farm_hours = 0
+	for _, later in futures do
+		farm_hours += Plan.GetFarmHours(later, can_get)
+	end
+	const honey_hours = math.max(0, left - honey) / math.max(income.Income, 1)
+	wanted_field, wanted_item = nil, nil
+	if future and farm_hours > honey_hours then
+		wanted_field, wanted_item = Plan.GetMaterialField(
+			future,
+			math.huge,
+			FieldAvailable,
+			if StateConfig.autopilot_learn then Rates.GetItem else nil
+		)
+	end
+
 	const waiting = if goal and next(goal.Needs.Raw) ~= nil
 		then goal
-		elseif
-			future
-			and (
-				honey >= future.Total
-				or Plan.GetFarmHours(future, can_get) * MATERIALS_EARLY
-					> (future.Total - honey) / math.max(income.Income, 1)
-			)
-		then future
+		elseif future and honey >= future.Total then future
 		else goal
 
 	local field, reason
 	if waiting then
 		field, reason = Plan.GetMaterialField(
 			waiting,
-			if waiting == future then math.huge else honey,
+			honey,
 			FieldAvailable,
 			if StateConfig.autopilot_learn then Rates.GetItem else nil
 		)
