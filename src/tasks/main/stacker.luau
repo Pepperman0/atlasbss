@@ -10,6 +10,8 @@ const StateConfig = Config.State
 const Remotes = require("@s/remotes")
 const Move = require("@s/movement").Move
 
+const Stickers = require("@s/features/stickers")
+
 const Services = require("@s/services")
 const Player = Services.LocalPlayer
 const WaitWhile = Services.WaitWhile
@@ -27,6 +29,10 @@ const function is_allowed(sticker: Types.Sticker): boolean
 end
 
 const function get_offering(data: Types.ClientStatCache): ((Types.StickerFile | "Tickets")?, string?)
+	if StateConfig.autopilot then
+		return Stickers.GetSpare(data)
+	end
+
 	if next(StateConfig.stacker_stickers) then
 		for _, file in Remotes.GetStackStickers(data) do
 			const sticker = Remotes.GetStickerType(file)

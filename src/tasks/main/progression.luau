@@ -14,6 +14,7 @@ const FormatNum = require("@s/utils/format").FormatNum
 const Remotes = require("@s/remotes")
 const Move = require("@s/movement").Move
 const Dialog = require("@s/features/dialog")
+const Quests = require("@s/features/quests")
 
 const Planters = require("@s/features/planters")
 const Nectars = require("@s/utils/constants/planters/nectars")
@@ -72,6 +73,9 @@ const TRANSLATED = {
 	{ Name = "Bucko Bee", Flag = "BuckoBeeTranslated", Gate = "Blue HQ" },
 	{ Name = "Riley Bee", Flag = "RileyBeeTranslated", Gate = "Red HQ" },
 }
+--part of the honey that a tool for one quest may cost
+const TOOL_SHARE = 0.02
+
 const MOON_CHARM = "MoonCharm"
 const MOON_COST = 100
 --the moon amulet gets better up to this many uses, after that only a lot of spare charms are worth it
@@ -381,6 +385,32 @@ const function buy_ticket_material(): boolean
 	return buy_with_tickets(Autopilot.GetFutures(), data)
 end
 
+--- An old tool that a quest asks for, only when it's next to nothing
+const function buy_quest_tool(): boolean
+	const data = Remotes.Cache()
+	for _, quest in Quests.State.List do
+		const name = quest.Tool
+		const item = if name and not Autopilot.IsSkipped(name) then Shop.Find(name) else nil
+		if not name or not item or Shop.Owns(item, data) or not Shop.CanBuy(item, data) then
+			continue
+		end
+
+		const honey, items = Shop.GetCost(item, data, 1)
+		if not honey or #items > 0 or honey > Shop.GetHoney() * TOOL_SHARE or not Shop.CanReach(item, data) then
+			continue
+		end
+		if Report.Dry(`buy {name}`, "buy", name, "for", quest.Title) then
+			continue
+		end
+
+		if not Shop.Buy(item) and not Context.Cancelled then
+			Autopilot.Fail(name)
+		end
+		return true
+	end
+	return false
+end
+
 const function buy_diamond_egg(): boolean
 	const egg = if Autopilot.IsSkipped(DIAMOND_EGG) then nil else Shop.Find(DIAMOND_EGG)
 	const data = Remotes.Cache()
@@ -619,6 +649,7 @@ Manager.Add("progression", function(): boolean
 		or give_translator()
 		or buy_ticket_material()
 		or buy_diamond_egg()
+		or buy_quest_tool()
 		or state.Rolling and buy_rolling_jelly()
 		or state.Discovering and buy_discovery_jelly()
 		or goal and (make_vial(goal) or buy_materials())

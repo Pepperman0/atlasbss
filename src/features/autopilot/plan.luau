@@ -438,8 +438,9 @@ export type PlanQuest = {
 	Id: string,
 	--honey the whole reward is worth
 	Value: number,
-	--one field, or every field of a color
+	--one field, some fields, or every field of a color
 	Field: string?,
+	Fields: { string }?,
 	Color: string?,
 	--hours of farming this task still takes in the right field
 	Hours: number,
@@ -605,6 +606,8 @@ function Plan.GetFieldValue(
 		local speed = 0
 		if quest.Field then
 			speed = if quest.Field == field then 1 else 0
+		elseif quest.Fields then
+			speed = if table.find(quest.Fields, field) then 1 else 0
 		elseif quest.Color == "Any" then
 			speed = 1
 		elseif quest.Color then
@@ -784,6 +787,8 @@ function Plan.GetPhase(): PlanPhase
 end
 
 Plan.Quotas = quotas
+--bees that an open quest needs right now, they're only borrowed
+Plan.QuestBees = {} :: { [string]: number? }
 
 --royal jelly needed on average for one exact bee, from the rates and pool sizes in the game files
 const JELLY_ODDS: { [string]: number? } = {
@@ -868,7 +873,9 @@ end
 export type PlanSpareMode = "Duplicates" | "Mythic" | "Everything"
 
 --- Bees that can be replaced, worst first. Mythic bees never are, every one of them costs billions.
-function Plan.GetSpareBees(bees: { PlanBee }, mode: PlanSpareMode?): { PlanBee }
+--- Bees that are borrowed for a quest count as spare only with `borrowed`.
+function Plan.GetSpareBees(bees: { PlanBee }, mode: PlanSpareMode?, borrowed: boolean?): { PlanBee }
+	const quest_bees: { [string]: number? } = if borrowed then {} else Plan.QuestBees
 	const counts = count_types(bees)
 	const sorted = table.clone(bees)
 
@@ -889,7 +896,7 @@ function Plan.GetSpareBees(bees: { PlanBee }, mode: PlanSpareMode?): { PlanBee }
 
 	const function take(least: number, allowed: (PlanBee) -> boolean)
 		for _, bee in sorted do
-			const keep = math.max(quotas[bee.Type] or 0, least)
+			const keep = math.max(quotas[bee.Type] or 0, quest_bees[bee.Type] or 0, least)
 			if not taken[bee] and counts[bee.Type] > keep and allowed(bee) then
 				counts[bee.Type] -= 1
 				taken[bee] = true
@@ -1156,7 +1163,7 @@ function Plan.SetPhase(bees: { PlanBee })
 	end
 
 	const full = #bees >= current.Slots and final ~= current.Growth
-	if full and phase == "Growth" and #Plan.GetSpareBees(bees, "Mythic") == 0 then
+	if full and phase == "Growth" and #Plan.GetSpareBees(bees, "Mythic", true) == 0 then
 		out_of_spares = true
 	end
 
@@ -1690,6 +1697,218 @@ function Plan.GetComboSwap(bees: { PlanBee }): PlanSwap?
 	end
 
 	return nil
+end
+
+--- Slots of combos that are already built
+const function get_built_slots(grid: { [number]: PlanBee? }): { [PlanBee]: boolean? }
+	const built: { [PlanBee]: boolean? } = {}
+
+	for _, combo in Plan.Combos do
+		for x = 1, 5 do
+			for y = 1, 10 do
+				const cells: { PlanBee } = {}
+				for _, slot in combo.Slots do
+					const cell_x = x + slot.DX
+					const cell_y = get_row(cell_x, get_height(x, y) + slot.DH)
+					const bee = if cell_y then grid[cell_x * 100 + cell_y] else nil
+
+					if
+						bee
+						and bee.Type == slot.Type
+						and (not slot.Gifted or bee.Gifted)
+						and (not combo.Mutation or bee.Mutations[combo.Mutation])
+					then
+						table.insert(cells, bee)
+					end
+				end
+
+				if #cells == #combo.Slots then
+					for _, bee in cells do
+						built[bee] = true
+					end
+				end
+			end
+		end
+	end
+	return built
+end
+
+--everything is counted in royal jelly. A Slot-Swapper costs 25 tickets, which also buy more than one magic bean.
+const SWAP_JELLY = 60
+const OWNED_SWAP_JELLY = 15
+--taking a bee out of a finished combo means building that again
+const BUILT_JELLY = 60
+
+--- Royal jelly for one bee of a type on average, nothing when jelly can't give it
+function Plan.GetJelly(rarity: string?): number?
+	const odds = JELLY_ODDS[rarity or ""]
+	return if odds then 1 / odds else nil
+end
+
+--- What it takes to get a bee back after something else was rolled over it. Nothing for the ones that are never
+--- touched: gifted, mutated, mythic and event bees and everything with a beequip.
+const function get_borrow_cost(bee: PlanBee, counts: { [string]: number }): number?
+	if is_protected(bee) then
+		return nil
+	elseif counts[bee.Type] > (quotas[bee.Type] or 0) then
+		return 0
+	end
+	return Plan.GetJelly(bee.Rarity)
+end
+
+export type PlanHiveStep = {
+	--moves a bee, or rolls this one until it's `Type`
+	Swap: PlanSwap?,
+	Bee: PlanBee?,
+	Type: string?,
+}
+
+--- Cheapest way to build a combo anywhere in the hive: the next step and the jelly for all of them.
+--- No step and no jelly when it's built, no jelly at all when it can't be. The last value is where.
+function Plan.GetComboStep(
+	bees: { PlanBee },
+	combo: PlanCombo,
+	rarities: { [string]: string? },
+	swappers: number,
+	banned: { [string]: boolean? }?
+): (PlanHiveStep?, number?, string?)
+	const counts = count_types(bees)
+	const grid: { [number]: PlanBee? } = {}
+	for _, bee in bees do
+		grid[bee.X * 100 + bee.Y] = bee
+	end
+	const built = get_built_slots(grid)
+
+	local best: PlanHiveStep?
+	local best_cost: number?
+	local best_place: string?
+
+	for x = 1, 5 do
+		for y = 1, 10 do
+			const place = `{x},{y}`
+			if banned and banned[place] then
+				continue
+			end
+
+			const cells: { PlanBee } = {}
+			for i, slot in combo.Slots do
+				const cell_x = x + slot.DX
+				const cell_y = get_row(cell_x, get_height(x, y) + slot.DH)
+				const bee = if cell_y then grid[cell_x * 100 + cell_y] else nil
+				if not bee then
+					break
+				end
+				cells[i] = bee
+			end
+			if #cells < #combo.Slots then
+				continue
+			end
+
+			const used: { [PlanBee]: boolean? } = {}
+			for i, slot in combo.Slots do
+				if cells[i].Type == slot.Type then
+					used[cells[i]] = true
+				end
+			end
+
+			local cost = 0
+			local left = swappers
+			local first: PlanHiveStep?
+
+			for i, slot in combo.Slots do
+				const cell = cells[i]
+				if used[cell] then
+					continue
+				end
+
+				const back = get_borrow_cost(cell, counts)
+				const roll = Plan.GetJelly(rarities[slot.Type])
+				const extra = if built[cell] then BUILT_JELLY else 0
+				local price = if back and roll then back + roll + extra else nil
+				local step: PlanHiveStep = { Bee = cell, Type = slot.Type }
+
+				const moving = (if left > 0 then OWNED_SWAP_JELLY else SWAP_JELLY) + extra
+				for _, bee in bees do
+					const moved = moving + if built[bee] then BUILT_JELLY else 0
+					if bee.Type == slot.Type and not used[bee] and (not price or moved < price) then
+						price = moved
+						const swap: PlanSwap =
+							{ Combo = combo.Name, FromX = bee.X, FromY = bee.Y, ToX = cell.X, ToY = cell.Y }
+						step = { Swap = swap, Bee = bee } :: PlanHiveStep
+					end
+				end
+
+				if not price and roll then
+					--this one can't be rolled over, so the new bee comes from somewhere else and trades places
+					for _, bee in bees do
+						const other = if used[bee] or table.find(cells, bee) then nil else get_borrow_cost(bee, counts)
+						const total = if other then other + roll + moving else nil
+						if total and (not price or total < price) then
+							price = total
+							step = { Bee = bee, Type = slot.Type } :: PlanHiveStep
+						end
+					end
+				end
+
+				if not price then
+					cost = math.huge
+					break
+				end
+				if step.Swap and step.Bee then
+					used[step.Bee] = true
+					left -= 1
+				end
+				used[cell] = true
+				cost += price
+				first = first or step
+			end
+
+			if cost < (best_cost or math.huge) then
+				best, best_cost, best_place = first, cost, place
+			end
+		end
+	end
+
+	return best, best_cost, best_place
+end
+
+--- The cheapest bee to roll over for one of `types`, and the jelly for that and for getting the old one back
+function Plan.GetBorrowStep(
+	bees: { PlanBee },
+	types: { string },
+	rarities: { [string]: string? },
+	wanted: { [string]: number? }
+): (PlanHiveStep?, number?)
+	local name: string?
+	local roll = math.huge
+	for _, other in types do
+		const jelly = Plan.GetJelly(rarities[other]) or math.huge
+		if jelly < roll then
+			name, roll = other, jelly
+		end
+	end
+	if not name then
+		return nil, nil
+	end
+
+	const counts = count_types(bees)
+	const grid: { [number]: PlanBee? } = {}
+	for _, bee in bees do
+		grid[bee.X * 100 + bee.Y] = bee
+	end
+	const built = get_built_slots(grid)
+
+	local best: PlanBee?
+	local best_cost = math.huge
+	for _, bee in bees do
+		const back = if (wanted[bee.Type] or 0) >= counts[bee.Type] then nil else get_borrow_cost(bee, counts)
+		const cost = if back then back + (if built[bee] then BUILT_JELLY else 0) else math.huge
+		if cost < best_cost or cost == best_cost and best and bee.Level < best.Level then
+			best, best_cost = bee, cost
+		end
+	end
+
+	return if best then { Bee = best, Type = name } else nil, if best then best_cost + roll else nil
 end
 
 --average bee level to start with, deaths raise it for this account

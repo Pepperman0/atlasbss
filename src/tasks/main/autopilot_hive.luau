@@ -12,6 +12,8 @@ const Plan = require("@s/features/autopilot/plan")
 const Shop = require("@s/features/autopilot/shop")
 const Health = require("@s/features/autopilot/health")
 const Report = require("@s/features/autopilot/report")
+const QuestHive = require("@s/features/autopilot/quest_hive")
+const Rates = require("@s/features/autopilot/rates")
 
 const CHECK_INTERVAL = 60
 const ROLL_COOLDOWN = 1800
@@ -32,6 +34,10 @@ const ROLL_BATCH = 1000
 const DISCOVERY_BATCH = 200
 --one in a hundred causes a mutation on a radioactive bee
 const BITTERBERRY_BATCH = 100
+
+--honey of this many hours is the most that bees for one quest may cost
+const QUEST_HOURS = 0.5
+const QUEST_BEES = "quest_bees"
 
 local next_check = 0
 
@@ -514,8 +520,91 @@ const function is_cheap(item: Shop.ShopItem, data: Types.ClientStatCache): boole
 	return true
 end
 
+--- Royal jelly for a bee that a quest needs, twice what it takes on average
+const function get_quest_jelly(amount: number, data: Types.ClientStatCache): boolean
+	const item = if Autopilot.IsSkipped("RoyalJelly") then nil else Shop.Find("RoyalJelly")
+	const cost = if item then Shop.GetCost(item, data, amount) else nil
+	if not item or not cost or cost > Shop.GetHoney() * 0.25 then
+		return false
+	end
+
+	if not Shop.Buy(item, amount) and not Context.Cancelled then
+		Autopilot.Fail("RoyalJelly")
+	end
+	return true
+end
+
+--- Borrows a slot for a bee a quest needs, or builds the combo it asks for
+const function serve_quests(bees: { Plan.PlanBee }, data: Types.ClientStatCache): boolean
+	const jelly_item = Shop.Find("RoyalJelly")
+	const price = (if jelly_item then Shop.GetCost(jelly_item, data, 1) else nil) or 1e6
+	const limit = if Config.autopilot_jelly and not Autopilot.IsSkipped(QUEST_BEES)
+		then (Rates.GetIncome() or 0) * QUEST_HOURS / price
+		else 0
+	const rarities = Remotes.GetBeeRarities()
+
+	const wanted = QuestHive.Next(bees, data, rarities, limit)
+	if not wanted then
+		return false
+	end
+
+	const step, name = wanted.Step, wanted.Name
+	if Report.Dry(`quest bees {name}`, "change a bee for", name, `({wanted.Title})`) then
+		return false
+	end
+
+	const console = assert(State.Console)
+	const swap = step.Swap
+	if swap then
+		if get_amount(data, Bees.SWAPPER) <= 0 then
+			if buy_with_tickets(Bees.SWAPPER, data) then
+				return true
+			end
+			Autopilot.Skip(QUEST_BEES, SWAP_COOLDOWN)
+			return false
+		end
+
+		console.Status(nil, "Moving a bee for", name, `({wanted.Title})`)
+		if not Bees.Swap(swap) and not Context.Cancelled then
+			console.Error("Couldn't swap bees for", name)
+			Autopilot.Fail(QUEST_BEES)
+		end
+		return true
+	end
+
+	const bee, bee_type = step.Bee, step.Type
+	if not bee or not bee_type then
+		return false
+	end
+
+	const average = math.ceil(Plan.GetJelly(rarities[bee_type]) or 0)
+	--the rest was bought for gear
+	const jelly = get_amount(data, "RoyalJelly") - Autopilot.State.Jelly
+	if average <= 0 then
+		return false
+	elseif jelly < average then
+		if get_quest_jelly(average * 2 - math.max(0, jelly), data) then
+			return true
+		end
+		Autopilot.Skip(QUEST_BEES, SWAP_COOLDOWN)
+		return false
+	end
+
+	console.Status(nil, "Rolling a", bee.Type, "Bee for", name, `({wanted.Title})`)
+	const result = Bees.RollToTypes(bee, { bee_type }, math.min(jelly, average * 4), false, false, false, "quests")
+	if result and result.Type == bee_type then
+		Health.Succeed(QUEST_BEES)
+		console.Log("Got a", bee_type, "Bee for", name)
+	elseif not Context.Cancelled and get_amount(Remotes.Cache(), "RoyalJelly") >= jelly then
+		console.Error("Auto-Jelly didn't start")
+		Autopilot.Fail(QUEST_BEES)
+	end
+	return true
+end
+
 const function build_combo(bees: { Plan.PlanBee }, data: Types.ClientStatCache): boolean
-	const swap = if Autopilot.IsSkipped("swap") then nil else Plan.GetComboSwap(bees)
+	--a combo for a quest has to stay where it is
+	const swap = if QuestHive.Active or Autopilot.IsSkipped("swap") then nil else Plan.GetComboSwap(bees)
 	if
 		not swap
 		or Report.Dry(`swap {swap.Combo}`, "buy a Slot-Swapper if needed and move a bee for the", swap.Combo, "combo")
@@ -569,6 +658,7 @@ Manager.Add("autopilot_hive", function(): boolean
 	end
 
 	Plan.SetPhase(bees)
+	--keeps bees of open quests out of the spare ones below
 	const spare = Plan.GetSpareBees(bees)
 	const replaceable = Plan.GetSpareBees(bees, Autopilot.GetSpareMode())
 	if
@@ -576,6 +666,7 @@ Manager.Add("autopilot_hive", function(): boolean
 		or hatch_events(bees, replaceable, data)
 		or hatch_gifted(bees, spare, replaceable, data)
 		or hatch_mythics(bees, spare, replaceable, data)
+		or serve_quests(bees, data)
 		or roll_helpers(bees, spare[1] or get_last_resort(replaceable), data)
 		or roll_gifted(bees, data)
 		or roll_discovery(bees, data)

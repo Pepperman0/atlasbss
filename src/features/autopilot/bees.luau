@@ -271,7 +271,8 @@ const function RollToTypes(
 	amount: number,
 	gifted: boolean,
 	throwaway: boolean?,
-	ignore_others: boolean?
+	ignore_others: boolean?,
+	purpose: string?
 ): Plan.PlanBee?
 	if Report.IsDry() then
 		return nil
@@ -300,7 +301,7 @@ const function RollToTypes(
 	if applied then
 		const jelly = Remotes.Cache().Eggs.RoyalJelly or 0
 		result = UseUntil(bee.X, bee.Y, "RoyalJelly", amount, false)
-		const kind = if throwaway then "new types" elseif gifted then "gifted" else "mythic"
+		const kind = if purpose then purpose elseif throwaway then "new types" elseif gifted then "gifted" else "mythic"
 		Stats.Count("Jelly", kind, math.max(0, jelly - (Remotes.Cache().Eggs.RoyalJelly or 0)))
 		if result then
 			const hit = table.find(targets, result.Type) ~= nil and (result.Gifted or not gifted)

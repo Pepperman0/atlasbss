@@ -406,6 +406,9 @@ const function add_open_quests(lines: { string })
 				else "ready to hand in"}`
 		)
 	end
+	for _, line in Autopilot.GetStuck() do
+		table.insert(lines, `Stuck: {line}`)
+	end
 end
 
 --- How much of the time a buff was on, and how many stacks it had

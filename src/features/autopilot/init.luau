@@ -17,6 +17,7 @@ const Shop = require("@s/features/autopilot/shop")
 const Blender = require("@s/features/autopilot/blender")
 const GetSettings = require("@s/features/autopilot/settings")
 const Report = require("@s/features/autopilot/report")
+const QuestHive = require("@s/features/autopilot/quest_hive")
 const Health = require("@s/features/autopilot/health")
 const Rates = require("@s/features/autopilot/rates")
 const Fights = require("@s/features/autopilot/fights")
@@ -698,6 +699,9 @@ const MIN_BOOST_TIME = 90
 const CHAIN_HOURS = 0.5
 --goo only comes from the few tokens that make it
 const GOO_SHARE = 0.03
+--one is thrown every three seconds, so this lasts for a while
+const GOO_GUMDROPS = 300
+const MAX_STUCK = 6
 --a new field has to be this much better than the one the bees are already in
 const STAY = 1.1
 
@@ -897,17 +901,22 @@ const function get_quests(income: number): ({ Plan.PlanQuest }, { [string]: numb
 		const amount, progress = quest.Amount, quest.Progress
 		const id = quest.Name or quest.Title
 		local left = 0.25
+		const item = if quest.Type == "Item" then quest.Item else nil
 		if quest.Type == "Farm" or quest.Type == "Goo" then
 			const done = if progress then math.clamp(progress[1] or 0, 0, 1) else 0
 			--about as much honey as pollen without big bonuses
 			left = (amount or 0) * (1 - done) / math.max(income, 1)
 			left /= if quest.Type == "Goo" then GOO_SHARE else 1
+		elseif item then
+			const done = if progress then math.clamp(progress[1] or 0, 0, 1) else 0
+			left = (amount or 0) * (1 - done) / Plan.GetDefaultDrops(item)
 		end
 
 		table.insert(list, {
 			Id = id,
 			Value = get_quest_value(quest, income),
 			Field = quest.Field,
+			Fields = if item then Plan.MaterialFields[item] else nil,
 			Color = quest.Color,
 			Hours = left,
 		})
@@ -916,10 +925,20 @@ const function get_quests(income: number): ({ Plan.PlanQuest }, { [string]: numb
 	return list, hours
 end
 
+--- Goo needs a source, gumdrops that nothing else waits for are the cheapest one
+const function HasGooGumdrops(): boolean
+	return (GetSpareItems().Gumdrops or 0) >= GOO_GUMDROPS
+end
+
 --- If farming here helps a quest
 const function IsQuestField(quest: Types.QuestData, field: string): boolean
 	if quest.Field then
 		return quest.Field == field
+	elseif quest.Type == "Item" then
+		const fields = Plan.MaterialFields[quest.Item or ""]
+		return fields ~= nil and table.find(fields, field) ~= nil
+	elseif quest.Tool and not quest.Color then
+		return true
 	end
 	return quest.Color ~= nil and (quest.Color == "Any" or quest.Color == get_color(field))
 end
@@ -1063,6 +1082,25 @@ const function describe_blender(): string
 	return `{order.Count} {spaced(order.Recipe)}, {if left > 0 then `{FormatTime(left)} left` else "done"}`
 end
 
+--- Quest tasks that nothing works on, and what they wait for
+const function GetStuck(): { string }
+	const lines: { string } = {}
+	for _, quest in Quests.State.Stuck do
+		const why = if quest.Extra then quest.Extra.Why else nil
+		table.insert(lines, `{quest.Title}: {quest.Description}{if why then ` ({why})` else ""}`)
+	end
+	for _, entry in QuestHive.Stuck do
+		table.insert(lines, `{entry.Title}: {entry.Why}`)
+	end
+	for _, quest in Quests.State.Extras do
+		const extra = quest.Extra
+		if extra and extra.Kind == "Mutation" and not StateConfig.autopilot_mutate then
+			table.insert(lines, `{quest.Title}: {quest.Description} (Mutate Bees is off)`)
+		end
+	end
+	return lines
+end
+
 const function update_labels(bees: { Plan.PlanBee })
 	const goal = Autopilot.Goal
 	const counts: { [string]: number } = {}
@@ -1117,6 +1155,9 @@ const function update_labels(bees: { Plan.PlanBee })
 		"autopilot_health",
 		if #off > 0 then `Self-check: {table.concat(off, ", ")} turned off` else "Self-check: everything works"
 	)
+
+	const stuck = GetStuck()
+	set_label("autopilot_stuck", `Stuck quests: {if #stuck > 0 then table.concat(stuck, "\n") else "none"}`)
 
 	const gift = Plan.GetGiftOrder(bees)[1]
 	set_label(
@@ -1204,6 +1245,17 @@ const function get_summary(bees: { Plan.PlanBee }): string
 		lines,
 		`Tickets: {FormatNum(data.Eggs.Ticket or 0)}, Royal Jelly: {FormatNum(data.Eggs.RoyalJelly or 0)}`
 	)
+
+	const stuck = GetStuck()
+	if #stuck > 0 then
+		table.insert(lines, "Quests that wait for something:")
+		for i = 1, math.min(#stuck, MAX_STUCK) do
+			table.insert(lines, `- {stuck[i]}`)
+		end
+		if #stuck > MAX_STUCK then
+			table.insert(lines, `- and {#stuck - MAX_STUCK} more, the 2 hour report has all of them`)
+		end
+	end
 	return table.concat(lines, "\n")
 end
 
@@ -1283,6 +1335,24 @@ const function apply_settings(stage: Plan.PlanStage, level: number, bees: number
 		if Config.Defaults[id] ~= nil or id == "follow" then
 			Config.Set(id, value)
 		end
+	end
+end
+
+--anomalies stop the farming for a few minutes, so they're only played when a quest asks for them
+const ANOMALIES = { "bamboo_shoots", "brambles", "sunflower_beams" }
+
+const function update_anomalies()
+	const wanted: { [string]: boolean? } = {}
+	for _, quest in Quests.State.Extras do
+		for _, name in if quest.Extra then quest.Extra.Tasks or {} else {} do
+			wanted[name] = true
+		end
+	end
+
+	--activating one counts for a quest by itself, and every other task needs a running one
+	Config.Set("runes", next(wanted) ~= nil and not Report.IsDry())
+	for _, name in ANOMALIES do
+		Config.Set(name, (wanted[name] or wanted.runes) == true and not Report.IsDry())
 	end
 end
 
@@ -1566,6 +1636,7 @@ const function Refresh(force: boolean?)
 	Config.Set("hive_buy_treats", levels and not Report.IsDry())
 	Config.Set("hive_target_lvl", wanted_level)
 
+	update_anomalies()
 	update_labels(bees)
 	log_status(bees)
 	last_refresh = os.clock()
@@ -1685,6 +1756,8 @@ return {
 	WantsMoonCharms = WantsMoonCharms,
 	IsSkipped = is_skipped,
 	HasMask = HasMask,
+	HasGooGumdrops = HasGooGumdrops,
+	GetStuck = GetStuck,
 	GetSpareMode = GetSpareMode,
 	GetSpareItems = GetSpareItems,
 	Reset = Reset,

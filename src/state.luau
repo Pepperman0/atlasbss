@@ -50,12 +50,14 @@ export type Context = {
 	[TaskSkipCondition | TaskCancelKey]: boolean?,
 	Avoid: AvoidMap?,
 	AvoidMobs: boolean?,
+	AvoidLive: boolean?,
 
 	Origin: Vector3?,
 	Range: number?,
 
 	Priority: number?,
 	XFlame: boolean?,
+	Tool: string?,
 
 	--materials
 	Gumdrops: boolean?,

@@ -25,6 +25,10 @@ require("@s/tasks/main/rare")
 require("@s/tasks/main/boosters")
 require("@s/tasks/main/mondo")
 require("@s/tasks/main/stump_snail")
+require("@s/tasks/main/sunflower_beams")
+require("@s/tasks/main/brambles")
+require("@s/tasks/main/bamboo_shoots")
+require("@s/tasks/main/runes")
 require("@s/tasks/main/sprouts")
 require("@s/tasks/main/puffshrooms")
 require("@s/tasks/main/interrupt")
@@ -56,6 +60,7 @@ require("@s/tasks/main/set_field")
 -- farm
 require("@s/tasks/farm/convert")
 require("@s/tasks/farm/mask")
+require("@s/tasks/farm/tool")
 require("@s/tasks/farm/move_to_field")
 require("@s/tasks/farm/avoid/avoid_mondo")
 require("@s/tasks/farm/avoid/avoid_snail")
@@ -111,6 +116,10 @@ export type TaskName =
 	| "boosters"
 	| "mondo"
 	| "stump_snail"
+	| "sunflower_beams"
+	| "brambles"
+	| "bamboo_shoots"
+	| "runes"
 	| "sprouts"
 	| "puffshrooms"
 	| "interrupt"
@@ -140,6 +149,7 @@ export type TaskName =
 	| "set_field"
 	| "convert"
 	| "mask"
+	| "tool"
 	| "move_to_field"
 	| "avoid_mondo"
 	| "avoid_snail"

@@ -15,6 +15,10 @@ return {
 		"boosters",
 		"mondo",
 		"stump_snail",
+		"sunflower_beams",
+		"brambles",
+		"bamboo_shoots",
+		"runes",
 		"sprouts",
 		"puffshrooms",
 		"interrupt",
@@ -47,6 +51,7 @@ return {
 	farm = {
 		"convert",
 		"mask",
+		"tool",
 		"move_to_field",
 		"avoid_mondo",
 		"avoid_snail",

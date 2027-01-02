@@ -46,6 +46,11 @@ const always_on = {
 	"auto_rejoin",
 	"webhook_disconnect",
 	"avoid_mobs",
+	"lobs",
+
+	--stickers, the stack only gets ones that are there twice
+	"hidden_stickers",
+	"stacker",
 
 	--quests
 	"quest_enabled",
@@ -65,6 +70,7 @@ const always_on = {
 	"quest_rj",
 	"quest_windshrine",
 	"quest_share_beans",
+	"quest_tools",
 	"quest_blackbear",
 	"quest_motherbear",
 	"quest_pandabear",
@@ -141,7 +147,7 @@ const always_off = {
 	"starsaw",
 	"crab_oil",
 	"vials_donate",
-	"stacker",
+	"stacker_tickets",
 	"ant_buy_pass",
 	"planters_nectar_harvest_after_time",
 	"planters_nectar_farm_field",

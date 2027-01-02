@@ -90,5 +90,6 @@ return UI.Tab("Autopilot", "rbxassetid://10723407389", {
 		UI.Label("Gifted: ?", "autopilot_gifts"),
 		UI.Label("Wind Shrine: ?", "autopilot_shrine"),
 		UI.Label("Self-check: ?", "autopilot_health"),
+		UI.Label("Stuck quests: ?", "autopilot_stuck"),
 	}, { Right = true, Enabled = true }),
 })

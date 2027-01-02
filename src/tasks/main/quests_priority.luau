@@ -18,6 +18,7 @@ const Player = Services.LocalPlayer
 const Players = Services.Players
 const WaitWhile = Services.WaitWhile
 
+const Stickers = require("@s/features/stickers")
 const Bees = require("@s/features/autopilot/bees")
 const Blender = require("@s/features/autopilot/blender")
 const Plan = require("@s/features/autopilot/plan")
@@ -199,12 +200,38 @@ const function share_beans(quest: Types.QuestData): boolean
 	return true
 end
 
+--- Some quests want a sticker on the hive, any of them will do and it can be taken off again
+const function place_sticker(quest: Types.QuestData): boolean
+	assert(State.Console).Status(nil, "Putting a sticker on the hive", `({quest.Title})`)
+	if not Bees.GoToHive() or not Stickers.Place(Remotes.Cache()) then
+		return false
+	end
+
+	WaitWhile(function()
+		return not Context.Cancelled
+	end, 3)
+	return true
+end
+
+const function get_sticker_quests(): { Types.QuestData }
+	const list: { Types.QuestData } = {}
+	for _, quest in Quests.State.Extras do
+		if quest.Extra and quest.Extra.Kind == "Sticker" then
+			const placing = table.clone(quest)
+			placing.Type = "Sticker"
+			table.insert(list, placing)
+		end
+	end
+	return list
+end
+
 const handlers: { [string]: ((Types.QuestData) -> boolean)? } = {
 	Feed = feed,
 	RJ = use_jelly,
 	Toy = use_toy,
 	Craft = craft,
 	Share = share_beans,
+	Sticker = place_sticker,
 }
 
 Manager.Add("quests_priority", function(): boolean
@@ -215,7 +242,12 @@ Manager.Add("quests_priority", function(): boolean
 	next_check = os.clock() + CHECK_INTERVAL
 	Quests.Refresh()
 
-	for _, quest in table.clone(Quests.State.Priority) do
+	const quests = get_sticker_quests()
+	for _, quest in Quests.State.Priority do
+		table.insert(quests, quest)
+	end
+
+	for _, quest in quests do
 		const handler = handlers[quest.Type]
 		const key = `{quest.Title}_{quest.Description}`
 

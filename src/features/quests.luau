@@ -6,6 +6,7 @@ const Items = require("@s/listeners/state").Items
 const SecureCall = require("@s/remotes/secure_call")
 const ReplicatedStorage = require("@s/services").ReplicatedStorage
 
+const ReadExtra = require("@s/features/quest_extras")
 const Remotes = require("@s/remotes")
 const Cache = Remotes.Cache
 
@@ -30,6 +31,8 @@ export type QuestData = {
 	Planter: string?,
 	Item: string?,
 	NectarType: string?,
+	--set for tasks that take more than farming
+	Extra: Types.QuestExtra?,
 }
 
 export type StateQuests = {
@@ -37,6 +40,10 @@ export type StateQuests = {
 	Priority: { QuestData },
 	Planters: { QuestData },
 	Puffshrooms: { QuestData },
+	--hive combos, bees, stickers and anomalies, only read for autopilot
+	Extras: { QuestData },
+	--what every open quest still needs that nothing works on
+	Stuck: { QuestData },
 
 	Current: QuestData?,
 	Tasks: {
@@ -54,6 +61,8 @@ const StateQuests: StateQuests = {
 	Priority = {},
 	Planters = {},
 	Puffshrooms = {},
+	Extras = {},
+	Stuck = {},
 	Tasks = {},
 }
 
@@ -172,6 +181,10 @@ const function get_score(quest: QuestData): number
 		score += 5
 	end
 
+	if quest.Tool then
+		score += 3
+	end
+
 	if StateConfig.quest_xmas_prio and quest.Theme == "Xmas" then
 		score += 10
 	end
@@ -211,11 +224,14 @@ const function Refresh()
 	const data = Cache()
 	const list, priority = StateQuests.List, StateQuests.Priority
 	const planters, puffshrooms = StateQuests.Planters, StateQuests.Puffshrooms
+	const extras, stuck = StateQuests.Extras, StateQuests.Stuck
 
 	table.clear(list)
 	table.clear(priority)
 	table.clear(planters)
 	table.clear(puffshrooms)
+	table.clear(extras)
+	table.clear(stuck)
 
 	for _, v in data.Quests.Active do
 		const quest_data = Remotes.QuestData[v.Name]
@@ -243,7 +259,9 @@ const function Refresh()
 					const task_info = tasks[i]
 					const quest_type = get_quest_type(task_info)
 
-					if not quest_type then
+					const extra = if StateConfig.autopilot and not quest_type then ReadExtra(task_info) else nil
+
+					if not quest_type and not extra then
 						continue
 					end
 
@@ -266,7 +284,7 @@ const function Refresh()
 					end
 
 					const quest: QuestData = {
-						Type = quest_type,
+						Type = quest_type or "Extra",
 						Title = display_name or quest_data.Name,
 						Name = v.Name,
 						Description = description,
@@ -275,23 +293,41 @@ const function Refresh()
 						Repeatable = quest_data.Repeatable,
 					}
 
-					if quest_type == "Farm" or quest_type == "Goo" then
+					if extra then
+						quest.Extra = extra
+						quest.Amount = get_amount(task_info, data)
+						quest.Progress = task_prog
+
+						if extra.Kind == "Manual" then
+							table.insert(stuck, quest)
+						elseif extra.Kind == "Item" then
+							quest.Type = "Item"
+							quest.Item = extra.Item
+							table.insert(list, quest)
+						else
+							table.insert(extras, quest)
+						end
+					elseif quest_type == "Farm" or quest_type == "Goo" then
 						if StateConfig.quest_tools and task_info.Tag then
 							const collector = Remotes.Collectors[task_info.Tag]
 							if not collector or collector.Restricted then
+								const bee = string.match(tostring(task_info.Tag), "^(%a+) Bee$")
+								if StateConfig.autopilot and bee then
+									quest.Extra = { Kind = "Bee", Bee = bee }
+									table.insert(extras, quest)
+								end
 								continue
 							end
 
-							quest.Type = "Tool"
 							quest.Tool = task_info.Tag
-							table.insert(priority, quest)
-							continue
 						end
 
 						const is_zone = task_info.Zone and FieldNames[task_info.Zone] ~= nil
+						--goo from anywhere has no color either
 						const color = task_info.Color
+							or (if StateConfig.autopilot and quest_type == "Goo" and not is_zone then "Any" else nil)
 
-						if not is_zone and not color then
+						if not is_zone and not color and not quest.Tool then
 							continue
 						end
 

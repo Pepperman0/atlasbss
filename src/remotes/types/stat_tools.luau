@@ -6,6 +6,7 @@ export type StatTools = {
 	GetDiscoveredGiftedTypesCount: (data: Types.ClientStatCache?) -> number?,
 	GetDiscoveredGiftedTypesMap: (data: Types.ClientStatCache?) -> { [string]: boolean? }?,
 	GetTotalPlaytime: (data: Types.ClientStatCache?, include_offline: boolean?) -> number?,
+	CheckIfRoboBearChallengeRoundIsRunning: (data: Types.ClientStatCache?) -> boolean?,
 }
 
 export type ItemPack = {

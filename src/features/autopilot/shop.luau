@@ -71,7 +71,8 @@ end
 
 --most lookups are for things no shop sells, going through every shop for each of them was most of the planner's time
 const INDEX_INTERVAL = 300
-const index: { [string]: { Shop: Instance, Pack: Types.ItemPack }? } = {}
+type ShopEntry = { Shop: Instance, Pack: Types.ItemPack }
+const index: { [string]: ShopEntry? } = {}
 local next_index = 0
 
 const function build_index()
@@ -91,7 +92,7 @@ const function build_index()
 			end
 
 			const amount = get_value(item, "ItemAmount")
-			const entry = {
+			const entry: ShopEntry = {
 				Shop = shop,
 				Pack = {
 					Category = category,

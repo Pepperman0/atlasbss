@@ -214,6 +214,18 @@ const function GetFavoriteTreat(name: string): string?
 	return if treats and treats.Likes then treats.Likes[1] else nil
 end
 
+--- Tokens a bee makes by itself
+const function GetBeeAbilities(name: string): { [string]: boolean? }
+	const bee = SecureCall(BeeTypes.Get, ReplicatedStorage.BeeTypes, BeeTypes, name)
+	const names: { [string]: boolean? } = {}
+	for _, ability in if type(bee) == "table" and type(bee.Abilities) == "table" then bee.Abilities else {} do
+		if type(ability) == "table" and type(ability[1]) == "string" then
+			names[ability[1]] = true
+		end
+	end
+	return names
+end
+
 --- Same check as the game does before a beequip is put on
 const function CanEquipBeequip(beequip: Types.BeequipFile, bee: unknown): boolean
 	const file = setmetatable(table.clone(beequip), BeequipFile) :: any
@@ -282,6 +294,7 @@ return {
 	GetBeeRarities = GetBeeRarities,
 	GetMutationGroup = GetMutationGroup,
 	GetFavoriteTreat = GetFavoriteTreat,
+	GetBeeAbilities = GetBeeAbilities,
 	CanEquipBeequip = CanEquipBeequip,
 	GetShop = GetShop,
 	BlenderRecipes = debug.getupvalue(require(ReplicatedStorage.BlenderRecipes).Get, 1) :: {
