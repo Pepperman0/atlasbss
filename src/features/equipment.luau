@@ -74,7 +74,7 @@ const function Equip(item: string, silent: boolean?): boolean
 	end
 
 	for i = 1, 4 do
-		if Move(shop, item) then
+		if Move(ShopMap[item], item) then
 			task.wait(0.25)
 			break
 		end
