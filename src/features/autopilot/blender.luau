@@ -19,6 +19,8 @@ const TICKET_CRAFTS = { Gumdrops = true, MoonCharm = true }
 const MAX_TICKET_BATCH = 300
 const CRAFTS_PER_TICKET = 10
 const MIN_TICKETS = 5
+--a running order is only finished early when that saves a lot
+const MIN_SKIP_TIME = 600
 
 --the server counts a bit slower than the client
 const COLLECT_DELAY = 5
@@ -208,6 +210,15 @@ const function go_to(): boolean
 	return platform ~= nil and platform:IsA("BasePart") and Move(platform.Position, "Blender")
 end
 
+--- Finishes a running order with tickets when one ticket does ten of them at once
+const function can_skip(left: number, tickets: number): boolean
+	const order = Remotes.Cache().BlenderState
+	return order ~= nil
+		and left >= MIN_SKIP_TIME
+		and TICKET_CRAFTS[order.Recipe] == true
+		and math.ceil(order.Count / CRAFTS_PER_TICKET) <= tickets
+end
+
 --- Collects a finished order and starts the next one. Returns false when it used this turn.
 const function Run(offers: { Plan.PlanOffer }, tickets: number): boolean
 	if os.clock() < next_try or Health.IsDisabled("blender") then
@@ -215,7 +226,20 @@ const function Run(offers: { Plan.PlanOffer }, tickets: number): boolean
 	end
 
 	const left = GetTimeLeft()
-	if left and left > 0 then
+	if left and can_skip(left, tickets) then
+		if Report.Dry("skip blending", "finish the blender order with tickets") then
+			return true
+		elseif not go_to() then
+			next_try = os.clock() + RETRY_COOLDOWN
+			return Context.Cancelled ~= true
+		end
+		Remotes.Event.BlenderCommand("SpeedUpOrder")
+		Remotes.RefreshCache()
+		if (GetTimeLeft() or 0) > 0 then
+			next_try = os.clock() + RETRY_COOLDOWN
+		end
+		return false
+	elseif left and left > 0 then
 		done_at = nil
 		return true
 	elseif left then

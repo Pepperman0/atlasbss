@@ -10,7 +10,9 @@ const EnabledTasks = Manager.EnabledTasks
 
 const Player = require("@s/services").LocalPlayer
 const Listeners = require("@s/core/listeners")
+
 const FindField = require("@s/movement/field").Find
+const IsViciousAllowed = require("@s/features/vicious").IsAllowed
 
 const Mobs = Items.Mob
 const tracked_bosses: { [Instance]: BossKey? } = {}
@@ -128,7 +130,7 @@ const function added(instance: Instance)
 		end
 
 		if vicious then
-			Items.Vicious = {
+			const data = {
 				Instance = instance,
 				Gifted = string.find(name, "Gifted Vicious", 1, true) ~= nil,
 				Lvl = tonumber(string.match(name, "%d+")) or 1,
@@ -136,10 +138,17 @@ const function added(instance: Instance)
 				Root = root,
 			}
 
-			if EnabledTasks.vicious then
+			Items.Vicious = data
+			EnabledTasks.avoid_vicious = true
+
+			if
+				EnabledTasks.vicious
+				and not Items.SproutLooting
+				and not Items.PuffshroomLooting
+				and IsViciousAllowed(data)
+			then
 				Manager.CancelTask1("vicious")
 			end
-			EnabledTasks.avoid_vicious = true
 		else
 			Items.Aphid[instance] = { Field = field, Root = root }
 			EnabledTasks.avoid_aphid = true

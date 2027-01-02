@@ -32,7 +32,8 @@ const FormatTime = Format.FormatTime
 
 const REFRESH_INTERVAL = 15
 const LOG_INTERVAL = 1800
-const SUMMARY_INTERVAL = 6 * 3600
+--a bit less, it's only checked every half hour
+const SUMMARY_INTERVAL = 3500
 --seconds until a main that left isn't waited for anymore
 const MAIN_GONE = 600
 const SLOT = "Hive Slot"
@@ -133,6 +134,8 @@ export type AutopilotState = {
 	Supplied: boolean,
 	--honey that may go into treats right now
 	LevelBudget: number,
+	--everything worth buying, best first
+	Queue: { Types.PlanOffer },
 	--ids of mobs that drop something the goal needs
 	Mobs: { [string]: boolean? },
 	--item one planter should grow for
@@ -150,6 +153,7 @@ const Autopilot: AutopilotState = {
 	Funds = {},
 	Jelly = 0,
 	LevelBudget = 0,
+	Queue = {},
 	Spare = 0,
 	Offers = {},
 	Rolling = false,
@@ -979,18 +983,84 @@ const function set_label(id: string, text: string)
 	end
 end
 
-const function describe_needs(offer: Plan.PlanOffer): string
-	const parts: { string } = {}
-	for name, amount in offer.Needs.Raw do
-		table.insert(parts, `{FormatNum(amount)} {name}`)
-	end
-	table.sort(parts)
+--- MoonCharm is Moon Charm for everyone who reads it
+const function spaced(name: string): string
+	return (string.gsub(name, "(%l)(%u)", "%1 %2"))
+end
 
-	if #parts > 3 then
-		const extra = #parts - 3
-		return `{table.concat(parts, ", ", 1, 3)} +{extra} more`
+--- What has to be crafted and farmed for an offer, with the time the blender takes
+const function describe_needs(offer: Plan.PlanOffer, most: number?): string
+	const crafts: { string } = {}
+	for _, craft in offer.Needs.Crafts do
+		table.insert(crafts, `{FormatNum(craft.Amount)} {spaced(craft.Type)}`)
+	end
+
+	const names: { string } = {}
+	for name in offer.Needs.Raw do
+		table.insert(names, name)
+	end
+	table.sort(names, function(a: string, b: string): boolean
+		const x, y = offer.Needs.Raw[a] or 0, offer.Needs.Raw[b] or 0
+		return if x == y then a < b else x > y
+	end)
+	const raw: { string } = {}
+	for _, name in names do
+		table.insert(raw, `{FormatNum(offer.Needs.Raw[name] or 0)} {spaced(name)}`)
+	end
+
+	const function shorten(list: { string }): string
+		const shown = most or 3
+		if #list <= shown then
+			return table.concat(list, ", ")
+		end
+		return `{table.concat(list, ", ", 1, shown)} +{#list - shown} more`
+	end
+
+	const parts: { string } = {}
+	if #crafts > 0 then
+		table.insert(parts, `craft {shorten(crafts)} (about {FormatTime(Plan.GetCraftHours(offer) * 3600)})`)
+	end
+	if #raw > 0 then
+		table.insert(parts, `get {shorten(raw)}`)
 	end
 	return if #parts > 0 then table.concat(parts, ", ") else "nothing"
+end
+
+--- Why the goal isn't bought yet, in one line
+const function describe_wait(goal: Plan.PlanOffer): string
+	const short = goal.Total - Shop.GetHoney()
+	const needs = describe_needs(goal)
+	const recent = Rates.GetRecent() or Rates.GetIncome() or 0
+	const time = if short > 0 and recent > 0 then `, {FormatTime(short / recent * 3600)}` else ""
+	const honey = if short > 0 then `{FormatNum(short)} more honey{time}` else nil
+
+	if needs ~= "nothing" then
+		return if honey then `{needs}, and {honey}` else `{needs} (honey is ready)`
+	end
+	return honey or "nothing, buying it now"
+end
+
+const function get_name(offer: Plan.PlanOffer): string
+	return if offer.Name == EGG then "Basic Egg" else spaced(offer.Name)
+end
+
+const function describe_next(): string
+	const parts: { string } = {}
+	for _, offer in Autopilot.Queue do
+		if offer ~= Autopilot.Goal and #parts < 3 then
+			table.insert(parts, `{get_name(offer)} ({FormatNum(offer.Total)})`)
+		end
+	end
+	return if #parts > 0 then table.concat(parts, ", ") else "nothing yet"
+end
+
+const function describe_blender(): string
+	const left = Blender.GetTimeLeft()
+	const order = Remotes.Cache().BlenderState
+	if not order or not left then
+		return "empty"
+	end
+	return `{order.Count} {spaced(order.Recipe)}, {if left > 0 then `{FormatTime(left)} left` else "done"}`
 end
 
 const function update_labels(bees: { Plan.PlanBee })
@@ -1025,7 +1095,7 @@ const function update_labels(bees: { Plan.PlanBee })
 			)})`
 			else "Saving for: nothing left to buy"
 	)
-	set_label("autopilot_needs", `Missing: {if goal then describe_needs(goal) else "nothing"}`)
+	set_label("autopilot_needs", `Waiting for: {if goal then describe_wait(goal) else "nothing"}`)
 	set_label(
 		"autopilot_hive",
 		`Hive: {#bees} bees, level {math.floor(get_level(bees))}, {counts[Plan.GetFiller() or ""] or 0} {Plan.GetFiller() or "mythic"}s, {filled}/{total} helpers`
@@ -1060,12 +1130,8 @@ const function update_labels(bees: { Plan.PlanBee })
 		`Wind Shrine: {if donation then `{FormatNum(donation.Amount)} {donation.Item}` else "nothing to donate"}`
 	)
 
-	const left = Blender.GetTimeLeft()
-	const order = Remotes.Cache().BlenderState
-	set_label(
-		"autopilot_blender",
-		if order and left then `Blender: {order.Count} {order.Recipe}, {FormatTime(left)}` else "Blender: empty"
-	)
+	set_label("autopilot_blender", `Blender: {describe_blender()}`)
+	set_label("autopilot_next", `After that: {describe_next()}`)
 	set_label(
 		"autopilot_field",
 		`Field: {Autopilot.Field or "?"}{if Autopilot.FieldFor then ` for {Autopilot.FieldFor}` else ""}`
@@ -1086,6 +1152,59 @@ const function warn_about_bosses()
 			end
 		end
 	end
+end
+
+--- What it's doing and why, for discord
+const function get_summary(bees: { Plan.PlanBee }): string
+	const data = Remotes.Cache()
+	const target = GetTarget()
+	const goal = Autopilot.Goal
+	const recent = Rates.GetRecent() or 0
+
+	const progress = {
+		`{#bees}/{target.Slots} bees`,
+		`level {string.format("%.1f", get_level(bees))}/{target.Level}`,
+	}
+	if target.Filler then
+		local fillers = 0
+		for _, bee in bees do
+			fillers += if bee.Type == target.Filler then 1 else 0
+		end
+		table.insert(progress, `{fillers}/{target.Fillers} {target.Filler}`)
+	end
+	for _, name in target.Must do
+		const item = Shop.Find(name)
+		table.insert(progress, `{name} {if item and Shop.Owns(item, data) then "owned" else "missing"}`)
+	end
+
+	const lines = {
+		`{target.Name}{if Autopilot.Ready then " (target reached)" else ""}: {table.concat(progress, ", ")}`,
+		`Honey: {FormatNum(Shop.GetHoney())}, {FormatNum(recent)}/h in the last hour`,
+	}
+	if goal then
+		table.insert(lines, `Saving for: {get_name(goal)} ({FormatNum(goal.Total)})`)
+		table.insert(lines, `Waiting for: {describe_wait(goal)}`)
+	elseif Autopilot.Rolling then
+		table.insert(lines, "Saving for: royal jelly to roll mythic bees")
+	elseif Autopilot.Discovering then
+		table.insert(lines, "Saving for: royal jelly to find a new gifted type")
+	end
+	table.insert(lines, `After that: {describe_next()}`)
+	for _, future in GetFutures() do
+		if future ~= goal then
+			table.insert(lines, `For {get_name(future)} later: {describe_needs(future, 4)}`)
+		end
+	end
+	table.insert(lines, `Blender: {describe_blender()}`)
+	table.insert(
+		lines,
+		`Field: {Autopilot.Field or "?"}{if Autopilot.FieldFor then ` for {Autopilot.FieldFor}` else ""}`
+	)
+	table.insert(
+		lines,
+		`Tickets: {FormatNum(data.Eggs.Ticket or 0)}, Royal Jelly: {FormatNum(data.Eggs.RoyalJelly or 0)}`
+	)
+	return table.concat(lines, "\n")
 end
 
 --- A line every half hour, so the log shows what happened over a day
@@ -1128,10 +1247,10 @@ const function log_status(bees: { Plan.PlanBee })
 	const status = table.concat(parts, " | ")
 	Report.Write("STATUS", status)
 
-	--the log can't always be opened, so discord gets it a few times a day
+	--the log can't always be opened, so discord gets it every hour
 	if os.clock() - last_summary >= SUMMARY_INTERVAL then
 		last_summary = os.clock()
-		Report.Alert((string.gsub(status, " | ", "\n")))
+		Report.Alert(get_summary(bees))
 	end
 end
 
@@ -1254,6 +1373,7 @@ const function Refresh(force: boolean?)
 	end)
 	ranked = Plan.RankOffers(ranked, income, if last_goal then last_goal.Name else nil, can_get, FieldAvailable)
 	local goal: Plan.PlanOffer?, side: Plan.PlanOffer?, funds = Plan.ChoosePurchase(ranked, honey)
+	Autopilot.Queue = ranked
 	Autopilot.Focus = if goal and (goal == mythic or goal == levels_offer or goal == bee) then "Hive" else "Gear"
 
 	--gear is the only thing that needs materials

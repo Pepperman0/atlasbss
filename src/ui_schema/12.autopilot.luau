@@ -81,7 +81,8 @@ return UI.Tab("Autopilot", "rbxassetid://10723407389", {
 	UI.Folder("Status", {
 		UI.Label("Stage: ?", "autopilot_stage"),
 		UI.Label("Saving for: ?", "autopilot_goal"),
-		UI.Label("Missing: ?", "autopilot_needs"),
+		UI.Label("Waiting for: ?", "autopilot_needs"),
+		UI.Label("After that: ?", "autopilot_next"),
 		UI.Label("Field: ?", "autopilot_field"),
 		UI.Label("Honey: ?", "autopilot_rate"),
 		UI.Label("Blender: ?", "autopilot_blender"),

@@ -54,6 +54,8 @@ const FUTURE_MIN = 20
 const TICKET_INCOME = 10e9
 --sold for tickets and slow to get any other way, the slowest first
 const TICKET_MATERIALS = { "MagicBean", "Gumdrops" }
+--most that the blender gets for something that isn't the must-have gear
+const GOAL_TICKETS = 60
 const TICKET_BATCH = { MagicBean = 5, Gumdrops = 150 }
 
 const CONDENSER = "Nectar Condenser"
@@ -324,15 +326,8 @@ const function get_reserved_tickets(data: Types.ClientStatCache): number
 	return missing * (Shop.GetTicketPrice(egg, data) or 0)
 end
 
---- Magic beans and gumdrops for the next thing that waits for them, the must-have gear included
-const function buy_ticket_material(): boolean
-	const data = Remotes.Cache()
-	const offers: { Plan.PlanOffer } = Autopilot.GetFutures()
-	const goal = Autopilot.State.Goal
-	if goal and not table.find(offers, goal) then
-		table.insert(offers, 1, goal)
-	end
-
+--- Magic beans and gumdrops for the slowest thing in `offers`. Stops at the first one that has to be saved for.
+const function buy_with_tickets(offers: { Plan.PlanOffer }, data: Types.ClientStatCache): boolean
 	const tickets = (data.Eggs.Ticket or 0) - get_reserved_tickets(data)
 	for _, name in TICKET_MATERIALS do
 		const item = if Autopilot.IsSkipped(name) then nil else Shop.Find(name)
@@ -374,6 +369,16 @@ const function buy_ticket_material(): boolean
 		return true
 	end
 	return false
+end
+
+--- Magic beans and gumdrops for the next thing that waits for them, the must-have gear included
+const function buy_ticket_material(): boolean
+	const data = Remotes.Cache()
+	const goal = Autopilot.State.Goal
+	if goal and buy_with_tickets({ goal }, data) then
+		return true
+	end
+	return buy_with_tickets(Autopilot.GetFutures(), data)
 end
 
 const function buy_diamond_egg(): boolean
@@ -498,6 +503,18 @@ const function get_spare_tickets(): number
 	--a mythic egg is worth a few hours of jelly at most then, but nothing else makes the blender faster
 	if (Rates.GetIncome() or 0) >= TICKET_INCOME and #Autopilot.GetFutures() > 0 then
 		return math.max(0, math.floor((data.Eggs.Ticket or 0) - get_reserved_tickets(data)))
+	end
+
+	--the goal is only minutes of blending away with a few of them, instead of hours
+	const goal = Autopilot.State.Goal
+	local quick = 0
+	for _, craft in if goal then goal.Needs.Crafts else {} do
+		if craft.Type == "Gumdrops" or craft.Type == "MoonCharm" then
+			quick += math.ceil(craft.Amount / 10)
+		end
+	end
+	if quick > 0 and quick <= GOAL_TICKETS then
+		return math.min(data.Eggs.Ticket or 0, GOAL_TICKETS)
 	end
 
 	const mask = Shop.Find(DIAMOND_MASK)

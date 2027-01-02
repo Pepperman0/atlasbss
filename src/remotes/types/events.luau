@@ -24,10 +24,21 @@ export type MutationInfo = {
 	HasBeequip: boolean?,
 }
 
+export type StatModifier = {
+	read Dur: number,
+	read Start: number,
+}
+
+export type StickerFile = {
+	read TypeID: number,
+	read IsPlaced: (self: StickerFile) -> boolean,
+}
+
 export type Events = {
 	-- RemoteEvents
 	PlayerActivesCommand: (data: ItemData) -> (),
 	StickerPrinterActivate: (egg_name: string) -> (),
+	StickerStackActivate: (sticker: StickerFile | "Tickets") -> (),
 	PlayerSettingsEvent: (setting: string, value: boolean | string) -> (),
 	AutoJellyCancel: () -> (),
 	BeequipEvent: (action: "Equip", data: { BeequipIDs: { number }, X: number, Y: number }) -> (boolean?, unknown),
