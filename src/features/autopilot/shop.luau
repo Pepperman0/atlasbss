@@ -50,11 +50,12 @@ const SHOP_BEES: { [string]: number? } = {
 }
 const SHOP_GATES: { [string]: string? } = {
 	BlueHQ = "Blue HQ Gate",
-	RedHQ = "Red HQ Gate_2",
 	DapperPlanterShop = "Dapper Shop",
 	BadgeBearersGuild = "Badge Build Gate",
 	MasterRoomShop = "Master Room Gate",
 }
+--Two gates are called "Red HQ Gate" and the other one wants 250 quests, so this one is read from its button
+const SHOP_BUTTONS: { [string]: string? } = { RedHQ = "Red HQ" }
 const gate_reqs: { [string]: { Types.StatReq }? } = {}
 
 export type ShopItem = {
@@ -158,6 +159,11 @@ const function CanReach(item: ShopItem, data: Types.ClientStatCache): boolean
 	const shop = item.Shop.Name
 	if (Remotes.StatTools.CountBees() or 0) < (SHOP_BEES[shop] or 0) then
 		return false
+	end
+
+	const button = SHOP_BUTTONS[shop]
+	if button then
+		return Remotes.IsGateOpen(button, data)
 	end
 
 	const name = SHOP_GATES[shop]

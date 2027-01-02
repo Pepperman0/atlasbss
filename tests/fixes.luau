@@ -1972,6 +1972,60 @@ test("the Tabby Bee of a planned combo isn't a spare one", function(world)
 	end
 end)
 
+test("red gear isn't saved for behind the closed Red HQ gate", function(world)
+	--both gates have the same name in the game, and the first one wants 250 quests of Riley Bee
+	local function gate(reqs)
+		return {
+			Name = "Red HQ Gate",
+			FindFirstChild = function(_, name)
+				return if name == "Requirements" then { Reqs = reqs } else nil
+			end,
+		}
+	end
+	local gates = { gate("250 quests"), gate("4 red bees") }
+	local open = false
+	local stubs = {
+		["@s/remotes"] = {
+			StatTools = {
+				CountBees = function()
+					return 20
+				end,
+				CheckReqs = function(_, reqs)
+					return reqs == "4 red bees" and open
+				end,
+			},
+			IsGateOpen = function(name)
+				return name == "Red HQ" and open
+			end,
+		},
+	}
+	local Shop = world.Load("features/autopilot/shop", stubs, {
+		workspace = {
+			FindFirstChild = function()
+				return {
+					FindFirstChild = function(_, name)
+						for _, child in gates do
+							if child.Name == name then
+								return child
+							end
+						end
+						return nil
+					end,
+				}
+			end,
+			Shops = {
+				GetChildren = function()
+					return {}
+				end,
+			},
+		},
+	})
+	local item = { Name = "Elite Red Guard", Shop = { Name = "RedHQ" }, Pack = {} }
+	same(Shop.CanReach(item, {}), false, "with three red types")
+	open = true
+	same(Shop.CanReach(item, {}), true, "with four")
+end)
+
 if failed > 0 then
 	print(`{failed} failed`)
 	process.exit(1)
