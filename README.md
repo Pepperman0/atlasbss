@@ -46,7 +46,7 @@ The [guide](AUTOPILOT.md) explains every setting.
 
 ## Always being improved
 
-Autopilot is constantly being worked on, so expect things to change between releases. Rejoining gets you the newest one. Issues and pull requests are looked at regularly.
+Autopilot is constantly being worked on, so expect things to change between releases. Rejoining gets you the newest one, and the [changelog](CHANGELOG.md) says what's new. Issues and pull requests are looked at regularly.
 
 ## Contributing
 

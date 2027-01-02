@@ -38,6 +38,6 @@ The tests start the script in a fake game, so you don't need Roblox for them. Th
 
 1. No spending Robux and no trading.
 2. Don't get around the player's limits or protected bees (`limits.luau`).
-3. Don't commit the `release/` folder.
+3. Don't commit the `release/` folder. Releases and [version numbers](CHANGELOG.md) are made by the maintainer.
 
 Merged work keeps your name on it and is under the same [license](LICENSE) as the rest.

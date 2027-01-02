@@ -24,13 +24,19 @@ const function Begin()
 	end)
 end
 
+--- v0.3.1 is also the start of v0.3.10, so the whole version has to match
+const function is_this_version(source: string): boolean
+	const _, last = string.find(source, Title, 1, true)
+	return last ~= nil and string.match(source, "^[%d%.]", last + 1) == nil
+end
+
 --- Everything works, so this version is the one to go back to
 const function Finish()
 	pcall(writefile, BOOT_PATH, "0")
 	pcall(function()
 		const source = if isfile(NEW_PATH) then readfile(NEW_PATH) else nil
 		--the old version can be running while a broken new one is still saved
-		if source and string.find(source, Title, 1, true) then
+		if source and is_this_version(source) then
 			writefile(GOOD_PATH, source)
 		end
 	end)

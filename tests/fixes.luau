@@ -1454,7 +1454,7 @@ local function load_overview(world, values, stuck)
 			end,
 		},
 		["@s/utils/constants/autopilot_choices"] = { NoTarget = "Pick One", SpeedInfo = {}, RuleInfo = {} },
-		["@s/build_title"] = "Atlas Autopilot #28",
+		["@s/build_title"] = "Atlas Autopilot v0.28.0",
 		["@s/services"] = { LocalPlayer = { Name = "PlayerName" } },
 	})
 	return Overview, labels
@@ -1476,7 +1476,15 @@ test("the help text has what's needed and no usernames", function(world)
 	local Overview = load_overview(world, values, { "a quest" })
 	local text = Overview.GetHelp()
 	for _, wanted in
-		{ "Atlas Autopilot #28", "Target: Blue Main", "Started: yes", "Bees: 3", "a quest", "Blender", "Clover Field" }
+		{
+			"Atlas Autopilot v0.28.0",
+			"Target: Blue Main",
+			"Started: yes",
+			"Bees: 3",
+			"a quest",
+			"Blender",
+			"Clover Field",
+		}
 	do
 		assert(string.find(text, wanted, 1, true), `{wanted} is missing:\n{text}`)
 	end
@@ -1560,6 +1568,27 @@ test("every guiding field is blocked and only those are opened again", function(
 	apply(nil)
 	same(values.sprouts_fields_bl["Spider Field"], nil, "Spider Field for another target")
 	same(values.sprouts_fields_bl["Rose Field"], true, "the player's own field")
+end)
+
+test("only the same version is saved as the last good one", function(world)
+	local function saved(running, downloaded)
+		local files = { ["atlas/autopilot_new.luau"] = `return "{downloaded}"` }
+		local Boot = world.Load("features/autopilot/boot", { ["@s/build_title"] = running }, {
+			isfile = function(path)
+				return files[path] ~= nil
+			end,
+			readfile = function(path)
+				return files[path]
+			end,
+			writefile = function(path, text)
+				files[path] = text
+			end,
+		})
+		Boot.Finish()
+		return files["atlas/autopilot.luau"] ~= nil
+	end
+	same(saved("Atlas Autopilot v0.3.1", "Atlas Autopilot v0.3.1"), true, "the same version")
+	same(saved("Atlas Autopilot v0.3.1", "Atlas Autopilot v0.3.10"), false, "a newer version")
 end)
 
 if failed > 0 then

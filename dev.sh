@@ -16,7 +16,7 @@ usage() {
 ./dev.sh test [name]    Runs every test, or one: startup, menu, fixes, plan, rates, targets
 ./dev.sh format         Fixes the formatting
 ./dev.sh all            Builds, checks and tests. Run this before a pull request.
-./dev.sh release 30     Builds release/autopilot.luau as that version and tests it (only for the maintainer)
+./dev.sh release 0.30.0 Builds release/autopilot.luau as that version and tests it (only for the maintainer)
 TEXT
 }
 
@@ -119,16 +119,23 @@ run_tests() {
 }
 
 release() {
-	local version=${1:-}
-	[[ "$version" =~ ^[0-9]+$ ]] || fail "Which version? For example: ./dev.sh release 30"
+	local version=${1#v} last
+	[[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || fail "Which version? For example: ./dev.sh release 0.30.0"
+	last=$(grep -oE 'Atlas Autopilot v[0-9]+\.[0-9]+\.[0-9]+' release/autopilot.luau | head -1 | sed 's/.* v//' || true)
+	if [ -n "$last" ]; then
+		awk -v a="$last" -v b="$version" 'BEGIN { split(a, x, "."); split(b, y, "."); for (i = 1; i <= 3; i++) if (x[i] + 0 != y[i] + 0) exit !(y[i] + 0 > x[i] + 0); exit 1 }' ||
+			fail "v$version isn't newer than v$last"
+	fi
+	grep -qxF "## v$version" CHANGELOG.md || fail "Write what changed under \"## v$version\" in CHANGELOG.md first"
 	git diff --quiet HEAD -- src/build_title.luau || fail "src/build_title.luau was changed, commit or undo that first"
 	trap 'git checkout -q -- src/build_title.luau' EXIT
-	printf 'return "Atlas Autopilot #%s"\n' "$version" >src/build_title.luau
+	printf 'return "Atlas Autopilot v%s"\n' "$version" >src/build_title.luau
 	build
 	check
 	run_tests
 	cp dist/script.luau release/autopilot.luau
-	echo "release/autopilot.luau is #$version. Commit and push it to release it."
+	echo "release/autopilot.luau is v$version. To release it:"
+	echo "  git commit -am \"Release v$version\" && git tag v$version && git push origin HEAD:autopilot v$version"
 }
 
 command=${1:-help}
@@ -147,5 +154,5 @@ case "$command" in
 	format) stylua src/ tests/ ;;
 	test) build; run_tests "$@" ;;
 	all) build; check; run_tests ;;
-	release) release "$@" ;;
+	release) release "${1:-}" ;;
 esac

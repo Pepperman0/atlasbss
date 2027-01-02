@@ -1,0 +1,25 @@
+# Changelog
+
+Versions have three numbers, like `v0.29.1`:
+
+- **First:** stays 0 while autopilot is being tested. Goes up when it's proven on real accounts, or when the plan changes so much that you should check Setup again.
+- **Middle:** something new, or it plays differently.
+- **Last:** only fixes.
+
+## v0.29.1
+
+- The guiding star stops at five fields. Picked six before? Take one out.
+- "Never Use These" doesn't keep buying the items you protected anymore.
+- A data report that Discord refuses is tried again later, and its stats aren't lost.
+- "1,5b" is read as 1.5b now, not 15b.
+- Turning off Print Stickers or Use Ticket Converters really stops them.
+- Jelly saved for gear doesn't hold up rolling anymore.
+- New version numbers. This would have been #30.
+
+Most of these fixes are from gongon.
+
+## v0.29.0
+
+- You can pick several fields for the guiding star, also ones you haven't unlocked yet.
+
+This one was called #29. Everything before it was #1 to #28.
