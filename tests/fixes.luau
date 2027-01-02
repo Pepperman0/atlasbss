@@ -1330,6 +1330,13 @@ test("the target Start was pressed for is read back from disk", function(world)
 	same(Consent.GetStartedTarget(), "Tad Alt")
 end)
 
+test("a target that was switched away from doesn't come back", function(world)
+	--pressed Start for Blue Main, then went back to Tad Alt without pressing it: nothing was being spent
+	local values = { autopilot = true, autopilot_target = "Pick One" }
+	load_autopilot_start(world, values, "Blue Main")
+	same(values.autopilot_target, "Pick One")
+end)
+
 if failed > 0 then
 	print(`{failed} failed`)
 	process.exit(1)

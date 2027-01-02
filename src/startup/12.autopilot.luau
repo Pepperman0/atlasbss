@@ -82,9 +82,10 @@ const function update_fps(speed: Config.ConfigValue?)
 end
 
 --- Tad Alt used to be the default, and defaults aren't saved. Who started it would be asked to pick again.
+--- Only for that one: another target was saved, so not finding it means the player has since moved off it.
 const function restore_target()
 	const stored = Consent.GetStartedTarget()
-	if stored and StateConfig.autopilot_target == Choices.NoTarget then
+	if stored == "Tad Alt" and StateConfig.autopilot_target == Choices.NoTarget then
 		Config.Set("autopilot_target", stored)
 	end
 end
