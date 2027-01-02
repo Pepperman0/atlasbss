@@ -1026,6 +1026,19 @@ test("nobody walks through a closed bee gate", function(world)
 	same(crosses({ Bees = 10 }), true, "walking through it with 10 bees")
 end)
 
+test("an account with one bee walks everywhere", function(world)
+	--where the cannon lands for the fields without a gate, and Brown Bear
+	local places = { ["Blue Flower Field"] = 326, ["Clover Field"] = 685, ["Brown Bear"] = 777 }
+	local Map = new_map(world, { Types = 1, Bees = 1 })
+	for name, place in places do
+		local path = Map.GetPath(CANNON, place, true, false)
+		assert(path, `there is no way to {name}`)
+		for label in labels(path) do
+			assert(label == "" or string.find(label, "Jump") or label == "DropWait", `{label} is used to {name}`)
+		end
+	end
+end)
+
 if failed > 0 then
 	print(`{failed} failed`)
 	process.exit(1)
