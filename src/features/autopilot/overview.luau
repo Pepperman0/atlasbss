@@ -166,6 +166,10 @@ end
 
 --- What would happen on this account with the settings that are picked right now
 const function GetPlan(): string
+	if StateConfig.autopilot_target == Choices.NoTarget then
+		return "Pick a target in step 1, then the plan shows here"
+	end
+
 	const data = Remotes.Cache()
 	const bees = Bees.Get(data)
 	if #bees == 0 and (data.Eggs.Basic or 0) == 0 then
@@ -303,7 +307,7 @@ end
 const function GetNeeds(): { string }
 	const needs: { string } = {}
 	if not Consent.IsStarted() then
-		table.insert(needs, "Check the plan in Setup and press Start")
+		table.insert(needs, "Open Setup and do steps 1 to 3")
 	end
 	if Autopilot.State.CanSwitch then
 		table.insert(
@@ -323,7 +327,9 @@ const function get_headline(): string
 	elseif StateConfig.autopilot_pause then
 		return "Paused"
 	elseif not Consent.IsStarted() then
-		return "Only farming for now. Open Setup, check the plan and press Start."
+		return if StateConfig.autopilot_target == Choices.NoTarget
+			then "Only farming for now. Next: open Setup and pick what this account should become."
+			else "Only farming for now. Next: open Setup, read the plan and press Start."
 	elseif StateConfig.autopilot_dry then
 		return "Farming, and only writing down what it would do"
 	elseif Autopilot.State.Ready then
@@ -366,7 +372,12 @@ end
 --- Only the texts that don't need a running autopilot
 const function UpdateInfo()
 	const target = Targets.Get(StateConfig.autopilot_target)
-	set("autopilot_target_info", target.Info .. (if target.Experimental then " Experimental." else ""))
+	set(
+		"autopilot_target_info",
+		if StateConfig.autopilot_target == Choices.NoTarget
+			then "Your main account: Blue Main, Red Main, White Main or Tide Account. An extra account that helps your main: Tad, Fuzzy or Guiding Alt."
+			else target.Info .. (if target.Experimental then " Experimental." else "")
+	)
 	set("autopilot_speed_info", Choices.SpeedInfo[StateConfig.autopilot_speed] or "")
 	set("autopilot_rule_info", Choices.RuleInfo[StateConfig.autopilot_rule] or "")
 	set("autopilot_limits_info", describe_limits())
@@ -377,7 +388,7 @@ const function UpdateInfo()
 			then `Started. {if StateConfig.autopilot
 				then "You can change everything here at any time."
 				else "Turn on Autopilot to continue."}`
-			else "Until you press Start it only farms. Nothing is bought, hatched, fed or given away."
+			else "Until you press Start twice it only farms. Nothing is bought, hatched, fed or given away."
 	)
 end
 
@@ -415,7 +426,7 @@ end
 
 const function UpdatePlan()
 	if not StateConfig.autopilot then
-		set("autopilot_plan", "Turn on Autopilot to see the plan for this account")
+		set("autopilot_plan", "Turn on the Autopilot switch in Home to see the plan")
 		return
 	end
 	Autopilot.Refresh(true)

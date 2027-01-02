@@ -60,7 +60,14 @@ const function IsStarted(): boolean
 	return started ~= nil and started == StateConfig.autopilot_target
 end
 
+--- The target Start was last pressed for on this account
+const function GetStartedTarget(): string?
+	Load()
+	return started
+end
+
 return {
+	GetStartedTarget = GetStartedTarget,
 	Load = Load,
 	Start = Start,
 	IsStarted = IsStarted,

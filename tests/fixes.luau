@@ -1237,46 +1237,97 @@ test("the log says to press Start before it was pressed", function(world)
 	same(said[2], "Dry run: would buy a rake")
 end)
 
-test("turning autopilot on before Start says what to do next", function(world)
-	local said = {}
-	local started = false
-	local subscribed = {}
-	local values = { autopilot = false }
+--- The autopilot startup file with everything around it faked
+local function load_autopilot_start(world, values, stored: string?)
+	local got = { Said = {}, Started = 0, Subscribed = {}, Actions = {} }
 	local config = new_config(values)
 	config.Subscribe = function(id, fn)
-		subscribed[id] = fn
+		got.Subscribed[id] = fn
+	end
+	config.OnChange = function(id, fn)
+		got.Actions[id] = fn
 	end
 	local nothing = function() end
 	world.Load("startup/12.autopilot", {
 		["@s/core/config"] = config,
 		["@s/state"] = {
 			Notify = function(_, text)
-				table.insert(said, text)
+				table.insert(got.Said, text)
 			end,
 		},
 		["@s/core/tasks"] = { Add = nothing, Cancel = nothing },
 		["@s/features/autopilot"] = { State = { Managed = {} }, Reset = nothing },
 		["@s/features/autopilot/consent"] = {
 			IsStarted = function()
-				return started
+				return false
+			end,
+			Start = function()
+				got.Started += 1
+			end,
+			GetStartedTarget = function()
+				return stored
 			end,
 		},
 		["@s/library/managed"] = nothing,
-		["@s/features/autopilot/limits"] = {},
+		["@s/features/autopilot/limits"] = { ResetOwnSlots = nothing },
 		["@s/features/autopilot/overview"] = { UpdateInfo = nothing, UpdatePlan = nothing, Update = nothing },
-		["@s/features/autopilot/report"] = {},
+		["@s/features/autopilot/report"] = { Event = nothing },
+		["@s/utils/constants/autopilot_choices"] = { NoTarget = "Pick One" },
 	}, {
 		getgenv = function()
 			return {}
 		end,
 		task = { defer = nothing, wait = nothing },
 	})
-	same(#said, 0, "messages while autopilot is off")
+	return got
+end
+local TO_START =
+	"It only farms for now. Open Autopilot > Setup, pick what this account should become, read the plan and press Start."
+
+test("turning autopilot on before Start says what to do next", function(world)
+	local values = { autopilot = false, autopilot_target = "Pick One" }
+	local got = load_autopilot_start(world, values)
+	same(#got.Said, 0, "messages while autopilot is off")
 	values.autopilot = true
-	subscribed.autopilot(true)
-	subscribed.autopilot(true)
-	same(#said, 1, "messages before Start")
-	same(said[1], "It only farms for now. Open Autopilot > Setup, check the plan and press Start.")
+	got.Subscribed.autopilot(true)
+	got.Subscribed.autopilot(true)
+	same(#got.Said, 1, "messages before Start")
+	same(got.Said[1], TO_START)
+end)
+
+test("Start does nothing until a target was picked", function(world)
+	local values = { autopilot = true, autopilot_target = "Pick One" }
+	local got = load_autopilot_start(world, values)
+	got.Actions.autopilot_start()
+	same(got.Started, 0, "starts")
+	same(got.Said[#got.Said], "First pick what this account should become, in step 1.")
+	values.autopilot_target = "Blue Main"
+	got.Actions.autopilot_start()
+	same(got.Started, 1, "starts with a target")
+end)
+
+test("an account that already pressed Start keeps its target", function(world)
+	--settings only save what isn't the default, and Tad Alt used to be it
+	local values = { autopilot = true, autopilot_target = "Pick One" }
+	load_autopilot_start(world, values, "Tad Alt")
+	same(values.autopilot_target, "Tad Alt")
+end)
+
+test("the target Start was pressed for is read back from disk", function(world)
+	local Consent = world.Load("features/autopilot/consent", {
+		["@s/state"] = {},
+		["@s/core/config"] = new_config({}),
+		["@s/services"] = { LocalPlayer = { UserId = 1 } },
+	}, {
+		isfile = function(path)
+			return path == "atlas/_autopilot_started_1.txt"
+		end,
+		readfile = function()
+			return "Tad Alt"
+		end,
+		writefile = function() end,
+	})
+	same(Consent.GetStartedTarget(), "Tad Alt")
 end)
 
 if failed > 0 then

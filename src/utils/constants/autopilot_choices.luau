@@ -29,6 +29,8 @@ const RULE_INFO: { [string]: string } = {
 }
 
 return {
+	--shown until the player picks, so nobody starts a plan meant for another kind of account
+	NoTarget = "Pick One",
 	Targets = { "Blue Main", "Tad Alt", "Fuzzy Alt", "Guiding Alt", "Tide Account", "Red Main", "White Main" },
 	Speeds = { "Fast", "Balanced", "Light" },
 	SpeedInfo = SPEED_INFO,

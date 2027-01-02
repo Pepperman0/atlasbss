@@ -4,12 +4,13 @@ const Choices = require("@s/utils/constants/autopilot_choices")
 const AllFields = require("@s/movement/field").AllFields
 
 const WRAP: Types.LabelOptions = { Wrap = true }
+const TARGETS = { Choices.NoTarget, table.unpack(Choices.Targets) }
 
 return UI.Tab("Autopilot", "rbxassetid://10723407389", {
 	UI.NavBar("Home", {
 		UI.Folder("Autopilot", {
 			UI.Switch("Autopilot", "autopilot", false, {
-				Tooltip = "Runs the whole account. It changes most settings in the other tabs, and only farms until you press Start in Setup.",
+				Tooltip = "Runs the whole account. After turning it on, open Setup and do steps 1 to 3. Until then it only farms.",
 			}),
 			UI.Switch("Pause", "autopilot_pause", false, {
 				Tooltip = "Stops everything, the character stands still until this is turned off.",
@@ -34,8 +35,8 @@ return UI.Tab("Autopilot", "rbxassetid://10723407389", {
 	}),
 
 	UI.NavBar("Setup", {
-		UI.Folder("1. What Should It Become", {
-			UI.Dropdown("Target", "autopilot_target", Choices.Targets, "Tad Alt", { Width = 200 }),
+		UI.Folder("1. Pick What It Should Become", {
+			UI.Dropdown("Target", "autopilot_target", TARGETS, Choices.NoTarget, { Width = 200 }),
 			UI.Label("", "autopilot_target_info", WRAP),
 			UI.Dropdown("Field For The Guiding Star", "autopilot_star_field", AllFields, "Pine Tree Forest", {
 				Width = 200,
@@ -56,12 +57,12 @@ return UI.Tab("Autopilot", "rbxassetid://10723407389", {
 			),
 		}, { Enabled = true }),
 
-		UI.Folder("2. Check The Plan", {
-			UI.Label("Turn on Autopilot to see the plan for this account", "autopilot_plan", WRAP),
+		UI.Folder("2. Read The Plan", {
+			UI.Label("Turn on the Autopilot switch in Home to see the plan", "autopilot_plan", WRAP),
 			UI.Button("Refresh", "autopilot_plan_refresh"),
 		}, { Right = true, Enabled = true }),
 
-		UI.Folder("3. Start", {
+		UI.Folder("3. Press Start Twice", {
 			UI.Label(
 				"Until you press Start it only farms. Nothing is bought, hatched, fed or given away.",
 				"autopilot_started",

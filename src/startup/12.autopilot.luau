@@ -9,6 +9,7 @@ const MarkManaged = require("@s/library/managed")
 const Limits = require("@s/features/autopilot/limits")
 const Overview = require("@s/features/autopilot/overview")
 const Report = require("@s/features/autopilot/report")
+const Choices = require("@s/utils/constants/autopilot_choices")
 
 const UPDATE_INTERVAL = 5
 --changing one of these gives another plan
@@ -47,7 +48,7 @@ const function tell_to_start()
 	told_to_start = true
 	notify(
 		"Autopilot",
-		"It only farms for now. Open Autopilot > Setup, check the plan and press Start.",
+		"It only farms for now. Open Autopilot > Setup, pick what this account should become, read the plan and press Start.",
 		{ Type = "warning", Persistent = true }
 	)
 end
@@ -80,6 +81,16 @@ const function update_fps(speed: Config.ConfigValue?)
 	end
 end
 
+--- Tad Alt used to be the default, and defaults aren't saved. Who started it would be asked to pick again.
+const function restore_target()
+	const stored = Consent.GetStartedTarget()
+	if stored and StateConfig.autopilot_target == Choices.NoTarget then
+		Config.Set("autopilot_target", stored)
+	end
+end
+
+restore_target()
+Config.Subscribe("autopilot_target", restore_target)
 Config.Subscribe("autopilot", update_loop)
 for _, id in PLAN_SETTINGS do
 	Config.Subscribe(id, function()
@@ -96,7 +107,11 @@ Config.OnChange("autopilot_plan_refresh", Overview.UpdatePlan)
 Config.OnChange("autopilot_start", function()
 	const notify = assert(State.Notify)
 	if not StateConfig.autopilot then
-		notify("Autopilot", "Turn on Autopilot in Home first", { Type = "error" })
+		notify("Autopilot", "First turn on the Autopilot switch in Home.", { Type = "error" })
+		return
+	end
+	if StateConfig.autopilot_target == Choices.NoTarget then
+		notify("Autopilot", "First pick what this account should become, in step 1.", { Type = "error" })
 		return
 	end
 
@@ -106,7 +121,7 @@ Config.OnChange("autopilot_start", function()
 	Autopilot.Reset()
 	Overview.Update()
 	Report.Event("Started the plan for", StateConfig.autopilot_target)
-	notify("Autopilot", `Started: {StateConfig.autopilot_target}`)
+	notify("Autopilot", `Started: {StateConfig.autopilot_target}. It does the rest, check Needs You now and then.`)
 end)
 
 Config.OnChange("autopilot_pause", function(paused)
