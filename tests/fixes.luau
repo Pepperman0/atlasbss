@@ -843,6 +843,67 @@ test("quest tasks that nothing does are shown", function(world)
 	same(#read_quest(world, goo, "Black Bear", true).Stuck, 0, "a finished quest of Black Bear")
 end)
 
+test("the loot of an anomaly is picked up when it ends", function(world)
+	local Manager = new_manager()
+	local Items = { Anomaly = {}, AnomalyPlayed = {}, BrambleWave = {}, BramblePulse = {} }
+	local removed
+	local looted = {}
+	local state = { Context = {}, Console = console, Root = { Position = Vector3.zero }, FieldPosition = Vector3.zero }
+	local stubs = {
+		["@s/core/manager"] = Manager,
+		["@s/core/config"] = new_config({ brambles = true }),
+		["@s/core/listeners"] = { Add = function() end, Disconnect = function() end },
+		["@s/listeners/state"] = { Items = Items },
+		["@s/state"] = state,
+		["@s/features/anomalies/can_play"] = function()
+			return true
+		end,
+		["@s/movement/field"] = {
+			Set = function() end,
+			Find = function()
+				return "Rose Field"
+			end,
+		},
+		["@s/features/loot"] = function(field)
+			table.insert(looted, field)
+		end,
+	}
+	local function connect(list)
+		return {
+			Connect = function(_, fn)
+				removed = if list == "ChildRemoved" then fn else removed
+			end,
+		}
+	end
+	world.Load("listeners/events/anomalies", stubs, {
+		workspace = {
+			FindFirstChild = function()
+				return {
+					ChildAdded = connect("ChildAdded"),
+					ChildRemoved = connect("ChildRemoved"),
+					GetChildren = function()
+						return {}
+					end,
+				}
+			end,
+		},
+	})
+	world.Load("tasks/main/anomaly_loot", stubs)
+
+	local folder = { Name = "BrambleAnomaly" }
+	Items.Anomaly.BrambleAnomaly = folder
+	removed(folder)
+	same(Manager.EnabledTasks.anomaly_loot, nil, "looting one that someone else played")
+
+	Items.Anomaly.BrambleAnomaly = folder
+	Items.AnomalyPlayed.brambles = world.Now
+	removed(folder)
+	same(Manager.EnabledTasks.anomaly_loot, true, "looting the one that was played")
+	Manager.Tasks.anomaly_loot(state.Context)
+	same(looted[1], "Rose Field", "field")
+	same(Manager.EnabledTasks.anomaly_loot, nil, "looting after it's done")
+end)
+
 if failed > 0 then
 	print(`{failed} failed`)
 	process.exit(1)

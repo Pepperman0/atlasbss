@@ -38,6 +38,7 @@ const function play(context: Types.Context): boolean | string
 		zones = Zones.Track("sunflower_beams", fill)
 	end
 
+	Items.AnomalyPlayed.sunflower_beams = os.clock()
 	const console = assert(State.Console)
 	console.Status(nil, "Playing Sunflower Beams")
 	SetField(FIELD, true)

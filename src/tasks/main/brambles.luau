@@ -50,6 +50,7 @@ const function play(context: Types.Context): boolean | string
 		zones = Zones.Track("brambles", fill)
 	end
 
+	Items.AnomalyPlayed.brambles = os.clock()
 	const console = assert(State.Console)
 	console.Status(nil, "Playing Brambles")
 	SetField(FIELD, true)

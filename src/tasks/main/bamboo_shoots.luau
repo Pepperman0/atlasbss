@@ -11,6 +11,7 @@ const CanPlay = require("@s/features/anomalies/can_play")
 const Guard = require("@s/utils/guard")
 const Shoots = require("@s/features/anomalies/shoots")
 
+const Loot = require("@s/features/loot")
 const Walk = require("@s/movement/walk")
 const Stopped = Walk.Stopped
 
@@ -28,6 +29,7 @@ const MAX_GRABS = 2
 const HOP_TIMEOUT = 5
 const PRESS_TIMEOUT = 1
 const RETRY_COOLDOWN = 20
+const LOOT_WAIT, LOOT_LIMIT = 4, 30
 
 local growing: number?
 local retry_at = 0
@@ -225,6 +227,7 @@ const function play(context: Types.Context): boolean | string
 		growing = nil
 	end
 
+	Items.AnomalyPlayed.bamboo_shoots = os.clock()
 	const console = assert(State.Console)
 	const shoots = Shoots.Read(folder)
 	const state = get_state()
@@ -247,6 +250,7 @@ const function play(context: Types.Context): boolean | string
 
 		if claimed then
 			console.Log("Claimed the bamboo token")
+			Loot(FIELD, LOOT_WAIT, LOOT_LIMIT, { assert(State.FieldPosition) })
 		else
 			retry_at = os.clock() + RETRY_COOLDOWN
 		end

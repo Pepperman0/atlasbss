@@ -23,10 +23,14 @@ export type AnomaliesState = {
 	BrambleWave: { [number]: BrambleWave? },
 	BramblePulse: { [number]: number? },
 	Bamboo: BambooState?,
+	--os.clock of the last time a task played one, and the field where one left its loot
+	AnomalyPlayed: { [string]: number? },
+	AnomalyLoot: { Field: string, At: number }?,
 }
 
 return function(items: Types.ItemsState)
 	items.Anomaly = {}
+	items.AnomalyPlayed = {}
 	items.BrambleWave = {}
 	items.BramblePulse = {}
 end

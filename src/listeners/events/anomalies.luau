@@ -12,6 +12,14 @@ const TASKS: { read [string]: Types.TaskName? } = {
 	BambooMinigame = "bamboo_shoots",
 }
 
+const FIELDS: { [string]: string } = {
+	sunflower_beams = "Sunflower Field",
+	brambles = "Rose Field",
+	bamboo_shoots = "Bamboo Field",
+}
+--a trip to the hive can come in between
+const PLAYED_SECONDS = 120
+
 const function added(instance: Instance)
 	const task_name = TASKS[instance.Name]
 	if not task_name then
@@ -40,6 +48,15 @@ const function removed(instance: Instance)
 	Items.Anomaly[name] = nil
 	Manager.EnabledTasks[task_name] = nil
 	Listeners.Disconnect(`{task_name}_zones`)
+
+	--the drops stay behind in the field, but the task for it is over now
+	const played = Items.AnomalyPlayed[task_name]
+	Items.AnomalyPlayed[task_name] = nil
+	if played and os.clock() - played <= PLAYED_SECONDS then
+		Items.AnomalyLoot = { Field = FIELDS[task_name], At = os.clock() }
+		Manager.EnabledTasks.anomaly_loot = true
+		Manager.CancelTask1("anomaly_loot")
+	end
 
 	if name == "BrambleAnomaly" then
 		table.clear(Items.BrambleWave)

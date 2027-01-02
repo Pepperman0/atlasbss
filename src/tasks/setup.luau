@@ -29,6 +29,7 @@ require("@s/tasks/main/stump_snail")
 require("@s/tasks/main/sunflower_beams")
 require("@s/tasks/main/brambles")
 require("@s/tasks/main/bamboo_shoots")
+require("@s/tasks/main/anomaly_loot")
 require("@s/tasks/main/runes")
 require("@s/tasks/main/sprouts")
 require("@s/tasks/main/puffshrooms")
@@ -120,6 +121,7 @@ export type TaskName =
 	| "sunflower_beams"
 	| "brambles"
 	| "bamboo_shoots"
+	| "anomaly_loot"
 	| "runes"
 	| "sprouts"
 	| "puffshrooms"

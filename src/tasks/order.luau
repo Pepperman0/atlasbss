@@ -18,6 +18,7 @@ return {
 		"sunflower_beams",
 		"brambles",
 		"bamboo_shoots",
+		"anomaly_loot",
 		"runes",
 		"sprouts",
 		"puffshrooms",
