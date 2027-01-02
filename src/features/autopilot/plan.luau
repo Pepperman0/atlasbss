@@ -65,6 +65,21 @@ const material_fields: { [string]: { string }? } = {
 }
 Plan.MaterialFields = material_fields
 
+const BELT = "Petal Belt"
+
+--- The first Spirit Petal is for the belt. Both need one, it can't be farmed and the belt is what lasts.
+function Plan.IsPetalSaved(owned: { [string]: boolean? }, petals: number): boolean
+	if petals >= 2 or owned[BELT] or owned["Coconut Belt"] then
+		return false
+	end
+	for _, item in gear do
+		if item.Name == BELT then
+			return true
+		end
+	end
+	return false
+end
+
 --- Gear that isn't owned or already replaced by something better
 function Plan.GetGearCandidates(owned: { [string]: boolean? }, skip: { [string]: boolean? }?): { PlanGear }
 	const best_rank: { [string]: number } = {}

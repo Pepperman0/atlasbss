@@ -380,6 +380,10 @@ const function find_gear(recipes: { [string]: Plan.PlanRecipe? }, state: HiveSta
 		end
 	end
 
+	if Plan.IsPetalSaved(state.Owned, data.Eggs.SpiritPetal or 0) then
+		skip["Petal Wand"] = true
+	end
+
 	for _, gear in Plan.GetGearCandidates(state.Owned, skip) do
 		const offer = get_offer(gear.Name, recipes)
 		if offer then

@@ -18,6 +18,8 @@ export type ModelGear = {
 	read TimesBubble: number?,
 	--part of the pollen that turns into honey right away
 	read Instant: number?,
+	--added to what every bee converts at once, before its level and gifted bonus
+	read BaseConvert: number?,
 	--added to the convert rate, multiplies what comes out of the hive
 	read Convert: number?,
 	read AtHive: number?,
@@ -106,7 +108,7 @@ const gear: { ModelGear } = {
 	{ Name = "Helmet", Line = "Hat", Pollen = 0.1 },
 	{ Name = "Propeller Hat", Line = "Hat", Pollen = 0.15, Ability = 0.05 },
 	{ Name = "Beekeeper's Mask", Line = "Hat", Pollen = 0.2, Gather = 0.2, Ability = 0.1 },
-	{ Name = "Honey Mask", Line = "Hat", Pollen = 0.2, Gather = 0.2, Ability = 0.1, Special = true },
+	{ Name = "Honey Mask", Line = "Hat", BaseConvert = 80, Pollen = 0.2, Gather = 0.2, Ability = 0.1, Special = true },
 	{ Name = "Fire Mask", Line = "Hat", Pollen = 0.2, Gather = 0.2, Ability = 0.15, Special = true },
 	{
 		Name = "Bubble Mask",
@@ -130,12 +132,29 @@ const gear: { ModelGear } = {
 		Extra = 1.1,
 	},
 
-	{ Name = "Belt Pocket", Line = "Belt", Capacity = 5000 },
-	{ Name = "Belt Bag", Line = "Belt", Capacity = 25000 },
-	{ Name = "Mondo Belt Bag", Line = "Belt", Capacity = 100000 },
-	{ Name = "Honeycomb Belt", Line = "Belt", Capacity = 150000, Bag = 1.25, Tokens = 0.5 },
-	{ Name = "Petal Belt", Line = "Belt", Capacity = 250000, Bag = 1.5, Tokens = 0.75, Extra = 1.03 },
-	{ Name = "Coconut Belt", Line = "Belt", Capacity = 350000, Bag = 1.75, Tokens = 1, TimesPollen = 1.1, Extra = 1.1 },
+	{ Name = "Belt Pocket", Line = "Belt", BaseConvert = 10, Capacity = 5000 },
+	{ Name = "Belt Bag", Line = "Belt", BaseConvert = 20, Capacity = 25000 },
+	{ Name = "Mondo Belt Bag", Line = "Belt", BaseConvert = 50, Capacity = 100000 },
+	{ Name = "Honeycomb Belt", Line = "Belt", BaseConvert = 75, Capacity = 150000, Bag = 1.25, Tokens = 0.5 },
+	{
+		Name = "Petal Belt",
+		Line = "Belt",
+		BaseConvert = 100,
+		Capacity = 250000,
+		Bag = 1.5,
+		Tokens = 0.75,
+		Extra = 1.03,
+	},
+	{
+		Name = "Coconut Belt",
+		Line = "Belt",
+		BaseConvert = 120,
+		Capacity = 350000,
+		Bag = 1.75,
+		Tokens = 1,
+		TimesPollen = 1.1,
+		Extra = 1.1,
+	},
 
 	--faster walking collects more tokens
 	{ Name = "Basic Boots", Line = "Boots", Extra = 1.03 },
@@ -341,7 +360,7 @@ const function times(into: { [string]: number }, name: string, value: number?)
 end
 
 const function apply(into: { [string]: number }, from: { [string]: any })
-	for _, name in { "Capacity", "Pollen", "Blue", "Gather", "Instant", "Convert", "Ability", "Tokens" } do
+	for _, name in { "Capacity", "Pollen", "Blue", "Gather", "Instant", "BaseConvert", "Convert", "Ability", "Tokens" } do
 		add(into, name, from[name])
 	end
 	for _, name in { "Bag", "TimesPollen", "TimesBlue", "TimesBubble", "AtHive", "Extra" } do
@@ -410,7 +429,7 @@ function Model.GetRate(hive: ModelHive, owned: { [string]: boolean? }, bonus: Mo
 		const strength = if bee.Gifted then 1.5 else 1
 		const pollen = get_gather(stats, bee.Level)
 		gather += pollen * strength
-		convert += stats.Convert * strength * (1 + 0.1 * (bee.Level - 1)) / (CONVERT_SECONDS * (stats.ConvertTime or 1))
+		convert += (stats.Convert + (total.BaseConvert or 0)) * strength * (1 + 0.1 * (bee.Level - 1)) / (CONVERT_SECONDS * (stats.ConvertTime or 1))
 
 		if stats.Bubble then
 			bubbles += stats.Bubble * (if bee.Gifted then 1.35 else 1) / (GATHER_SECONDS * (stats.GatherTime or 1)) * (1 + 0.05 * (bee.Level - 1))

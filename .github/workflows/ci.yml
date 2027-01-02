@@ -57,6 +57,7 @@ jobs:
         run: |
           lune run tests/startup.luau
           lune run tests/rates.luau
+          lune run tests/plan.luau
 
       - name: Check types
         run: |
