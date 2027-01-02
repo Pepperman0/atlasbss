@@ -1,0 +1,4 @@
+lune-org/lune v0.11.2
+seaofvoices/darklua v0.19.0
+JohnnyMorganz/StyLua v2.7.0
+JohnnyMorganz/luau-lsp 1.71.0

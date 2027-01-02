@@ -1,0 +1,56 @@
+# Collects the official downloads listed in versions.txt. Change a version there and push to update them.
+name: Collect tools
+
+on:
+  push:
+    branches: [tools]
+    paths: [versions.txt, .github/workflows/collect.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          rm -rf files && mkdir files
+          while read -r repo tag; do
+            [ -n "$repo" ] || continue
+            name=$(basename "$repo" | tr '[:upper:]' '[:lower:]')
+            echo "== $name $tag"
+            gh release view "$tag" -R "$repo" --json assets -q '.assets[].name'
+            mkdir -p "/tmp/get/$name"
+            gh release download "$tag" -R "$repo" -p '*.zip' -D "/tmp/get/$name"
+            for zip in /tmp/get/"$name"/*.zip; do
+              file=$(basename "$zip" | tr '[:upper:]' '[:lower:]')
+              case "$file" in *musl*|*plugin*|*rbxm*) continue ;; esac
+              case "$file" in
+                *linux*aarch64*|*linux*arm64*) os=linux-arm64 ;;
+                *linux*) os=linux-x64 ;;
+                *macos*aarch64*|*macos*arm64*) os=macos-arm64 ;;
+                *macos*x86_64*) os=macos-x64 ;;
+                *macos*) os=macos ;;
+                *win*aarch64*|*win*arm64*) os=windows-arm64 ;;
+                *win*) os=windows-x64 ;;
+                *) continue ;;
+              esac
+              cp "$zip" "files/$name-$os.zip"
+            done
+          done < versions.txt
+          curl -fsSL --retry 3 -o files/roblox.d.luau https://luau-lsp.pages.dev/type-definitions/globalTypes.PluginSecurity.d.luau
+          (cd files && sha256sum * > ../SHA256SUMS)
+          cat SHA256SUMS; ls -la files
+
+      - name: Save
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add -A files SHA256SUMS
+          git diff --cached --quiet || { git commit -qm "Collect the tools in versions.txt"; git push; }
