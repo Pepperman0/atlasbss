@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - autopilot
 
 permissions:
   contents: read
@@ -52,6 +53,11 @@ jobs:
           lune run .vscode/build.luau
           test -s dist/dev.luau && test -s dist/script.luau
 
+      - name: Start it in a fake game
+        run: |
+          lune run tests/startup.luau
+          lune run tests/rates.luau
+
       - name: Check types
         run: |
           curl -fsSL --retry 3 -o /tmp/roblox.d.luau https://luau-lsp.pages.dev/type-definitions/globalTypes.PluginSecurity.d.luau
@@ -70,7 +76,7 @@ jobs:
           if-no-files-found: error
 
   update-prerelease:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:
