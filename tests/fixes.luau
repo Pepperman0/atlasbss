@@ -1207,6 +1207,36 @@ test("an account with one bee walks everywhere", function(world)
 	end
 end)
 
+test("the log says to press Start before it was pressed", function(world)
+	local said = {}
+	local started = false
+	local values = { autopilot = true }
+	local Report = world.Load("features/autopilot/report", {
+		["@s/state"] = {
+			Console = {
+				Log = function(...)
+					table.insert(said, table.concat({ ... }, " "))
+				end,
+			},
+		},
+		["@s/core/config"] = new_config(values),
+		["@s/core/tasks"] = {},
+		["@s/features/autopilot/stats"] = {},
+		["@s/features/autopilot/consent"] = {
+			IsStarted = function()
+				return started
+			end,
+		},
+		["@s/integrations/webhook"] = {},
+		["@s/services"] = { LocalPlayer = { UserId = 1 } },
+	})
+	Report.Dry("feed", "feed a treat")
+	same(said[1], "Press Start in Autopilot > Setup. Until then it only farms, it would feed a treat")
+	started, values.autopilot_dry = true, true
+	Report.Dry("buy", "buy a rake")
+	same(said[2], "Dry run: would buy a rake")
+end)
+
 if failed > 0 then
 	print(`{failed} failed`)
 	process.exit(1)

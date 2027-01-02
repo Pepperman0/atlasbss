@@ -135,7 +135,12 @@ const function Dry(key: string, ...: unknown): boolean
 		dry_seen[key] = now + DRY_REPEAT
 		const console = State.Console
 		if console then
-			console.Log("Dry run: would", ...)
+			console.Log(
+				if Consent.IsStarted()
+					then "Dry run: would"
+					else "Press Start in Autopilot > Setup. Until then it only farms, it would",
+				...
+			)
 		end
 	end
 	return true
