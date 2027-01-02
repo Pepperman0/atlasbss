@@ -1354,7 +1354,9 @@ local function load_overview(world, values, stuck)
 			GetStuck = function()
 				return table.clone(stuck)
 			end,
-			GetStarField = nothing,
+			GetStarRanks = function()
+				return {}
+			end,
 		},
 		["@s/features/autopilot/consent"] = {
 			IsStarted = function()
@@ -1419,6 +1421,83 @@ test("the help text has what's needed and no usernames", function(world)
 	for _, private in { "SecretMain", "PlayerName" } do
 		assert(not string.find(text, private, 1, true), `{private} is in it:\n{text}`)
 	end
+end)
+
+test("a guiding field from an older release stays picked", function(world)
+	local values = { autopilot_star_field = { ["Pine Tree Forest"] = true } }
+	local config = new_config(values)
+	config.Defaults = { autopilot_star_field = { ["Pine Tree Forest"] = true } }
+	config.Sliders = {}
+	local Files = world.Load("features/config/files", {
+		["@s/core/config"] = config,
+		["@s/state"] = {},
+		["@s/movement/field"] = { FieldNames = {} },
+	})
+	Files.Import({ autopilot_star_field = "Spider Field" }, "default")
+	same(values.autopilot_star_field["Spider Field"], true)
+	same(values.autopilot_star_field["Pine Tree Forest"], nil)
+end)
+
+test("locked fields can be picked for the guiding star", function(world)
+	local Field = world.Load("movement/field", {})
+	assert(table.find(Field.EveryField, "Pepper Patch"), "Pepper Patch is missing")
+	assert(table.find(Field.EveryField, "Coconut Field"), "Coconut Field is missing")
+	same(#Field.EveryField, 17)
+end)
+
+test("every guiding field is blocked and only those are opened again", function(world)
+	local lists = { "follow_fields_bl", "sprouts_fields_bl", "puffs_fields_bl", "guidingfieldsbl" }
+	local values = {}
+	for _, id in lists do
+		values[id] = { ["Rose Field"] = true }
+	end
+	local GetSettings = world.Load("features/autopilot/settings", {
+		["@s/core/config"] = new_config(values),
+		["@s/features/autopilot/plan"] = {
+			CanFight = function()
+				return false
+			end,
+		},
+		["@s/utils/constants/planters/quest_planters"] = {},
+		["@s/utils/constants/planters/planter_names"] = {},
+	}, {
+		isfile = function(path)
+			return string.find(path, "_autopilot_star_", 1, true) ~= nil
+		end,
+		readfile = function()
+			return "{}"
+		end,
+	})
+	local function apply(star_fields)
+		local new = GetSettings({
+			Stage = "Mid",
+			Level = 8,
+			Bees = 25,
+			Main = "",
+			Bosses = {},
+			Learned = {},
+			Color = "Blue",
+			Speed = "Fast",
+			Dry = false,
+			WantsMoonCharms = false,
+			StarFields = star_fields,
+		})
+		for _, id in lists do
+			values[id] = new[id]
+		end
+	end
+	apply({ ["Pepper Patch"] = true, ["Spider Field"] = true, ["Rose Field"] = true })
+	for _, id in lists do
+		for _, field in { "Pepper Patch", "Spider Field", "Rose Field" } do
+			same(values[id][field], true, `{field} in {id}`)
+		end
+	end
+	apply({ ["Spider Field"] = true })
+	same(values.sprouts_fields_bl["Pepper Patch"], nil, "Pepper Patch after unpicking it")
+	same(values.sprouts_fields_bl["Spider Field"], true, "Spider Field")
+	apply(nil)
+	same(values.sprouts_fields_bl["Spider Field"], nil, "Spider Field for another target")
+	same(values.sprouts_fields_bl["Rose Field"], true, "the player's own field")
 end)
 
 if failed > 0 then

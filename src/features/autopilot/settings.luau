@@ -233,12 +233,15 @@ const PART_SETTINGS: { [string]: { string } } = {
 --gives something away or uses something up, so it waits until the plan was started
 const SPENDS = { "stacker", "ant", "dispenser_glue", "quest_windshrine", "windshrine" }
 
---field that was blocked in a setting, so only that one is opened again
-local star_blocked: { [string]: string? } = {}
+--fields that were blocked in a setting, so only those are opened again
+const star_blocked: { [string]: { [string]: boolean? }? } = {}
 const STAR_PATH = `atlas/_autopilot_star_{Services.LocalPlayer.UserId}.json`
 pcall(function()
 	const saved = if isfile(STAR_PATH) then Services.HttpService:JSONDecode(readfile(STAR_PATH)) else nil
-	star_blocked = if type(saved) == "table" then saved else {}
+	for id, fields in if type(saved) == "table" then saved else {} do
+		--it was a single field until v28
+		star_blocked[id] = if type(fields) == "string" then { [fields] = true } else fields
+	end
 end)
 
 --hidden by the light mode, and shown again after it
@@ -256,8 +259,8 @@ export type SettingsInput = {
 	read Speed: string,
 	read Dry: boolean,
 	read WantsMoonCharms: boolean,
-	--a guiding star alt keeps its pollen low in this one
-	read StarField: string?,
+	--a guiding star alt keeps its pollen low in these
+	read StarFields: { [string]: boolean? }?,
 }
 
 --- Every setting autopilot controls right now
@@ -311,21 +314,26 @@ return function(input: SettingsInput): { [string]: Types.ConfigValue }
 	settings.follow = "None"
 
 	--empty for every other target, otherwise the fields would stay blocked after a change
-	const star_field = input.StarField
+	const star_fields = input.StarFields
 	for _, id in { "follow_fields_bl", "sprouts_fields_bl", "puffs_fields_bl", "guidingfieldsbl" } do
 		const blocked: { [string]: boolean? } = table.clone((StateConfig[id] :: any) or {})
-		const old = star_blocked[id]
-		if old and old ~= star_field then
-			blocked[old] = nil
-			star_blocked[id] = nil
+		const own: { [string]: boolean? } = star_blocked[id] or {}
+		for field in table.clone(own) do
+			if not (star_fields and star_fields[field]) then
+				blocked[field] = nil
+				own[field] = nil
+			end
 		end
-		if star_field and not blocked[star_field] then
-			blocked[star_field] = true
-			star_blocked[id] = star_field
+		for field in star_fields or {} do
+			if not blocked[field] then
+				blocked[field] = true
+				own[field] = true
+			end
 		end
+		star_blocked[id] = if next(own) ~= nil then own else nil
 		settings[id] = blocked
 	end
-	if star_field or isfile(STAR_PATH) then
+	if star_fields or isfile(STAR_PATH) then
 		pcall(writefile, STAR_PATH, Services.HttpService:JSONEncode(star_blocked))
 	end
 

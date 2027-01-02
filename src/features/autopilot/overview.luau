@@ -258,13 +258,28 @@ const function GetPlan(): string
 			"Guides say that these hives earn little when nobody plays, and take months to get. Pick Blue Main if it should run by itself."
 		)
 	end
-	const star_field, star_rank = Autopilot.GetStarField(), Autopilot.GetStarRank()
-	if star_field then
+	const star_ranks = Autopilot.GetStarRanks()
+	const can_land: { string } = {}
+	for _, rank in star_ranks do
+		if rank.Less >= STAR_FIELDS then
+			table.insert(
+				notes,
+				`The star can't land in {rank.Field} yet: {rank.Less} fields have less pollen, it has to be one of the lowest {STAR_FIELDS}.`
+			)
+		else
+			table.insert(can_land, rank.Field)
+		end
+	end
+	if #can_land > 0 then
 		table.insert(
 			notes,
-			if star_rank and star_rank >= STAR_FIELDS
-				then `The star can't land in {star_field} yet: {star_rank} fields have less pollen, it has to be one of the lowest {STAR_FIELDS}.`
-				else `The star can land in {star_field}, or in one of the other fields with the least pollen.`
+			`The star can land in {table.concat(can_land, ", ")}, or in one of the other fields with the least pollen.`
+		)
+	end
+	if #star_ranks > STAR_FIELDS then
+		table.insert(
+			notes,
+			`You picked {#star_ranks} fields for the star. Only {STAR_FIELDS} can get one at a time, so pick {STAR_FIELDS} or fewer.`
 		)
 	end
 	if chosen.Supports and StateConfig.autopilot_main == "" then

@@ -1,7 +1,7 @@
 const Types = require("@s/types")
 const UI = require("@s/ui_schema/builder")
 const Choices = require("@s/utils/constants/autopilot_choices")
-const AllFields = require("@s/movement/field").AllFields
+const EveryField = require("@s/movement/field").EveryField
 
 const WRAP: Types.LabelOptions = { Wrap = true }
 const TARGETS = { Choices.NoTarget, table.unpack(Choices.Targets) }
@@ -48,10 +48,13 @@ return UI.Tab("Autopilot", "rbxassetid://10723407389", {
 		UI.Folder("1. Pick What It Should Become", {
 			UI.Dropdown("Target", "autopilot_target", TARGETS, Choices.NoTarget, { Width = 200 }),
 			UI.Label("", "autopilot_target_info", WRAP),
-			UI.Dropdown("Field For The Guiding Star", "autopilot_star_field", AllFields, "Pine Tree Forest", {
+			UI.Dropdown("Fields For The Guiding Star", "autopilot_star_field", EveryField, {
+				["Pine Tree Forest"] = true,
+			}, {
+				Multiple = true,
 				Width = 200,
 				ShowIf = { Id = "autopilot_target", Value = "Guiding Alt" },
-				Tooltip = "Where your main farms. A star only lands in one of the five fields this account collected the least in, so it never farms here.",
+				Tooltip = "Where your main farms, up to five fields. A star lands in one of the five fields this account collected the least in, so it never farms in these. You can pick fields this account hasn't unlocked yet.",
 			}),
 			UI.Dropdown("Speed", "autopilot_speed", Choices.Speeds, "Fast", { Width = 200 }),
 			UI.Label("", "autopilot_speed_info", WRAP),

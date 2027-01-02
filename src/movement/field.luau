@@ -60,6 +60,12 @@ const BEE_ZONES = {
 	{ req = 35, fields = { "Coconut Field", "Pepper Patch" } },
 }
 
+--also the ones that this account hasn't unlocked yet
+const EveryField: { string } = {}
+for _, zone in BEE_ZONES do
+	table.move(zone.fields, 1, #zone.fields, #EveryField + 1, EveryField)
+end
+
 const function Set(name: string, farming: boolean?, follow: boolean?)
 	const offset = SIZE_OFFSETS[name] or DEFAULT_SIZE_OFFSET
 	const field = flower_zones[name]
@@ -156,6 +162,7 @@ return {
 	FieldNames = FieldNames,
 	FieldColors = FieldColors,
 	AllFields = AllFields,
+	EveryField = EveryField,
 
 	Set = Set,
 	Find = Find,

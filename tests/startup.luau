@@ -81,6 +81,32 @@ local ACCOUNTS: { Account } = {
 		Level = 8,
 		Honey = 1e7,
 	},
+	{
+		Name = "guiding alt with one old field",
+		Settings = {
+			autopilot = true,
+			autofarm = true,
+			autopilot_target = "Guiding Alt",
+			autopilot_star_field = "Spider Field",
+		},
+		Started = "Guiding Alt",
+		Bees = 30,
+		Level = 9,
+		Honey = 1e9,
+	},
+	{
+		Name = "guiding alt with locked fields",
+		Settings = {
+			autopilot = true,
+			autofarm = true,
+			autopilot_target = "Guiding Alt",
+			autopilot_star_field = { ["Pepper Patch"] = true, ["Bamboo Field"] = true },
+		},
+		Started = "Guiding Alt",
+		Bees = 20,
+		Level = 7,
+		Honey = 1e8,
+	},
 	{ Name = "broken settings file", Broken = "{ not json", Bees = 25, Level = 8, Honey = 1e7 },
 }
 for _, target in TARGETS do

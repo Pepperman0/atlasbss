@@ -190,6 +190,9 @@ const function Import(content: { [string]: unknown }, loaded_name: string?): (bo
 			end
 
 			new = selected
+		elseif id == "autopilot_star_field" and type(import) == "string" then
+			--it was a single field until v28
+			new = { [import] = true }
 		elseif type(import) == "number" and type(default) == "number" and import == import then
 			const slider = Sliders[id]
 			if slider then

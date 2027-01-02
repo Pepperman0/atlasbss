@@ -232,31 +232,47 @@ const function CanSwitch(data: Types.ClientStatCache, bees: { Plan.PlanBee }): b
 	return get_level(bees) >= via.Level
 end
 
---- Field where the guiding star has to land, nil for every other target. It only lands in one of the five fields this
---- account collected the least pollen in, so it stays out of that one.
-const function GetStarField(): string?
-	return if GetTarget().Passives[1] == "Guiding Star" then StateConfig.autopilot_star_field else nil
+--- Fields where the guiding star should land, nil for every other target. It only lands in one of the five fields this
+--- account collected the least pollen in, so it stays out of these.
+const function GetStarFields(): { [string]: boolean? }?
+	const fields = StateConfig.autopilot_star_field
+	return if GetTarget().Passives[1] == "Guiding Star" and next(fields) ~= nil then fields else nil
+end
+
+const function get_star_list(): { string }
+	const list: { string } = {}
+	for field, on in GetStarFields() or {} do
+		if on then
+			table.insert(list, field)
+		end
+	end
+	table.sort(list)
+	return list
 end
 
 const function FieldAvailable(field: string): boolean
-	return field ~= GetStarField() and IsFieldOpen(field)
+	const star_fields = GetStarFields()
+	return not (star_fields and star_fields[field]) and IsFieldOpen(field)
 end
 
---- How many fields have less pollen than the one for the star. Below 5 it can land there.
-const function GetStarRank(): number?
-	const star_field = GetStarField()
+--- How many fields have less pollen than each one for the star. Below 5 it can land there.
+const function GetStarRanks(): { { Field: string, Less: number } }
+	const ranks: { { Field: string, Less: number } } = {}
 	const totals = (Remotes.Cache().Totals :: any).Pollen
 	const zones: { [string]: number? }? = if type(totals) == "table" then totals.Zones else nil
-	if not star_field or type(zones) ~= "table" then
-		return nil
+	if type(zones) ~= "table" then
+		return ranks
 	end
 
-	const own = zones[star_field] or 0
-	local less = 0
-	for field in Field.FieldNames do
-		less += if field ~= star_field and (zones[field] or 0) < own then 1 else 0
+	for _, star_field in get_star_list() do
+		const own = zones[star_field] or 0
+		local less = 0
+		for field in Field.FieldNames do
+			less += if field ~= star_field and (zones[field] or 0) < own then 1 else 0
+		end
+		table.insert(ranks, { Field = star_field, Less = less })
 	end
-	return less
+	return ranks
 end
 
 local planned_target: Targets.Target?
@@ -1570,10 +1586,10 @@ const function apply_settings(stage: Plan.PlanStage, level: number, bees: number
 	const main = StateConfig.autopilot_main
 	const learned = Fights.GetLearned()
 	const speed = StateConfig.autopilot_speed
-	const star_field = GetStarField()
+	const star_fields = table.concat(get_star_list(), ",")
 	const moon_charms = WantsMoonCharms()
 	local key =
-		`{stage}_{math.floor(level)}_{bees}_{moon_charms}_{main}_{Report.IsDry()}_{speed}_{main_color}_{star_field}`
+		`{stage}_{math.floor(level)}_{bees}_{moon_charms}_{main}_{Report.IsDry()}_{speed}_{main_color}_{star_fields}`
 	const off: { string } = {}
 	for part, is_off in StateConfig.autopilot_leave do
 		if is_off then
@@ -1601,7 +1617,7 @@ const function apply_settings(stage: Plan.PlanStage, level: number, bees: number
 		Speed = speed,
 		Dry = Report.IsDry(),
 		WantsMoonCharms = moon_charms,
-		StarField = star_field,
+		StarFields = GetStarFields(),
 	}) do
 		Autopilot.Managed[id] = true
 		if Config.Defaults[id] ~= nil or id == "follow" then
@@ -1617,12 +1633,12 @@ const function update_anomalies()
 	const wanted: { [string]: boolean? } = {}
 	const allowed = StateConfig.autopilot_speed == "Fast" and not Report.IsDry()
 	--between quests they only cost a few minutes, which a big hive makes more from in a field. One could also be in the
-	--field that an alt with a guiding star stays out of.
+	--fields that an alt with a guiding star stays out of.
 	if
 		allowed
 		and StateConfig.autopilot_runes
 		and Autopilot.Stage ~= "Support"
-		and not GetStarField()
+		and not GetStarFields()
 		and (Rates.GetIncome() or 0) < BUSY_INCOME
 	then
 		wanted.runes = true
@@ -2082,8 +2098,8 @@ return {
 	IsQuestField = IsQuestField,
 	CanSpendJelly = CanSpendJelly,
 	GetTarget = GetTarget,
-	GetStarField = GetStarField,
-	GetStarRank = GetStarRank,
+	GetStarFields = GetStarFields,
+	GetStarRanks = GetStarRanks,
 	Skip = Skip,
 	Fail = Fail,
 	GetPlanterQuest = GetPlanterQuest,
