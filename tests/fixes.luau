@@ -904,6 +904,128 @@ test("the loot of an anomaly is picked up when it ends", function(world)
 	same(Manager.EnabledTasks.anomaly_loot, nil, "looting after it's done")
 end)
 
+--- The real map, with an account that discovered this many bee types and has this many bees
+local function new_map(world, account)
+	local State = { Bees = account.Bees, Humanoid = { WalkSpeed = 30 } }
+	local toys, gates = {}, {}
+	local function module(req)
+		return { Req = req }
+	end
+	for name, req in { ["Red Cannon"] = 25, ["Blue Cannon"] = 16, ["Yellow Cannon"] = 12, Slingshot = 8 } do
+		toys[name] = {
+			FindFirstChild = function(_, child)
+				return if child == "Requirements" then module({ Types = req }) else nil
+			end,
+		}
+	end
+	if account.Door then
+		local door = {
+			Size = Vector3.new(20, 20, 2),
+			CFrame = roblox.CFrame.new(account.Door),
+			Position = account.Door,
+			IsA = function()
+				return true
+			end,
+		}
+		table.insert(gates, {
+			Name = "10 Bee Gate",
+			FindFirstChild = function(_, child)
+				return if child == "Door" then door elseif child == "Requirements" then module({ Bees = 10 }) else nil
+			end,
+		})
+	end
+	local stubs
+	local globals = {
+		_G = {},
+		--a requirement in the game is a module
+		require = function(path)
+			return if type(path) == "table" then path.Req else stubs[path] or world.Services
+		end,
+		workspace = {
+			Toys = {
+				FindFirstChild = function(_, name)
+					return toys[name]
+				end,
+			},
+			FindFirstChild = function(_, name)
+				return if name == "Gates"
+					then {
+						GetChildren = function()
+							return gates
+						end,
+					}
+					else nil
+			end,
+		},
+	}
+	stubs = {
+		["@s/state"] = State,
+		["@s/core/config"] = new_config({ hide_decorations = true }),
+		["@s/remotes"] = {
+			Cache = function()
+				return {}
+			end,
+			StatTools = {
+				CheckReqs = function(_, req)
+					return (req.Types or 0) <= account.Types and (req.Bees or 0) <= account.Bees
+				end,
+			},
+		},
+		["@s/movement/pathfinding/find_nodes"] = {
+			Find = function(from, to)
+				return from, to
+			end,
+			HasObstacle = function()
+				return false
+			end,
+		},
+	}
+	local data = "movement/pathfinding/mesh_data/"
+	for _, name in { "waypoints", "connections", "edge_rules", "node_rules", "cannonlinks", "jumplinks" } do
+		stubs[`@s/{data}{name}`] = world.Load(data .. name, {})
+	end
+	for _, name in { "shortcut_cost", "access", "route_rules", "search" } do
+		stubs[`@s/movement/pathfinding/{name}`] = world.Load(`movement/pathfinding/{name}`, stubs, globals)
+	end
+	return world.Load("movement/pathfinding", stubs, globals), stubs["@s/movement/pathfinding/mesh_data/waypoints"]
+end
+local function labels(path)
+	local list = {}
+	for _, point in path or {} do
+		list[point.Label] = true
+	end
+	return list
+end
+
+--next to the red cannon, and the mountain top that it shoots to
+local CANNON, MOUNTAIN = 2798, 973
+test("a new account doesn't use the red cannon", function(world)
+	local Map = new_map(world, { Types = 24, Bees = 40 })
+	same(labels(Map.GetPath(CANNON, MOUNTAIN, true, false))["Mountain Top Field"], nil, "the cannon")
+	Map = new_map(world, { Types = 25, Bees = 25 })
+	same(labels(Map.GetPath(CANNON, MOUNTAIN, true, false))["Mountain Top Field"], true, "the cannon with 25 types")
+end)
+
+test("nobody walks through a closed bee gate", function(world)
+	local _, points = new_map(world, { Types = 0, Bees = 0 })
+	local Map = new_map(world, { Types = 0, Bees = 0 })
+	local path = Map.GetPath(CANNON, 685, false, false)
+	assert(path and #path > 6, "there is no way to the Clover Field")
+	local middle = path[#path // 2].Position:Lerp(path[#path // 2 + 1].Position, 0.5)
+	local function crosses(account)
+		account.Types, account.Door = 0, middle
+		for _, point in new_map(world, account).GetPath(CANNON, 685, false, false) or {} do
+			if point.Position ~= 685 and (point.Position - path[#path // 2].Position).Magnitude < 0.01 then
+				return true
+			end
+		end
+		return false
+	end
+	assert(points)
+	same(crosses({ Bees = 9 }), false, "walking through it with 9 bees")
+	same(crosses({ Bees = 10 }), true, "walking through it with 10 bees")
+end)
+
 if failed > 0 then
 	print(`{failed} failed`)
 	process.exit(1)

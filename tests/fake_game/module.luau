@@ -93,7 +93,8 @@ return function()
 		for name, value in globals or {} do
 			env[name] = value
 		end
-		return luau.load(fs.readFile(`src/{path}.luau`), { debugName = path, environment = env })()
+		local file = if fs.isFile(`src/{path}.luau`) then `src/{path}.luau` else `src/{path}/init.luau`
+		return luau.load(fs.readFile(file), { debugName = path, environment = env })()
 	end
 
 	world.Nothing = nothing

@@ -58,7 +58,8 @@ const function GetPath(
 	cannon: boolean?,
 	jump_shortcuts: boolean?,
 	custom_waypoints: Waypoints?,
-	custom_connections: Connections?
+	custom_connections: Connections?,
+	ignore_locked: boolean?
 ): Path?
 	if not custom_connections then
 		const use_cannon = cannon == true
@@ -76,7 +77,7 @@ const function GetPath(
 
 	const waypoints = custom_waypoints or Waypoints
 	const connections = custom_connections or Connections
-	const blocked = if not custom_connections then Blocked(EdgeRules, NodeRules) else nil
+	const blocked = if not custom_connections then Blocked(EdgeRules, NodeRules, ignore_locked) else nil
 
 	-- stylua: ignore start
 	const from, to = FindNodes(start, destination, waypoints, blocked and blocked.Nodes)
@@ -91,6 +92,14 @@ const function GetPath(
 		else nil
 
 	return Search(waypoints, connections, from, to, start, destination, cannon_links, blocked, start_blocked)
+end
+
+--- True when the only thing in the way is something this account hasn't unlocked. From inside of such a place there is no
+--- way out either, and then it's false.
+const function IsLocked(start: Vector3, destination: Vector3): boolean
+	const cannon, jumps = StateConfig.cannon, StateConfig.jump_shortcuts
+	return GetPath(start, destination, cannon, jumps, nil, nil, true) ~= nil
+		and GetPath(Player.SpawnPos.Value.Position, destination, cannon, jumps) == nil
 end
 
 const function Pathfind(waypoint: Vector3, name: string?, waypoints: Path?): boolean
@@ -128,6 +137,15 @@ const function Pathfind(waypoint: Vector3, name: string?, waypoints: Path?): boo
 			then
 				Walk.Recover(humanoid, root, waypoint)
 				task.wait(0.25)
+				return false
+			end
+			if attempt == 0 and IsLocked(root.Position, waypoint) then
+				--a new start wouldn't help
+				const console = State.Console
+				if console then
+					console.Warn(name or "That place", "isn't unlocked on this account yet")
+				end
+				task.wait(1)
 				return false
 			end
 			if attempt == 0 then

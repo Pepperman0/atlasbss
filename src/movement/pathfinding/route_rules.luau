@@ -1,5 +1,6 @@
 const State = require("@s/state")
 const Config = require("@s/core/config")
+const GetLocked = require("@s/movement/pathfinding/access")
 
 export type Edge = {
 	From: number,
@@ -45,7 +46,7 @@ const function block_edge(blocked: BlockedEdges, from: number, to: number)
 	row[to] = true
 end
 
-return function(edge_rules: EdgeRules, node_rules: NodeRules): Blocked?
+return function(edge_rules: EdgeRules, node_rules: NodeRules, ignore_locked: boolean?): Blocked?
 	const blocked_edges: BlockedEdges = {}
 	const blocked_nodes: BlockedNodes = {}
 	const checked: { [string]: boolean? } = {}
@@ -87,6 +88,10 @@ return function(edge_rules: EdgeRules, node_rules: NodeRules): Blocked?
 				blocked_nodes[id] = true
 			end
 		end
+	end
+
+	for _, link in if ignore_locked then {} else GetLocked() do
+		block_edge(blocked_edges, link.From, link.To)
 	end
 
 	const edges = if next(blocked_edges) then blocked_edges else nil
