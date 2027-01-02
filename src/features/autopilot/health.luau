@@ -120,6 +120,7 @@ const function Check(): number
 		not ok
 		or tools.BEE_TYPE_SETTING ~= "RollToBeeType"
 		or tools.STOP_RARITY_SETTING ~= "RollToBeeTypeStopRarity"
+		or tools.IGNORE_HIGHER_SETTING ~= "RollToBeeTypeIgnoreHigher"
 	then
 		for _, key in { "roll_mythic", "roll_gifted" } do
 			if not disabled[key] then

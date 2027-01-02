@@ -1126,34 +1126,6 @@ function Plan.GetMissingMythics(bees: { PlanBee }, rarities: { [string]: string?
 	return math.max(0, current.Fillers - owned), all + math.max(0, wanted - owned)
 end
 
---- If a mythic bee of a type the target has no use for still fits in. They make more honey than what they replace, but
---- too many of them leave no slots for the ones that matter.
-function Plan.HasRoomForOthers(bees: { PlanBee }): boolean
-	const current, main = target, filler
-	if not current or not main then
-		return true
-	end
-
-	local planned = current.Fillers
-	for name, amount in current.Final do
-		planned += if name ~= main then amount or 0 else 0
-	end
-
-	const counts = count_types(bees)
-	local others = 0
-	for _, bee in bees do
-		if bee.Rarity == "Mythic" and bee.Type ~= main then
-			const quota = current.Final[bee.Type] or 0
-			if quota == 0 then
-				others += 1
-			elseif counts[bee.Type] > quota then
-				others += 1 - quota / counts[bee.Type]
-			end
-		end
-	end
-	return others + 1 <= current.SlotsMax - planned
-end
-
 --a few of them are enough to start with the helpers
 const MYTHICS_FOR_FINAL = 5
 --- The growth hive becomes the final one when it has some mythic bees or nothing left to replace.

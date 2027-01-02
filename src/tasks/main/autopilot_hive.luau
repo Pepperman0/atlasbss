@@ -265,10 +265,8 @@ const function roll_mythics(bees: { Plan.PlanBee }, replaceable: { Plan.PlanBee 
 	const console = assert(State.Console)
 	console.Status(nil, "Rolling", jelly, "royal jelly for", names)
 
-	--with only a few slots left, mythics of other types would fill them and the hive could never be finished
-	const missing = Plan.GetMissingMythics(bees, Bees.GetPlannedRarities())
-	const ignore_others = #replaceable <= missing + 1 or not Plan.HasRoomForOthers(bees)
-	const result = Bees.RollToTypes(target, targets, jelly, false, false, ignore_others)
+	--a mythic of another type would take a slot for good, and one more slot costs more than finding the right bee
+	const result = Bees.RollToTypes(target, targets, jelly, false, false, true)
 	if result and table.find(targets, result.Type) then
 		Health.Succeed("roll_mythic")
 		Report.Event(target.Type, "Bee became a", `{if result.Gifted then "gifted " else ""}{result.Type} Bee`)
