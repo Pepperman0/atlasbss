@@ -9,6 +9,11 @@ Versions have three numbers, like `v0.29.1`:
 ## v0.29.3
 
 - Jump shortcuts are only used when your character can jump high enough. New accounts walk around them, for example on the way to Clover Field, and use them once they have better boots. A jump that fails twice is left out for half an hour.
+- A Red or White Main stays switched when it buys a new hive slot. The first bee in it turned the plan back to blue before.
+- Treats and memory matches don't use honey from "Never Spend Below" anymore.
+- A rejoin doesn't roll new helpers away again on a full hive.
+- Blue Main and Tide Account keep the Tabby Bee that one of their hive combos needs.
+- It doesn't save for red gear while the Red HQ is still locked.
 
 ## v0.29.2
 
