@@ -52,6 +52,9 @@ const FUTURE_INTERVAL = 2 * 3600
 const FUTURE_JELLY = 50000
 const FUTURE_MIN = 20
 const TICKET_INCOME = 10e9
+--sold for tickets and slow to get any other way, the slowest first
+const TICKET_MATERIALS = { "MagicBean", "Gumdrops" }
+const TICKET_BATCH = { MagicBean = 5, Gumdrops = 150 }
 
 const CONDENSER = "Nectar Condenser"
 --a bit over what it costs
@@ -321,6 +324,58 @@ const function get_reserved_tickets(data: Types.ClientStatCache): number
 	return missing * (Shop.GetTicketPrice(egg, data) or 0)
 end
 
+--- Magic beans and gumdrops for the next thing that waits for them, the must-have gear included
+const function buy_ticket_material(): boolean
+	const data = Remotes.Cache()
+	const offers: { Plan.PlanOffer } = Autopilot.GetFutures()
+	const goal = Autopilot.State.Goal
+	if goal and not table.find(offers, goal) then
+		table.insert(offers, 1, goal)
+	end
+
+	const tickets = (data.Eggs.Ticket or 0) - get_reserved_tickets(data)
+	for _, name in TICKET_MATERIALS do
+		const item = if Autopilot.IsSkipped(name) then nil else Shop.Find(name)
+		if not item or not Shop.CanReach(item, data) or not Shop.CanBuy(item, data) then
+			continue
+		end
+
+		local missing = 0
+		for _, offer in offers do
+			missing = math.max(missing, math.ceil(offer.Needs.Raw[name] or 0))
+			for _, craft in offer.Needs.Crafts do
+				if craft.Type == name then
+					missing = math.max(missing, craft.Amount)
+				end
+			end
+		end
+		if missing <= 0 then
+			continue
+		end
+
+		--not worth the walk for a few
+		const batch = math.min(missing, TICKET_BATCH[name])
+		const honey, price = Shop.GetCost(item, data, batch)
+		const cost = price[1]
+		if honey ~= 0 or #price ~= 1 or cost.Type ~= "Ticket" then
+			continue
+		elseif cost.Amount > tickets then
+			--saves for it, something less urgent must not take the tickets
+			return false
+		end
+
+		const amount = math.min(missing, batch * (tickets // cost.Amount))
+		if Report.Dry(`buy {name}`, "buy", amount, name, "with tickets") then
+			return false
+		end
+		if not Shop.Buy(item, amount) and not Context.Cancelled then
+			Autopilot.Fail(name)
+		end
+		return true
+	end
+	return false
+end
+
 const function buy_diamond_egg(): boolean
 	const egg = if Autopilot.IsSkipped(DIAMOND_EGG) then nil else Shop.Find(DIAMOND_EGG)
 	const data = Remotes.Cache()
@@ -545,6 +600,7 @@ Manager.Add("progression", function(): boolean
 		buy(goal)
 		or buy(state.Side)
 		or give_translator()
+		or buy_ticket_material()
 		or buy_diamond_egg()
 		or state.Rolling and buy_rolling_jelly()
 		or state.Discovering and buy_discovery_jelly()

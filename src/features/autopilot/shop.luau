@@ -39,6 +39,8 @@ const shop_spots: { [string]: Vector3? } = {
 --bees for the zone a shop is in, a shop that isn't here is tried without a check
 const SHOP_BEES: { [string]: number? } = {
 	ProShop = 10,
+	MagicBeanDispenser = 10,
+	GumdropDispenser = 10,
 	BlueHQ = 15,
 	RedHQ = 15,
 	Mountaintop = 25,

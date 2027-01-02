@@ -62,7 +62,8 @@ type WantedNectar = {
 	Priority: number,
 }
 
-const function find_best(): (Types.PlanterTypeName?, string?, string?)
+--- Nectars that no planter grows yet, or that run low, the most important one first
+const function get_wanted(): { WantedNectar }
 	const wanted: { WantedNectar } = {}
 
 	for _, nectar in Nectars do
@@ -102,7 +103,33 @@ const function find_best(): (Types.PlanterTypeName?, string?, string?)
 
 		return a.Hours < b.Hours
 	end)
+	return wanted
+end
 
+--- For quests that take any field, a planter in the right one does both
+const function FindField(available: Types.PlanterTypes, fields: { string }): (Types.PlanterTypeName?, string?)
+	if not StateConfig.planters_enabled or StateConfig.planters_method ~= "Nectar" then
+		return nil, nil
+	end
+
+	for _, nectar in get_wanted() do
+		const choices: { string } = {}
+		for _, field in NectarFields[nectar.Name] or {} do
+			if table.find(fields, field) and not StateConfig.planters_nectar_fields_bl[field] then
+				table.insert(choices, field)
+			end
+		end
+
+		const best_type, best_field = Planters.FindBest(available, choices, nectar.Name)
+		if best_type then
+			return best_type, best_field
+		end
+	end
+	return nil, nil
+end
+
+const function find_best(): (Types.PlanterTypeName?, string?, string?)
+	const wanted = get_wanted()
 	const available = Planters.GetAvailable(StateConfig.planters_nectar_allowed_planters)
 
 	for _, nectar in wanted do
@@ -146,4 +173,5 @@ return {
 	Check = Check,
 	Harvest = Harvest,
 	Plant = Plant,
+	FindField = FindField,
 }

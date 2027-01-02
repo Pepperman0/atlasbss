@@ -341,19 +341,22 @@ end
 
 --rough drops per hour, used until a field was measured
 const DEFAULT_DROPS: { [string]: number? } = { Coconut = 40, Stinger = 20, Honeysuckle = 40 }
-const DEFAULT_TREATS = 400
+--three reports of a level 8 hive had 60 to 270, all fields together about 200
+const DEFAULT_TREATS = 250
 
 function Plan.GetDefaultDrops(name: string): number
 	return DEFAULT_DROPS[name] or DEFAULT_TREATS
 end
 
 --- Field for the missing material that takes the longest, or nil when honey is what's missing.
---- `get_rate` is what a field really dropped per hour, nil when that isn't known yet.
+--- `get_rate` is what a field really dropped per hour, nil when that isn't known yet. Between fields that drop the same
+--- thing the honey from `get_honey` counts just as much, farming one never gives only the material.
 function Plan.GetMaterialField(
 	offer: PlanOffer,
 	honey: number,
 	is_available: (string) -> boolean,
-	get_rate: ((field: string, item: string) -> number?)?
+	get_rate: ((field: string, item: string) -> number?)?,
+	get_honey: ((field: string) -> number?)?
 ): (string?, string?)
 	if honey < offer.Honey * 0.5 then
 		return nil, nil
@@ -366,13 +369,21 @@ function Plan.GetMaterialField(
 	for name, amount in offer.Needs.Raw do
 		const default = DEFAULT_DROPS[name] or DEFAULT_TREATS
 		local field: string?
-		local rate = 0
+		local rate, most = 0, 0
+
+		--a field without a measurement counts as much as the best one
+		local top = 0
+		for _, candidate in material_fields[name] or {} do
+			top = math.max(top, if get_honey then get_honey(candidate) or 0 else 0)
+		end
 
 		for _, candidate in material_fields[name] or {} do
 			--unknown fields count as average, so every field gets tried before one is settled on
 			const known = if get_rate then get_rate(candidate, name) else nil
-			if is_available(candidate) and (known or default) > rate then
-				field, rate = candidate, known or default
+			const made = if get_honey and top > 0 then (get_honey(candidate) or top) / top else 1
+			const value = (known or default) * made
+			if is_available(candidate) and value > most then
+				field, rate, most = candidate, known or default, value
 			end
 		end
 

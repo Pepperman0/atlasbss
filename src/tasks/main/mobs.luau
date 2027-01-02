@@ -26,7 +26,6 @@ const flower_zones = workspace.FlowerZones :: any
 const skipped_until: { [string]: number? } = {}
 const WANTED_DISTANCE = 0.05
 --ladybugs and rhino beetles respawn every 5 minutes, killing them every time leaves no time to farm
-const RUN_INTERVAL = 1500
 const RUN_TIME = 420
 local run_start = 0
 local next_run = 0
@@ -43,7 +42,7 @@ const function is_run(): boolean
 		run_start = now
 	elseif now - run_start > RUN_TIME then
 		run_start = 0
-		next_run = now + RUN_INTERVAL
+		next_run = now + Autopilot.GetBugInterval()
 		return false
 	end
 	return true
@@ -140,7 +139,7 @@ Manager.Add("mobs", function()
 	if not field then
 		if StateConfig.autopilot and run_start > 0 then
 			run_start = 0
-			next_run = os.clock() + RUN_INTERVAL
+			next_run = os.clock() + Autopilot.GetBugInterval()
 		end
 		return true
 	end

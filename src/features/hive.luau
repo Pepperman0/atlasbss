@@ -46,7 +46,12 @@ const function GetBees(data: Types.ClientStatCache, target: number): { HiveBee }
 		end
 	end
 
+	--autopilot only pays for a few at a time, the ones that are closest to the next level first
+	const closest = StateConfig.autopilot
 	table.sort(bees, function(a: HiveBee, b: HiveBee)
+		if closest then
+			return a.Bond > b.Bond
+		end
 		return a.Bond < b.Bond
 	end)
 

@@ -10,8 +10,12 @@ const GetPath = require("@s/movement/pathfinding").GetPath
 const Shops = require("@s/movement/shops")
 
 const Remotes = require("@s/remotes")
+const Autopilot = require("@s/features/autopilot")
 const Toys = require("@s/features/toys")
 const WindShrine = require("@s/features/wind_shrine")
+
+--one round for everything that is ready costs a lot less walking than a trip for each
+const BUSY_ROUND = 1200
 
 local next_wake, next_wealth_wake = 0, 0
 local gummy_platform: BasePart?
@@ -217,7 +221,7 @@ Manager.Add("toys", function(context, rbc)
 	if wealth_only then
 		next_wealth_wake = os.clock() + cooldown
 	else
-		next_wake = os.clock() + cooldown
+		next_wake = os.clock() + (if Autopilot.IsBusy() then math.max(cooldown, BUSY_ROUND) else cooldown)
 	end
 
 	return true

@@ -65,6 +65,12 @@ const MATERIALS_WORTH = 1
 const SUPREME_TYPES = 40
 --hours of blending that other gear may take away from it
 const MAX_OTHER_CRAFTS = 30
+const MANY_BEANS, SMALL_GAIN = 20, 0.1
+--side activities don't grow with the hive as fast as farming does, from this income on they get less time
+const BUSY_INCOME = 150e6
+--a trip for treats should be worth it
+const LEVEL_BATCH_HOURS = 0.5
+const BUG_INTERVAL, MAX_BUG_INTERVAL = 1500, 6000
 --one in a hundred diamond ones has a passive, and half of those are guiding stars
 const DIAMOND_ROLLS = 200
 --rolling gifted bees of new types over a spare one, the star amulet needs them
@@ -125,6 +131,8 @@ export type AutopilotState = {
 	--items that any planned gear needs, and if all of it has its materials
 	Needed: { [string]: number },
 	Supplied: boolean,
+	--honey that may go into treats right now
+	LevelBudget: number,
 	--ids of mobs that drop something the goal needs
 	Mobs: { [string]: boolean? },
 	--item one planter should grow for
@@ -141,6 +149,7 @@ const Autopilot: AutopilotState = {
 	Ready = false,
 	Funds = {},
 	Jelly = 0,
+	LevelBudget = 0,
 	Spare = 0,
 	Offers = {},
 	Rolling = false,
@@ -186,6 +195,35 @@ const function get_bonus(data: Types.ClientStatCache): Model.ModelBonus
 end
 
 --- Honey for the treats that bring every bee to `target`
+--- Treats for the next bees on the way to a level, the closest ones first, as far as the honey goes. Returns what they
+--- cost and how many of all bees below that level they are.
+const function get_level_batch(data: Types.ClientStatCache, target: number, honey: number): (number, number)
+	const goal = Remotes.LevelBonds[target]
+	const missing: { number } = {}
+	for _, slots in data.Honeycomb do
+		for _, bee in slots do
+			if bee.Type and bee.Lvl < target then
+				table.insert(missing, math.max(0, goal - (bee.Bond or 0)))
+			end
+		end
+	end
+	if #missing == 0 then
+		return 0, 0
+	end
+	table.sort(missing)
+
+	local cost, count = missing[1] / TREAT_BOND * TREAT_PRICE, 1
+	for i = 2, #missing do
+		const price = missing[i] / TREAT_BOND * TREAT_PRICE
+		if cost + price > honey then
+			break
+		end
+		cost += price
+		count = i
+	end
+	return cost, count / #missing
+end
+
 const function get_level_cost(data: Types.ClientStatCache, target: number): number
 	const goal = Remotes.LevelBonds[target]
 	local bond = 0
@@ -390,7 +428,8 @@ const function get_slot_cost(data: Types.ClientStatCache): number
 	return if item then Shop.GetCost(item, data, missing) or 0 else 0
 end
 
---- Treats for the next level that every bee should have
+--- Treats for the next level that every bee should have. A few bees at a time, so the first ones already earn more
+--- while the rest is saved for.
 const function find_levels(state: HiveState): Plan.PlanOffer?
 	local lowest = math.huge
 	for _, level in state.Levels do
@@ -402,13 +441,14 @@ const function find_levels(state: HiveState): Plan.PlanOffer?
 		return nil
 	end
 
-	const cost = get_level_cost(Remotes.Cache(), target)
+	const cost, share =
+		get_level_batch(Remotes.Cache(), target, math.max(state.Honey, state.Income * LEVEL_BATCH_HOURS))
 	return {
 		Name = LEVELS,
 		Honey = cost,
 		Total = cost,
 		Needs = { Crafts = {}, Raw = {} },
-		Gain = Model.GetLevelGain(target, state.Bees, state.Owned, state.Bonus, state.Rate),
+		Gain = Model.GetLevelGain(target, state.Bees, state.Owned, state.Bonus, state.Rate) * share,
 	}
 end
 
@@ -1180,10 +1220,17 @@ const function Refresh(force: boolean?)
 	if #needed_later > 0 then
 		for i = #ranked, 1, -1 do
 			const offer = ranked[i]
+			const beans = offer.Needs.Raw.MagicBean or 0
 			if
 				not table.find(target.Must, offer.Name)
 				and not Plan.HasMaterials(offer)
-				and Plan.GetCraftHours(offer) > MAX_OTHER_CRAFTS
+				and (
+					Plan.GetCraftHours(offer) > MAX_OTHER_CRAFTS
+					--glitter is the last thing the must-have gear waits for, small gains can come after it
+					or beans >= MANY_BEANS
+						and (offer.Gain or 0) < SMALL_GAIN
+						and needed_later[1].Needs.Raw.MagicBean ~= nil
+				)
 			then
 				table.remove(ranked, i)
 			end
@@ -1332,7 +1379,8 @@ const function Refresh(force: boolean?)
 			future,
 			math.huge,
 			FieldAvailable,
-			if StateConfig.autopilot_learn then Rates.GetItem else nil
+			if StateConfig.autopilot_learn then Rates.GetItem else nil,
+			Rates.GetHoney
 		)
 	end
 
@@ -1347,7 +1395,8 @@ const function Refresh(force: boolean?)
 			waiting,
 			honey,
 			FieldAvailable,
-			if StateConfig.autopilot_learn then Rates.GetItem else nil
+			if StateConfig.autopilot_learn then Rates.GetItem else nil,
+			Rates.GetHoney
 		)
 	end
 	if not field then
@@ -1389,6 +1438,9 @@ const function Refresh(force: boolean?)
 	local levels = stage ~= "Early" and not rolling and honey - planned >= get_level_cost(data, wanted_level)
 	if levels_offer and (levels_offer == goal or levels_offer == side) then
 		wanted_level, levels = math.min(table.unpack(income.Levels)) + 1, honey >= levels_offer.Honey
+		Autopilot.LevelBudget = levels_offer.Honey
+	else
+		Autopilot.LevelBudget = math.max(0, honey - planned)
 	end
 	Config.Set("hive_lvl_up", not Report.IsDry())
 	Config.Set("hive_buy_treats", levels and not Report.IsDry())
@@ -1416,6 +1468,17 @@ end
 --- Bug runs are for materials, without gear that needs any the time is better spent on honey
 const function NeedsBugRuns(): boolean
 	return not StateConfig.autopilot or next(Autopilot.Mobs) ~= nil
+end
+
+--- True when farming makes a lot more than chasing small things around the map
+const function IsBusy(): boolean
+	return StateConfig.autopilot and (Rates.GetIncome() or 0) >= BUSY_INCOME
+end
+
+--- Seconds between two rounds of killing everything. Quest mobs don't wait for it.
+const function GetBugInterval(): number
+	const times = (Rates.GetIncome() or 0) / BUSY_INCOME
+	return math.clamp(BUG_INTERVAL * times, BUG_INTERVAL, MAX_BUG_INTERVAL)
 end
 
 --- Mobs that are too strong for the bees are left alone, even when a quest wants them
@@ -1475,6 +1538,8 @@ return {
 	CanDoAnts = CanDoAnts,
 	CanFightMob = CanFightMob,
 	NeedsBugRuns = NeedsBugRuns,
+	GetBugInterval = GetBugInterval,
+	IsBusy = IsBusy,
 	IsSkipped = is_skipped,
 	HasMask = HasMask,
 	GetSpareMode = GetSpareMode,

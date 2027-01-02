@@ -11,6 +11,7 @@ const QuestFields = Planters.State.QuestFields
 
 const Harvesting = require("@s/features/planters/harvest")
 const Planting = require("@s/features/planters/plant")
+const Nectar = require("@s/features/planters/nectar")
 
 const PlanterItems = require("@s/utils/constants/planters/planter_items")
 const NectarFields = require("@s/utils/constants/planters/nectar_fields")
@@ -87,6 +88,17 @@ const function Harvest(quests: { Types.QuestData }): boolean
 	return false
 end
 
+--- The best planter and field, one that also grows a missing nectar when there's a choice
+const function find_any(available: Types.PlanterTypes, fields: { string }): (Types.PlanterTypeName?, string?)
+	if #fields > 1 then
+		const best_type, best_field = Nectar.FindField(available, fields)
+		if best_type then
+			return best_type, best_field
+		end
+	end
+	return Planters.FindBest(available, fields)
+end
+
 const function find_best_item(item: string, available: Types.PlanterTypes): (Types.PlanterTypeName?, string?)
 	const sources = PlanterItems[item]
 	if not sources then
@@ -98,7 +110,7 @@ const function find_best_item(item: string, available: Types.PlanterTypes): (Typ
 		const fields = source.Fields or Field.AllFields
 		const choices = if name then { [name] = available[name] } else available
 
-		const best_type, best_field = Planters.FindBest(choices, fields)
+		const best_type, best_field = find_any(choices, fields)
 		if best_type then
 			return best_type, best_field
 		end
@@ -159,7 +171,7 @@ const function find_best(
 		const fields = if quest.Field then { quest.Field } else Field.AllFields
 
 		target = "Tokens"
-		best_type, best_field = Planters.FindBest(available, fields)
+		best_type, best_field = find_any(available, fields)
 	elseif quest.Type == "Planter Nectar" and quest.NectarType then
 		target = quest.NectarType
 		best_type, best_field = find_best_nectar(quest, Planters.GetAvailable(allowed))

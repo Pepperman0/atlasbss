@@ -3,6 +3,7 @@ const StateConfig = require("@s/core/config").State
 const StateQuests = require("@s/features/quests").State
 
 const FieldAvailable = require("@s/features/field_available")
+const Autopilot = require("@s/features/autopilot")
 const GetBuffInfo = require("@s/remotes").GetBuffInfo
 
 const RARITIES: { [string]: number? } = {
@@ -73,10 +74,16 @@ const function IsFieldAllowed(field: string): boolean
 	return StateConfig.puffs_enabled and not already_maintained() or is_quest_field(field)
 end
 
+--- With a good income the common ones cost more honey than they give. Quests still take any of them.
+const function get_min_rarity(): number
+	const chosen = RARITIES[StateConfig.puffs_min_rarity] or 1
+	return if Autopilot.IsBusy() then math.max(chosen, 3) else chosen
+end
+
 const function IsAllowed(data: Types.Puffshroom): boolean
 	return data.Level >= StateConfig.puffs_min_lvl
 		and data.Level <= StateConfig.puffs_max_lvl
-		and data.Rarity >= (RARITIES[StateConfig.puffs_min_rarity] or 1)
+		and (data.Rarity >= get_min_rarity() or Autopilot.IsBusy() and is_quest_field(data.Field))
 		and get_time_left(data.TimeLabel.Text) >= StateConfig.puffs_min_time
 		and IsFieldAllowed(data.Field)
 end
