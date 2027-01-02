@@ -1,11 +1,11 @@
 -- Nothing is bought, hatched or fed on an account until the player has seen the plan for a target and started it.
-const Config = require("@s/core/config")
-const StateConfig = Config.State
+const State = require("@s/state")
+const StateConfig = require("@s/core/config").State
 const Player = require("@s/services").LocalPlayer
 
 const PATH = `atlas/_autopilot_started_{Player.UserId}.txt`
---accounts that used autopilot before there was a setup
-const OLD_PATH = `atlas/_autopilot_version_{Player.UserId}.txt`
+--exists once this account was checked for a start that nobody pressed, see below
+const CHECKED_PATH = `atlas/_autopilot_start_checked_{Player.UserId}.txt`
 
 local started: string?
 local loaded = false
@@ -22,7 +22,16 @@ const function Start()
 	pcall(writefile, PATH, started)
 end
 
---- Has to run before the first self-check, that writes the file which shows that this is an old account
+--- #20 to #22 started the plan by themselves after a rejoin, and changed these three settings while doing it. An account
+--- that looks like that has to press Start once more, nobody can tell if it was ever pressed.
+const function was_started_alone(): boolean
+	return started ~= nil
+		and read(CHECKED_PATH) == nil
+		and StateConfig.autopilot_rule == "Only If Needed"
+		and StateConfig.autopilot_data == true
+		and StateConfig.autopilot_data_name == true
+end
+
 const function Load()
 	if loaded then
 		return
@@ -30,13 +39,19 @@ const function Load()
 	loaded = true
 
 	started = read(PATH)
-	if started == nil and read(OLD_PATH) ~= nil and StateConfig.autopilot then
-		--it already works on this account the way it always did, so it keeps going the same way
-		Start()
-		Config.Set("autopilot_rule", "Only If Needed")
-		Config.Set("autopilot_data", true)
-		Config.Set("autopilot_data_name", true)
+	if was_started_alone() then
+		started = nil
+		pcall(delfile, PATH)
+		const notify = State.Notify
+		if notify then
+			notify(
+				"Autopilot is waiting for you",
+				"An older release could start the plan without asking. Check the plan and Bees You Already Have in Setup, then press Start.",
+				{ Type = "warning", Persistent = true }
+			)
+		end
 	end
+	pcall(writefile, CHECKED_PATH, "1")
 end
 
 --- False until the plan for this target was started on this account

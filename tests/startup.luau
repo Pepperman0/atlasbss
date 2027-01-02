@@ -28,6 +28,10 @@ type Account = {
 	Broken: string?,
 	--Start was pressed for this target, so it's allowed to buy and hatch
 	Started: string?,
+	--more files from an earlier run
+	Files: { [string]: string }?,
+	--nobody pressed Start, so the plan must still be waiting at the end
+	Waiting: boolean?,
 	Bees: number,
 	Level: number,
 	Honey: number,
@@ -36,6 +40,30 @@ type Account = {
 local ON = { autopilot = true, autofarm = true }
 local ACCOUNTS: { Account } = {
 	{ Name = "first start", Bees = 25, Level = 8, Honey = 1e7 },
+	{
+		Name = "rejoin without start",
+		Settings = ON,
+		Files = { ["atlas/_autopilot_version_1234567.txt"] = "1" },
+		Waiting = true,
+		Bees = 25,
+		Level = 8,
+		Honey = 1e9,
+	},
+	{
+		Name = "started by an old release",
+		Settings = {
+			autopilot = true,
+			autofarm = true,
+			autopilot_rule = "Only If Needed",
+			autopilot_data = true,
+			autopilot_data_name = true,
+		},
+		Started = "Tad Alt",
+		Waiting = true,
+		Bees = 25,
+		Level = 8,
+		Honey = 1e9,
+	},
 	{ Name = "already on", Settings = ON, Bees = 25, Level = 8, Honey = 1e7 },
 	{ Name = "new account", Settings = ON, Started = "Tad Alt", Bees = 1, Level = 1, Honey = 0 },
 	{ Name = "late account", Settings = ON, Started = "Tad Alt", Bees = 50, Level = 16, Honey = 1e12 },
@@ -87,6 +115,10 @@ local function test(account: Account): { string }
 		files["atlas/_autopilot_started_1234567.txt"] = account.Started
 	end
 
+	for path, text in account.Files or {} do
+		files[path] = text
+	end
+
 	local Game = require("./fake_game")({
 		Files = files,
 		Bees = account.Bees,
@@ -107,6 +139,12 @@ local function test(account: Account): { string }
 	end
 	if files[BOOT_PATH] ~= "0" then
 		add(`The start was never finished, {BOOT_PATH} is {files[BOOT_PATH]}`)
+	end
+	local started = files["atlas/_autopilot_started_1234567.txt"]
+	if account.Waiting and started then
+		add(`The plan for {started} started without anyone pressing Start`)
+	elseif account.Started and not account.Waiting and started ~= account.Started then
+		add("The plan isn't started anymore")
 	end
 	for _, err in Game.Errors do
 		add(err)
