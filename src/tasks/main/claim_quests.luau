@@ -36,6 +36,7 @@ local next_check = 0
 const retry_at: { [string]: number? } = {}
 
 const PRESENT = "Present"
+const TALK = "Talk"
 const GIVE_TEXT = "Give Present"
 --present that is being given, it's checked later when something interrupts the dialog
 local giving: { Name: string, Before: number }?
@@ -134,6 +135,11 @@ const function get_ready_quest(npc: Types.Npc, data: Types.ClientStatCache): (st
 		return override_phase, override.Quest
 	end
 
+	--some only chat at first, like Brown Bear, and have their quests after that
+	if event and event.Type == "Dialogue" and phase == "Ongoing" and npc.Events[assert(index) + 1] then
+		return TALK, nil
+	end
+
 	return nil, nil
 end
 
@@ -205,9 +211,13 @@ const function claim(name: string, npc: Types.Npc, phase: string, quest: string?
 	const title = if phase == PRESENT then "a present" elseif quest then get_quest_title(quest) else "quest"
 	console.Status(
 		nil,
-		if phase == PRESENT then "Giving" elseif phase == "Start" then "Starting" else "Claiming",
-		title,
-		if phase == PRESENT then "to" else "from",
+		if phase == PRESENT
+			then "Giving"
+			elseif phase == TALK then "Talking"
+			elseif phase == "Start" then "Starting"
+			else "Claiming",
+		if phase == TALK then "" else title,
+		if phase == PRESENT or phase == TALK then "to" else "from",
 		name
 	)
 

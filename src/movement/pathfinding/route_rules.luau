@@ -69,7 +69,7 @@ return function(edge_rules: EdgeRules, node_rules: NodeRules, ignore_locked: boo
 	end
 
 	for condition, edges in edge_rules do
-		if #edges == 0 or not check_condition(condition) then
+		if #edges == 0 or ignore_locked and condition == "Requires35Bees" or not check_condition(condition) then
 			continue
 		end
 

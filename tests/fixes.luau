@@ -1103,6 +1103,97 @@ test("hidden stickers in locked places are left alone", function(world)
 	same(went[1], 300, "the place that was walked to")
 end)
 
+test("a giver that only chats at first is talked to", function(world)
+	local talked = 0
+	local dialog = { Visible = false, TextBox = { Text = "" } }
+	local platform = {
+		Position = Vector3.zero,
+		IsA = function()
+			return true
+		end,
+	}
+	local bear = {
+		Name = "Brown Bear",
+		Model = {
+			FindFirstChild = function()
+				return platform
+			end,
+		},
+		Events = { { Type = "Dialogue" }, { Type = "Repeat Quest", QuestPool = "Brown Bear 2" } },
+	}
+	local Manager = new_manager()
+	world.Load("tasks/main/claim_quests", {
+		["@s/core/manager"] = Manager,
+		["@s/state"] = { Bees = 1, Context = {}, Console = console },
+		["@s/core/config"] = new_config({ quest_claim = { ["Brown Bear"] = true } }),
+		["@s/features/dialog"] = { Gui = dialog, Want = function() end, Run = function() end },
+		["@s/movement"] = {
+			Move = function()
+				return true
+			end,
+		},
+		["@s/remotes"] = {
+			Cache = function()
+				return { Eggs = {}, Quests = { Active = {}, Completed = {} } }
+			end,
+			NPCData = { ["Brown Bear"] = bear },
+			QuestData = {},
+			--what the game says until somebody talks to him
+			GetNextEventPhase = function()
+				return 1, "Ongoing"
+			end,
+			ResolveOverrideEvent = function() end,
+			Button = function()
+				talked += 1
+				dialog.Visible = true
+			end,
+		},
+	})
+	Manager.Tasks.claim_quests({})
+	same(talked, 1, "talks")
+end)
+
+test("a place behind the 35 bee gate doesn't reset a smaller account", function(world)
+	world.Services.LocalPlayer = { SpawnPos = { Value = { Position = 2798 } } }
+	local rules = world.Load("movement/pathfinding/mesh_data/edge_rules", {})
+	local Big = new_map(world, { Types = 50, Bees = 35 })
+	local Small = new_map(world, { Types = 50, Bees = 34 })
+	local found
+	for _, edge in rules.Requires35Bees do
+		if Big.GetPath(2798, edge.To) and not Small.GetPath(2798, edge.To) then
+			found = edge.To
+			break
+		end
+	end
+	assert(found, "nothing is only behind that gate")
+	same(Small.IsLocked(2798, found), true, "locked")
+end)
+
+test("the stand-in for Stump Field is one the account has", function(world)
+	local Manager = new_manager()
+	local chosen
+	local FieldNames = { ["Stump Field"] = true, ["Bamboo Field"] = true }
+	world.Load("tasks/main/set_field", {
+		["@s/core/manager"] = Manager,
+		["@s/state"] = { Console = console, Notify = function() end },
+		["@s/core/config"] = new_config({ field = "Stump Field" }),
+		["@s/features/autopilot"] = { GetField = function() end },
+		["@s/movement/field"] = {
+			FieldNames = FieldNames,
+			Set = function(name)
+				chosen = name
+			end,
+		},
+		["@s/remotes"] = {
+			IsMobReady = function()
+				return true
+			end,
+		},
+	})
+	Manager.Tasks.set_field({})
+	same(chosen, "Bamboo Field", "the field with 10 bees")
+end)
+
 test("an account with one bee walks everywhere", function(world)
 	--where the cannon lands for the fields without a gate, and Brown Bear
 	local places = { ["Blue Flower Field"] = 326, ["Clover Field"] = 685, ["Brown Bear"] = 777 }

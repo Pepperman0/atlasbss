@@ -14,7 +14,9 @@ const function avoid_boss(field: string): (string, string?)
 	if field == "Coconut Field" and IsMobReady("CoconutCrab") then
 		return "Spider Field", "Coconut Crab is alive"
 	elseif field == "Stump Field" and not StateConfig.snail and IsMobReady("StumpSnail") then
-		return "Pine Tree Forest", "Stump Snail is alive"
+		--that one wants 15 bees, Stump Field only 10
+		const other = if Field.FieldNames["Pine Tree Forest"] then "Pine Tree Forest" else "Bamboo Field"
+		return other, "Stump Snail is alive"
 	end
 
 	return field, nil
