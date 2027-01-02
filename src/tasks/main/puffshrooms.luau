@@ -73,6 +73,8 @@ const function get_spore_field(): string?
 	return field
 end
 
+const MAX_LOOT_TIME = 25
+
 const function collect_loot(data: Types.Puffshroom)
 	const options: Types.Context = {
 		Origin = data.Pos,
@@ -85,6 +87,8 @@ const function collect_loot(data: Types.Puffshroom)
 	}
 
 	const bucket = assert(Items.Field[data.Field])
+	--loot that can't be reached shouldn't keep it there
+	const deadline = os.clock() + MAX_LOOT_TIME
 	local end_time = os.clock() + 4
 
 	while not Context.Cancelled and os.clock() < end_time and RunService.Heartbeat:Wait() do
@@ -92,7 +96,7 @@ const function collect_loot(data: Types.Puffshroom)
 		options.Range = if sticker_loot then nil else 25
 
 		if sticker_loot or next(bucket.ItemToken) then
-			end_time = os.clock() + 2
+			end_time = math.min(os.clock() + 2, deadline)
 		end
 
 		Farm(options)

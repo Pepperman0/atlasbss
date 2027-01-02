@@ -124,7 +124,9 @@ const function on_event(name: string, t: unknown): ...unknown
 			}
 
 			EnabledTasks.petals = true
-			CancelTask2("petals")
+			if data.ZoneName == State.FieldName then
+				CancelTask2("petals")
+			end
 		end
 
 		if is_hidden("Petals") then
@@ -146,7 +148,9 @@ const function on_event(name: string, t: unknown): ...unknown
 			}
 
 			EnabledTasks.lobs = true
-			CancelTask2("lobs")
+			if FindField(data.Goal) == State.FieldName then
+				CancelTask2("lobs")
+			end
 		end
 
 		if is_hidden("Lobs") then
@@ -174,7 +178,9 @@ const function on_event(name: string, t: unknown): ...unknown
 			}
 
 			EnabledTasks.bubbles = true
-			CancelTask2("bubbles")
+			if FindField(data.Pos) == State.FieldName then
+				CancelTask2("bubbles")
+			end
 		end
 
 		if is_hidden("Bubbles") then

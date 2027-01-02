@@ -1590,6 +1590,28 @@ const function NeedsBugRuns(): boolean
 	return not StateConfig.autopilot or next(Autopilot.Mobs) ~= nil
 end
 
+--- Fireflies drop them at night, so they're only chased when something needs a lot of moon charms
+const function WantsMoonCharms(): boolean
+	if not StateConfig.autopilot then
+		return true
+	elseif Autopilot.Stage == "Support" then
+		return false
+	end
+
+	const offers = GetFutures()
+	if Autopilot.Goal then
+		table.insert(offers, Autopilot.Goal)
+	end
+	for _, offer in offers do
+		for _, craft in offer.Needs.Crafts do
+			if craft.Type == "MoonCharm" then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 --- True when farming makes a lot more than chasing small things around the map
 const function IsBusy(): boolean
 	return StateConfig.autopilot and (Rates.GetIncome() or 0) >= BUSY_INCOME
@@ -1660,6 +1682,7 @@ return {
 	NeedsBugRuns = NeedsBugRuns,
 	GetBugInterval = GetBugInterval,
 	IsBusy = IsBusy,
+	WantsMoonCharms = WantsMoonCharms,
 	IsSkipped = is_skipped,
 	HasMask = HasMask,
 	GetSpareMode = GetSpareMode,

@@ -168,6 +168,9 @@ const CLOUD_BOOSTS = {
 	"Cloud Boost+",
 }
 
+--clouds give their boost every few seconds, one that doesn't would keep the player under it forever
+const CLOUD_TIMEOUT = 4
+
 const function FarmParticle<K, V>(
 	target: Vector3 | BasePart,
 	range: number,
@@ -186,6 +189,7 @@ const function FarmParticle<K, V>(
 
 	local last, walking = root.Position, nil
 	local stuck = 0
+	local cloud_end: number?
 
 	while true do
 		if Context.Cancelled or Context.Cancelled2 or bucket and id and not bucket[id] then
@@ -201,6 +205,11 @@ const function FarmParticle<K, V>(
 
 		if distance < range_sq then
 			if cloud then
+				cloud_end = cloud_end or os.clock() + CLOUD_TIMEOUT
+				if os.clock() > cloud_end then
+					return false
+				end
+
 				const now = workspace:GetServerTimeNow()
 				for _, v in CLOUD_BOOSTS do
 					const started = Remotes.GetBuffInfo(v)

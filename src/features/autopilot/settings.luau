@@ -40,6 +40,8 @@ const always_on = {
 	"honey_tokens",
 	"blooms",
 	"leaves",
+	"sparkles",
+	"fireflies",
 	"badges_claim",
 	"auto_rejoin",
 	"webhook_disconnect",
