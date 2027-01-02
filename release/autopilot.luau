@@ -52,7 +52,7 @@ TeleportService = (c"TeleportService"),
 	ExperienceService = (c"ExperienceService"),
 }
 end a.a=function()local c=a.cache.a if not c then c={c=b()}a.cache.a=c end return c.c end end do local function b()
-return "Atlas Autopilot #29"
+return "Atlas Autopilot v0.29.1"
 end a.b=function()local c=a.cache.b if not c then c={c=b()}a.cache.b=c end return c.c end end do local function b()
 
 const c = a.b()
@@ -80,21 +80,26 @@ end
 	end)
 end
 
-const function k()
+const function k(l)local
+m, n =string.find(l, c, 1, true)
+	return n ~= nil and string.match(l, "^[%d%.]", n + 1) == nil
+end
+
+const function l()
 	pcall(writefile, d, "0")
 	pcall(function()
-		const l = if isfile(e) then readfile(e) else nil
+		const m = if isfile(e) then readfile(e) else nil
 
-if l and string.find(l, c, 1, true) then
-			writefile(f, l)
+if m and k(m) then
+			writefile(f, m)
 		end
 	end)
 end
 
-const function l(m)
+const function m(n)
 return table.concat({
 		`local boot, new, good = "{d}", "{e}", "{f}"`,
-		`local ok, source = pcall(game.HttpGet, game, "{m}")`,
+		`local ok, source = pcall(game.HttpGet, game, "{n}")`,
 		"local read, count = pcall(function() return tonumber(readfile(boot)) end)",
 		`local broken = read and count and count >= {g}`,
 		`if ok and not broken and loadstring(source) then pcall(writefile, new, source)`,
@@ -106,8 +111,8 @@ end
 return {
 	GOOD_AFTER = h,
 	Begin = j,
-	Finish = k,
-	GetLoader = l,
+	Finish = l,
+	GetLoader = m,
 }
 end a.c=function()local c=a.cache.c if not c then c={c=b()}a.cache.c=c end return c.c end end do local function b()
 
@@ -41448,7 +41453,7 @@ aq, ar =af({
 		Body = ap,
 	}, "Failed to send webhook:")
 
-return ar ~= nil
+return ar == 200 or ar == 204
 end
 
 const function ak(al, am, an)
@@ -41824,7 +41829,10 @@ if type(an) == "number" then
 		return 0
 	end
 
-const ao = string.lower((string.gsub(an, "[%s,_]", "")))
+local ao = string.lower((string.gsub(an, "[%s_]", "")))
+
+ao = string.gsub(ao, "^(%d*),(%d%d?)(%a*)$", "%1.%2%3")
+	ao = string.gsub(ao, ",", "")
 	const ap = tonumber(ao)
 	if ap and ap == ap then
 		return math.max(0, ap)
@@ -43104,11 +43112,11 @@ const function aM(aO, aP)
 end
 
 const function aO(aP)
-return ap[aP] == true and not aH(aP)
+return ap[aP] == true and aj.CanUse(aP) and not aH(aP)
 end
 
 const function aP(aQ)
-return not ap[aQ] and not aH(aQ)
+return not ap[aQ] and aj.CanUse(aQ) and not aH(aQ)
 end
 
 const function aQ(aR, aS)
@@ -45301,7 +45309,8 @@ R[T] = Y
 end
 
 const function T(U)
-return at.IsDisabled(U) or os.clock() < (u[U] or 0)
+
+return at.IsDisabled(U) or not au.CanUse(U) or os.clock() < (u[U] or 0)
 end
 
 const function U(V, W)
@@ -45637,7 +45646,8 @@ const bx = af.StatTools.GetDiscoveredGiftedTypesMap(bm) or {}
 	end
 	ak.SetTreatTypes(by)
 	const bz, bA = ak.GetDiscovery(bx, bw, bv, af.GetBeeRarities())
-	if #bz == 0 then
+
+if #bz == 0 or not au.CanUse(aT) then
 		return nil
 	end
 
@@ -46519,6 +46529,10 @@ t.Printer = ci
 			ad.Set("printer_eggs", { [cd] = true })
 		end
 		ad.Set("printer", ci)
+	elseif t.Managed.printer then
+
+t.Managed.printer, t.Managed.printer_eggs = nil, nil
+		ad.Set("printer", false)
 	end
 end
 
@@ -46528,6 +46542,12 @@ const ch = 50
 
 const function ci(cj)
 	if not ae.autopilot_converters then
+		if t.Managed.convert_allowed_instants then
+			t.Managed.convert_allowed_instants = nil
+			const ck = table.clone(ae.convert_allowed_instants or {})
+			ck[cg] = nil
+			ad.Set("convert_allowed_instants", ck)
+		end
 		return
 	end
 
@@ -52025,402 +52045,417 @@ end
 end a.bG=function()local ab=a.cache.bG if not ab then ab={c=aa()}a.cache.bG=ab end return ab.c end end do local function aa()a.d()
 
 const ac = a.k()
+const ad = a.h()
 
-const ad = a.a()
-const ae = ad.TweenService
+const ae = a.a()
+const af = ae.TweenService
 
-const af = a.bF()
-const ag = a.bG()
-const ah = a.bf()
+const ag = a.bF()
+const ah = a.bG()
+const ai = a.bf()
 
-const ai = a.a4()
-const aj = ai.AddCorner
-const ak = ai.AddPadding
-const al = ai.AddListLayout
+const aj = a.a4()
+const ak = aj.AddCorner
+const al = aj.AddPadding
+const am = aj.AddListLayout
 
-local am
 local an
+local ao
 
-const function ao(ap, aq, ar)
-	const as = Instance.new"TextLabel"
-as.Name = "Caption"
-	as.BackgroundTransparency = 1
-	as.Font = ap.Font
-	as.TextColor3 = ap.TextColor3
-	as.TextSize = ap.TextSize
-	as.TextTruncate = Enum.TextTruncate.AtEnd
-	as.TextXAlignment = Enum.TextXAlignment.Left
-	as.Text = ""
-	as.Position = UDim2.fromOffset(aq, 0)
-	as.Size = UDim2.new(1, -aq - ar, 1, 0)
-	as.Parent = ap
+const function ap(aq, ar, as)
+	const at = Instance.new"TextLabel"
+at.Name = "Caption"
+	at.BackgroundTransparency = 1
+	at.Font = aq.Font
+	at.TextColor3 = aq.TextColor3
+	at.TextSize = aq.TextSize
+	at.TextTruncate = Enum.TextTruncate.AtEnd
+	at.TextXAlignment = Enum.TextXAlignment.Left
+	at.Text = ""
+	at.Position = UDim2.fromOffset(ar, 0)
+	at.Size = UDim2.new(1, -ar - as, 1, 0)
+	at.Parent = aq
 end
 
-const function ap()
-	if not am then
-		const aq = Instance.new"Frame"
-am = aq
+const function aq()
+	if not an then
+		const ar = Instance.new"Frame"
+an = ar
 
-aq.BackgroundTransparency = 1
-		aq.ClipsDescendants = false
-		aq.Size = UDim2.fromOffset(200, 20)
+ar.BackgroundTransparency = 1
+		ar.ClipsDescendants = false
+		ar.Size = UDim2.fromOffset(200, 20)
 
-const ar = Instance.new"TextButton"
-ar.AutoButtonColor = false
-		ar.BackgroundColor3 = ai.ObjectColor
-		ar.BorderSizePixel = 0
-		ar.Font = Enum.Font.GothamBold
-		ar.TextColor3 = Color3.fromRGB(200, 200, 200)
-		ar.TextSize = 13
-		ar.Text = ""
-		ao(ar, 10, 25)
-		ar.Size = UDim2.new(1, 0, 0, 20)
-		aj(ar, 4)
-		ar.Parent = aq
-
-const as = Instance.new"ImageLabel"
-as.BackgroundTransparency = 1
-		as.Image = ai.Indicator
-		as.Rotation = 180
-		as.Position = UDim2.new(1, -20, 0.5, -7.5)
-		as.Size = UDim2.fromOffset(15, 15)
+const as = Instance.new"TextButton"
+as.AutoButtonColor = false
+		as.BackgroundColor3 = aj.ObjectColor
+		as.BorderSizePixel = 0
+		as.Font = Enum.Font.GothamBold
+		as.TextColor3 = Color3.fromRGB(200, 200, 200)
+		as.TextSize = 13
+		as.Text = ""
+		ap(as, 10, 25)
+		as.Size = UDim2.new(1, 0, 0, 20)
+		ak(as, 4)
 		as.Parent = ar
 
-const at = Instance.new"Frame"
-at.AnchorPoint = Vector2.new(1, 0.5)
-		at.AutomaticSize = Enum.AutomaticSize.X
-		at.BackgroundColor3 = ai.ObjectLightColor
-		at.BorderSizePixel = 0
-		at.Position = UDim2.new(1, -25, 0.5, 0)
-		at.Size = UDim2.fromOffset(0, 14)
-		at.Visible = false
-		aj(at, 4)
-		ak(at, { Left = 5, Right = 5 })
-		at.Parent = ar
+const at = Instance.new"ImageLabel"
+at.BackgroundTransparency = 1
+		at.Image = aj.Indicator
+		at.Rotation = 180
+		at.Position = UDim2.new(1, -20, 0.5, -7.5)
+		at.Size = UDim2.fromOffset(15, 15)
+		at.Parent = as
 
-const au = Instance.new"TextLabel"
-au.AutomaticSize = Enum.AutomaticSize.X
-		au.BackgroundTransparency = 1
-		au.Font = Enum.Font.GothamBold
-		au.TextColor3 = Color3.fromRGB(200, 200, 200)
-		au.TextSize = 11
-		au.Text = "0/0"
-		au.Size = UDim2.new(1, 0, 1, 0)
-		au.Parent = at
+const au = Instance.new"Frame"
+au.AnchorPoint = Vector2.new(1, 0.5)
+		au.AutomaticSize = Enum.AutomaticSize.X
+		au.BackgroundColor3 = aj.ObjectLightColor
+		au.BorderSizePixel = 0
+		au.Position = UDim2.new(1, -25, 0.5, 0)
+		au.Size = UDim2.fromOffset(0, 14)
+		au.Visible = false
+		ak(au, 4)
+		al(au, { Left = 5, Right = 5 })
+		au.Parent = as
 
-const av = Instance.new"Frame"
-av.BackgroundColor3 = ai.ObjectColor
-		av.BorderSizePixel = 0
-		av.Position = UDim2.fromOffset(0, 24)
-		av.Size = UDim2.new(1, 0, 1, -20)
-		aj(av, 4)
-		av.Parent = aq
+const av = Instance.new"TextLabel"
+av.AutomaticSize = Enum.AutomaticSize.X
+		av.BackgroundTransparency = 1
+		av.Font = Enum.Font.GothamBold
+		av.TextColor3 = Color3.fromRGB(200, 200, 200)
+		av.TextSize = 11
+		av.Text = "0/0"
+		av.Size = UDim2.new(1, 0, 1, 0)
+		av.Parent = au
 
-const aw = Instance.new"TextBox"
-aw.BackgroundColor3 = ai.ObjectLightColor
+const aw = Instance.new"Frame"
+aw.BackgroundColor3 = aj.ObjectColor
 		aw.BorderSizePixel = 0
-		aw.Font = Enum.Font.GothamMedium
-		aw.PlaceholderColor3 = Color3.fromRGB(165, 165, 165)
-		aw.PlaceholderText = "Search..."
-		aw.TextColor3 = Color3.fromRGB(200, 200, 200)
-		aw.TextSize = 13
-		aw.TextXAlignment = Enum.TextXAlignment.Left
-		aw.Text = ""
-		aw.Position = UDim2.fromOffset(4, 4)
-		aw.Size = UDim2.new(1, -8, 0, 20)
-		aw.Visible = false
-		aj(aw, 4)
-		ak(aw, { Left = 6, Right = 6 })
-		aw.Parent = av
+		aw.Position = UDim2.fromOffset(0, 24)
+		aw.Size = UDim2.new(1, 0, 1, -20)
+		ak(aw, 4)
+		aw.Parent = ar
 
-const ax = Instance.new"ScrollingFrame"
-ax.BackgroundTransparency = 1
+const ax = Instance.new"TextBox"
+ax.BackgroundColor3 = aj.ObjectLightColor
 		ax.BorderSizePixel = 0
-		ax.CanvasSize = UDim2.new()
-		ax.ScrollBarThickness = 6
-		ax.ScrollingDirection = Enum.ScrollingDirection.Y
-		ax.ScrollingEnabled = false
-		ax.Size = UDim2.fromScale(1, 1)
+		ax.Font = Enum.Font.GothamMedium
+		ax.PlaceholderColor3 = Color3.fromRGB(165, 165, 165)
+		ax.PlaceholderText = "Search..."
+		ax.TextColor3 = Color3.fromRGB(200, 200, 200)
+		ax.TextSize = 13
+		ax.TextXAlignment = Enum.TextXAlignment.Left
+		ax.Text = ""
+		ax.Position = UDim2.fromOffset(4, 4)
+		ax.Size = UDim2.new(1, -8, 0, 20)
 		ax.Visible = false
-		aj(ax, 4)
-		al(ax, 0)
-		ax.Parent = av
+		ak(ax, 4)
+		al(ax, { Left = 6, Right = 6 })
+		ax.Parent = aw
+
+const ay = Instance.new"ScrollingFrame"
+ay.BackgroundTransparency = 1
+		ay.BorderSizePixel = 0
+		ay.CanvasSize = UDim2.new()
+		ay.ScrollBarThickness = 6
+		ay.ScrollingDirection = Enum.ScrollingDirection.Y
+		ay.ScrollingEnabled = false
+		ay.Size = UDim2.fromScale(1, 1)
+		ay.Visible = false
+		ak(ay, 4)
+		am(ay, 0)
+		ay.Parent = aw
 	end
 
-return (am
+return (an
 
 ):Clone()
 end
 
-const function aq()
-	if an then
-		return an:Clone()
+const function ar()
+	if ao then
+		return ao:Clone()
 	end
 
-const ar = (Instance.new"TextButton")
-ar.AutoButtonColor = false
-	ar.BackgroundTransparency = 1
-	ar.BorderSizePixel = 0
-	ar.Font = Enum.Font.GothamBold
-	ar.TextColor3 = Color3.fromRGB(200, 200, 200)
-	ar.TextSize = 14
-	ar.Text = ""
-	ao(ar, 24, 10)
-	const as = Instance.new"TextLabel"
-as.Name = "Check"
+const as = (Instance.new"TextButton")
+as.AutoButtonColor = false
 	as.BackgroundTransparency = 1
-	as.Font = ar.Font
-	as.TextSize = ar.TextSize
-	as.TextColor3 = ar.TextColor3
-	as.Text = utf8.char(10003)
-	as.Position = UDim2.fromOffset(4, 0)
-	as.Size = UDim2.fromOffset(16, 20)
-	as.Parent = ar
-	ar.Size = UDim2.new(1, 0, 0, 20)
-	aj(ar, 4)
+	as.BorderSizePixel = 0
+	as.Font = Enum.Font.GothamBold
+	as.TextColor3 = Color3.fromRGB(200, 200, 200)
+	as.TextSize = 14
+	as.Text = ""
+	ap(as, 24, 10)
+	const at = Instance.new"TextLabel"
+at.Name = "Check"
+	at.BackgroundTransparency = 1
+	at.Font = as.Font
+	at.TextSize = as.TextSize
+	at.TextColor3 = as.TextColor3
+	at.Text = utf8.char(10003)
+	at.Position = UDim2.fromOffset(4, 0)
+	at.Size = UDim2.fromOffset(16, 20)
+	at.Parent = as
+	as.Size = UDim2.new(1, 0, 0, 20)
+	ak(as, 4)
 
-an = ar
-	return ar:Clone()
+ao = as
+	return as:Clone()
 end
 
 return function(
-	ar,
 	as,
 	at,
 	au,
 	av,
 	aw,
 	ax,
-	ay
+	ay,
+	az
 )
-	const az= ax or {}
-	local aA = ag(au, az)
+	const aA= ay or {}
+	local aB = ah(av, aA)
 
-const aB = az.Indent == true
-	const aC = az.Multiple == true or az.Blacklist == true
-	const aD = az.Blacklist == true
-	const aE = az.Clear == true
+const aC = aA.Indent == true
+	const aD = aA.Multiple == true or aA.Blacklist == true
+	const aE = aA.Blacklist == true
+	const aF = if aD and not aE then aA.Max else nil
+	const aG = aA.Clear == true
 
-const aF = if az.Field
-		then af.Field
-		elseif az.Planter then af.Planter
-		elseif az.Drives then af.Drives
+const aH = if aA.Field
+		then ag.Field
+		elseif aA.Planter then ag.Planter
+		elseif aA.Drives then ag.Drives
 		else nil
 
-const aG = ap()
-	ah.Bind(aG, az.ShowIf)
+const aI = aq()
+	ai.Bind(aI, aA.ShowIf)
 
-const aH = aG.TextButton
-	const aI = aH.ImageLabel
-	const aJ = aH.Frame
-	const aK = aJ.TextLabel
+const aJ = aI.TextButton
+	const aK = aJ.ImageLabel
+	const aL = aJ.Frame
+	const aM = aL.TextLabel
 
-const aL = aG.Frame
-	const aM = aL.ScrollingFrame
+const aO = aI.Frame
+	const aP = aO.ScrollingFrame
 
-const aO = aL.TextBox
+const aQ = aO.TextBox
 
-if az.Full then
-		aG.Size = UDim2.new(1, 0, 0, 20)
-	elseif az.Width then
-		aG.Size = UDim2.fromOffset(az.Width, 20)
+if aA.Full then
+		aI.Size = UDim2.new(1, 0, 0, 20)
+	elseif aA.Width then
+		aI.Size = UDim2.fromOffset(aA.Width, 20)
 	end
-
-if aB then
-		const aP = Instance.new"ImageLabel"
-aP.BackgroundTransparency = 1
-		aP.Image = ai.IndentIcon
-		aP.Position = UDim2.fromOffset(5, 4)
-		aP.Size = UDim2.fromOffset(12, 12)
-		aP.Parent = aG
-
-aL.Position = UDim2.fromOffset(22, 24)
-		aH.Position = UDim2.fromOffset(22, 0)
-		aH.Size = UDim2.new(1, -22, 0, 20)
-		if not az.Full then
-			aG.Size = UDim2.fromOffset(aG.Size.X.Offset + 22, 20)
-		end
-	end
-
-local aP = false
-	local aQ = ""
-	local aR = if aE then nil else av
-
-const aS= {}
-	const aT= {}
-
-const function aU(aV)
-if aC then
-			const aW = type(aR) == "table" and aR[aV] == true
-			return if aD then not aW else aW
-		end
-
-return aR == aV
-	end
-
-const function aV()
-		if aC then
-			local aW = 0
-			for aX, aY in aA do
-				if aU(aY) then
-					aW += 1
-				end
-			end
-
-aJ.Visible = true
-			aK.Text = `{aW}/{#aA}`
-			aH.Caption.Text = as
-
-const aX =
-				ad.TextService:GetTextSize(aK.Text, 11, aK.Font, Vector2.new(500, 20)).X
-			aH.Caption.Size = UDim2.new(1, -50- aX, 1, 0)
-		else
-			const aW = if type(aR) == "string" then aR else nil
-			aH.Caption.Text = if aW then `{as}: {aW}` else as
-		end
-
-for aW, aX in aS do
-			aX.Check.Visible = aU(aX.Name)
-		end
-	end
-
-local aW = 0
-	const function aX()
-		aW = 0
-
-for aY, aZ in aS do
-			const a_ = aQ == "" or string.find(aT[aY], aQ, 1, true) ~= nil
-			aZ.Visible = a_
-
-if a_ then
-				aW += 1
-			end
-		end
-	end
-
-const function aY(aZ, a_)
-		const a0 = math.max(0, aZ - a_)
-		aM.CanvasSize = UDim2.fromOffset(0, aZ)
-		aM.ScrollingEnabled = a0 > 0
-		aM.CanvasPosition = Vector2.new(0, math.clamp(aM.CanvasPosition.Y, 0, a0))
-	end
-
-const function aZ(a_)
-
-if aP == a_ then return end
-		aP = a_
-
-if not a_ then
-			aQ = ""
-			aO.Text = ""
-
-if aO:IsFocused() then
-				aO:ReleaseFocus()
-			end
-		end
-
-ae:Create(aI, ai.Tween08, {
-			Rotation = if a_ then 90 else 180,
-		}):Play()
-
-const a0 = if a_ and #aA > 8 then 28 else 0
-		const a1 = if a_ then aW * 20 else 0
-		const a2 = math.min(a1, 160)
-		const a3 = a0 + a2
-
-aM.Position = UDim2.fromOffset(0, a0)
-		aM.Size = UDim2.new(1, 0, 0, a2)
-		aY(a1, a2)
-
-aO.Visible = a0 > 0
-		aM.Visible = a_
-		aL.Size = UDim2.new(1, aH.Size.X.Offset, 0, a3)
-
-const a4 = if a_ then 24 + a3 else 20
-		if ay then ay(a4) end
-
-ae:Create(aG, ai.LayoutTween, {
-			Size = UDim2.new(aG.Size.X.Scale, aG.Size.X.Offset, 0, a4),
-		}):Play()
-	end
-
-const function a_(a0, a1)
-		if aR ~= a0 then
-			aR = a0
-			aV()
-		end
-
-if a1 and aw then
-			aw(at, a0)
-		end
-	end
-
-const function a0(a1)
-		const a2 = aU(a1)
 
 if aC then
-			const a3 = if type(aR) == "table" then table.clone(aR) else {}
-			a3[a1] = if aD == a2 then true else nil
-			a_(a3, true)
-		else
-			aZ(false)
+		const aR = Instance.new"ImageLabel"
+aR.BackgroundTransparency = 1
+		aR.Image = aj.IndentIcon
+		aR.Position = UDim2.fromOffset(5, 4)
+		aR.Size = UDim2.fromOffset(12, 12)
+		aR.Parent = aI
 
-if aE then
-				if aw then
-					aw(at, a1)
-				end
-			elseif not a2 then
-				a_(a1, true)
+aO.Position = UDim2.fromOffset(22, 24)
+		aJ.Position = UDim2.fromOffset(22, 0)
+		aJ.Size = UDim2.new(1, -22, 0, 20)
+		if not aA.Full then
+			aI.Size = UDim2.fromOffset(aI.Size.X.Offset + 22, 20)
+		end
+	end
+
+local aR = false
+	local aS = ""
+	local aT = if aG then nil else aw
+
+const aU= {}
+	const aV= {}
+
+const function aW(aX)
+if aD then
+			const aY = type(aT) == "table" and aT[aX] == true
+			return if aE then not aY else aY
+		end
+
+return aT == aX
+	end
+
+const function aX()
+local aY = 0
+		for aZ, a_ in aB do
+			if aW(a_) then
+				aY += 1
 			end
 		end
+		return aY
+	end
+
+const function aY()
+		if aD then
+			const aZ = aX()
+
+aL.Visible = true
+			aM.Text = `{aZ}/{aF or #aB}`
+			aJ.Caption.Text = at
+
+const a_ =
+				ae.TextService:GetTextSize(aM.Text, 11, aM.Font, Vector2.new(500, 20)).X
+			aJ.Caption.Size = UDim2.new(1, -50- a_, 1, 0)
+		else
+			const aZ = if type(aT) == "string" then aT else nil
+			aJ.Caption.Text = if aZ then `{at}: {aZ}` else at
+		end
+
+for aZ, a_ in aU do
+			a_.Check.Visible = aW(a_.Name)
+		end
+	end
+
+local aZ = 0
+	const function a_()
+		aZ = 0
+
+for a0, a1 in aU do
+			const a2 = aS == "" or string.find(aV[a0], aS, 1, true) ~= nil
+			a1.Visible = a2
+
+if a2 then
+				aZ += 1
+			end
+		end
+	end
+
+const function a0(a1, a2)
+		const a3 = math.max(0, a1 - a2)
+		aP.CanvasSize = UDim2.fromOffset(0, a1)
+		aP.ScrollingEnabled = a3 > 0
+		aP.CanvasPosition = Vector2.new(0, math.clamp(aP.CanvasPosition.Y, 0, a3))
 	end
 
 const function a1(a2)
-const a3 = aq()
-		a3.Name = a2
 
-const a4 = a3.Caption
-		a4.Text = a2
+if aR == a2 then return end
+		aR = a2
 
-if aF then
-			a4.Position = UDim2.fromOffset(43, 0)
-			a4.Size = UDim2.new(1, -53, 1, 0)
+if not a2 then
+			aS = ""
+			aQ.Text = ""
 
-const a5 = aF[a2]
-			if a5 then
-				const a6 = Instance.new"ImageLabel"
-a6.BackgroundTransparency = 1
-				a6.Image = a5
-				a6.Size = UDim2.fromOffset(15, 15)
-				a6.Position = UDim2.new(0, 23, 0.5, -7.5)
-				a6.ZIndex = 2
-				a6.Parent = a3
+if aQ:IsFocused() then
+				aQ:ReleaseFocus()
 			end
 		end
 
-a3.MouseEnter:Connect(function() a3.BackgroundTransparency = 0 end)
-		a3.MouseLeave:Connect(function() a3.BackgroundTransparency = 1 end)
-		a3.Activated:Connect(function() a0(a2) end)
+af:Create(aK, aj.Tween08, {
+			Rotation = if a2 then 90 else 180,
+		}):Play()
 
-ai.BindMainColor(a3)
-		a3.Parent = aM
-		return a3
+const a3 = if a2 and #aB > 8 then 28 else 0
+		const a4 = if a2 then aZ * 20 else 0
+		const a5 = math.min(a4, 160)
+		const a6 = a3 + a5
+
+aP.Position = UDim2.fromOffset(0, a3)
+		aP.Size = UDim2.new(1, 0, 0, a5)
+		a0(a4, a5)
+
+aQ.Visible = a3 > 0
+		aP.Visible = a2
+		aO.Size = UDim2.new(1, aJ.Size.X.Offset, 0, a6)
+
+const a7 = if a2 then 24 + a6 else 20
+		if az then az(a7) end
+
+af:Create(aI, aj.LayoutTween, {
+			Size = UDim2.new(aI.Size.X.Scale, aI.Size.X.Offset, 0, a7),
+		}):Play()
 	end
 
-if az.Values or #aA > 8 then
-		aO:GetPropertyChangedSignal"Text":Connect(function()
-			if aP then
-				aQ = string.lower(aO.Text)
-				aX()
-				aY(aW * 20, aM.Size.Y.Offset)
+const function a2(a3, a4)
+		if aT ~= a3 then
+			aT = a3
+			aY()
+		end
+
+if a4 and ax then
+			ax(au, a3)
+		end
+	end
+
+const function a3(a4)
+		const a5 = aW(a4)
+
+if aD then
+			if aF and not a5 and aX() >= aF then
+				const a6 = ad.Notify
+				if a6 then
+					a6(at, `You can pick {aF} at most. Take one out first.`, { Type = "warning" })
+				end
+				return
+			end
+
+const a6 = if type(aT) == "table" then table.clone(aT) else {}
+			a6[a4] = if aE == a5 then true else nil
+			a2(a6, true)
+		else
+			a1(false)
+
+if aG then
+				if ax then
+					ax(au, a4)
+				end
+			elseif not a5 then
+				a2(a4, true)
+			end
+		end
+	end
+
+const function a4(a5)
+const a6 = ar()
+		a6.Name = a5
+
+const a7 = a6.Caption
+		a7.Text = a5
+
+if aH then
+			a7.Position = UDim2.fromOffset(43, 0)
+			a7.Size = UDim2.new(1, -53, 1, 0)
+
+const a8 = aH[a5]
+			if a8 then
+				const a9 = Instance.new"ImageLabel"
+a9.BackgroundTransparency = 1
+				a9.Image = a8
+				a9.Size = UDim2.fromOffset(15, 15)
+				a9.Position = UDim2.new(0, 23, 0.5, -7.5)
+				a9.ZIndex = 2
+				a9.Parent = a6
+			end
+		end
+
+a6.MouseEnter:Connect(function() a6.BackgroundTransparency = 0 end)
+		a6.MouseLeave:Connect(function() a6.BackgroundTransparency = 1 end)
+		a6.Activated:Connect(function() a3(a5) end)
+
+aj.BindMainColor(a6)
+		a6.Parent = aP
+		return a6
+	end
+
+if aA.Values or #aB > 8 then
+		aQ:GetPropertyChangedSignal"Text":Connect(function()
+			if aR then
+				aS = string.lower(aQ.Text)
+				a_()
+				a0(aZ * 20, aP.Size.Y.Offset)
 			end
 		end)
 
-aO.FocusLost:Connect(function(a2)
-			if a2 and aP and not aC then
-				for a3, a4 in aS do
-					if a4.Visible then
-						a0(aA[a3])
+aQ.FocusLost:Connect(function(a5)
+			if a5 and aR and not aD then
+				for a6, a7 in aU do
+					if a7.Visible then
+						a3(aB[a6])
 						break
 					end
 				end
@@ -52428,67 +52463,67 @@ aO.FocusLost:Connect(function(a2)
 		end)
 	end
 
-aV()
-	local a2 = true
+aY()
+	local a5 = true
 
-aH.Activated:Connect(function()
-		if aP then
-			aZ(false)
+aJ.Activated:Connect(function()
+		if aR then
+			a1(false)
 			return
 		end
 
-if az.Values then
-			aA = ag(au, az)
-			a2 = true
+if aA.Values then
+			aB = ah(av, aA)
+			a5 = true
 		end
 
-if a2 then
-			const a3 = #aA > 8
-			const a4= {}
+if a5 then
+			const a6 = #aB > 8
+			const a7= {}
 
-for a5, a6 in aS do
-				a4[a6.Name] = a6
+for a8, a9 in aU do
+				a7[a9.Name] = a9
 			end
 
-table.clear(aS)
-			table.clear(aT)
+table.clear(aU)
+			table.clear(aV)
 
-for a5, a6 in aA do
-				if a3 then
-					aT[a5] = string.lower(a6)
+for a8, a9 in aB do
+				if a6 then
+					aV[a8] = string.lower(a9)
 				end
 
-const a7 = a4[a6] or a1(a6)
-				a4[a6] = nil
+const b = a7[a9] or a4(a9)
+				a7[a9] = nil
 
-a7.LayoutOrder = a5
-				aS[a5] = a7
+b.LayoutOrder = a8
+				aU[a8] = b
 			end
 
-for a5, a6 in a4 do a6:Destroy() end
-			a2 = false
-			aV()
+for a8, a9 in a7 do a9:Destroy() end
+			a5 = false
+			aY()
 		end
 
-if #aA > 0 then
-			aX()
-			aZ(true)
+if #aB > 0 then
+			a_()
+			a1(true)
 		end
 	end)
 
-const a3 = ac.GetEvents(at)
+const a6 = ac.GetEvents(au)
 
-a3.Update = function(a4)
-		if not aE then
-			a_(a4)
+a6.Update = function(a7)
+		if not aG then
+			a2(a7)
 		end
 	end
-	a3.DropdownClose = function()
-		aZ(false)
+	a6.DropdownClose = function()
+		a1(false)
 	end
 
-aG.Parent = ar
-	return aG
+aI.Parent = as
+	return aI
 end
 end a.bH=function()local ab=a.cache.bH if not ab then ab={c=aa()}a.cache.bH=ab end return ab.c end end do local function aa()a.d()
 
@@ -53259,6 +53294,7 @@ ac.NavBar("Setup", {
 				["Pine Tree Forest"] = true,
 			}, {
 				Multiple = true,
+				Max = 5,
 				Width = 200,
 				ShowIf = { Id = "autopilot_target", Value = "Guiding Alt" },
 				Tooltip = "Where your main farms, up to five fields. A star lands in one of the five fields this account collected the least in, so it never farms in these. You can pick fields this account hasn't unlocked yet.",
@@ -57550,12 +57586,14 @@ if type(ag) ~= "table" then
 	end
 
 const aj= {}
-	for ak, al in ai do
-		if (ag )[al] == true then
-			aj[al] = true
+	local ak = 0
+	for al, am in ai do
+		if (ag )[am] == true then
+			aj[am] = true
+			ak += 1
 		end
 	end
-	return aj
+	return if ah.Multiple and ah.Max and ak > ah.Max then nil else aj
 end
 
 const function af(ag, ah)
@@ -60530,7 +60568,7 @@ if aw.Count >= ao then
 		ar[at] = nil
 		ag[at] = nil
 		pcall(function()
-			const ax = ad.Notify			ax("Autopilot", `{at} broke {ao} times in a row, so it's off until the next start`, {
+			const ax = ad.Notify			ax("Autopilot", `{at} broke {ao} times in 10 min, so it's off until the next start`, {
 				Type = "error",
 				Persistent = true,
 			})
@@ -62855,8 +62893,11 @@ const aT= {}
 	elseif aW ~= "" and aW ~= "0" then
 		table.insert(aT, `"{aW}" isn't a number, so no honey is kept. Write it like 500m or 2b.`)
 	end
+	const aX = tostring(ac.autopilot_keep_tickets or "")
 	if aV > 0 then
 		table.insert(aT, `Always keeps {af(aV)} tickets.`)
+	elseif aX ~= "" and aX ~= "0" then
+		table.insert(aT, `"{aX}" isn't a number, so no tickets are kept. Write it like 500.`)
 	end
 	return if #aT > 0 then table.concat(aT, " ") else "No honey or tickets are kept back."
 end
@@ -64883,8 +64924,11 @@ const aT = aR[1]
 	end
 
 const aU = ah.NeedsTypes(aS)
-	const aV = ad.autopilot_gift and aG(aS, "StarTreat") == 0 and aj.GetGiftOrder(aP)[1] ~= nil
-	if aU and aV and ah.NeedsPassive(aS) then
+	const aV = ad.autopilot_gift
+		and aG(aS, "StarTreat") == 0
+		and aj.GetGiftOrder(aP)[1] ~= nil
+		and am.CanUse"StarTreat"
+if aU and aV and ah.NeedsPassive(aS) then
 		return aJ("StarTreat", aS)
 	end
 
@@ -65236,11 +65280,12 @@ const b, ba = a6.Bee, a6.Type
 
 const bb = math.ceil(aj.GetJelly(a4[ba]) or 0)
 
-const bc = aG(a0, "RoyalJelly") - ah.State.Jelly
+const bc = aG(a0, "RoyalJelly")
+	const bd = bc - ah.State.Jelly
 	if bb <= 0 then
 		return false
-	elseif bc < bb then
-		if aY(bb * 2 - math.max(0, bc), a0) then
+	elseif bd < bb then
+		if aY(bb * 2 - math.max(0, bd), a0) then
 			return true
 		end
 		ah.Skip(aE, as)
@@ -65248,8 +65293,8 @@ const bc = aG(a0, "RoyalJelly") - ah.State.Jelly
 	end
 
 a8.Status(nil, "Rolling a", b.Type, "Bee for", a7, `({a5.Title})`)
-	const bd = ai.RollToTypes(b, { ba }, math.min(bc, bb * 4), false, false, false, "quests")
-	if bd and bd.Type == ba then
+	const be = ai.RollToTypes(b, { ba }, math.min(bd, bb * 4), false, false, false, "quests")
+	if be and be.Type == ba then
 		al.Succeed(aE)
 		a8.Log("Got a", ba, "Bee for", a7)
 	elseif not af.Cancelled and aG(ag.Cache(), "RoyalJelly") >= bc then
@@ -65270,7 +65315,7 @@ const a2 = if ao.Active or ah.IsSkipped"swap"then nil else aj.GetComboSwap(a0)
 	end
 
 if aG(a1, ai.SWAPPER) <= 0 then
-		const a3 = ak.Find(ai.SWAPPER)
+		const a3 = if ah.IsSkipped(ai.SWAPPER) then nil else ak.Find(ai.SWAPPER)
 
 const a4 = if a3 then aX(a3, a1) else false
 		if not a3 or not a4 or not ak.Buy(a3, 1) then
@@ -71025,13 +71070,11 @@ if aC.Dry(`buy {bk.Name}`, "buy", bk.Name, "for", ak(bk.Honey), "honey") then
 	end
 
 const bn = if bm then av.Buy(bm) else aE.Use(bk.Name)
-	if not bn and not ag.Cancelled then
-		ar.Fail(bk.Name)
-	else
+	if bn then
 		aw.Succeed(bk.Name)
-		if bn then
-			aA.AddPurchase(at.GetGearKind(bk.Name), bk.Gain or 0)
-		end
+		aA.AddPurchase(at.GetGearKind(bk.Name), bk.Gain or 0)
+	elseif not ag.Cancelled then
+		ar.Fail(bk.Name)
 	end
 	return true
 end
@@ -71165,7 +71208,8 @@ end
 const function bp()
 const bq = if ar.IsSkipped(aJ) then nil else av.Find(aJ)
 	const br = al.Cache()
-	if not bq or (ay.GetEggs(br).RoyalJelly or 0) >= aP then
+
+if not bq or (ay.GetEggs(br).RoyalJelly or 0) - ar.State.Jelly >= aP then
 		return false
 	end
 
@@ -71226,7 +71270,7 @@ end
 
 const function br(bs)
 const bt, bu = av.Find(aL), av.Find(aK)
-	if not bt or not bu or av.Owns(bt, bs) then
+	if not bt or not bu or av.Owns(bt, bs) or not ay.CanUse(aK) then
 		return 0
 	end
 
