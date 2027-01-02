@@ -19,6 +19,11 @@ return UI.Tab("Autopilot", "rbxassetid://10723407389", {
 			UI.Label("Turn on Autopilot to begin", "autopilot_headline", WRAP),
 			UI.Label("", "autopilot_progress", WRAP),
 			UI.Label("", "autopilot_time", WRAP),
+			UI.Label(
+				"Other tabs are hidden while it's on. Show All Atlas Tabs in Advanced brings them back.",
+				nil,
+				WRAP
+			),
 		}, { Enabled = true }),
 
 		UI.Folder("Right Now", {
@@ -32,6 +37,11 @@ return UI.Tab("Autopilot", "rbxassetid://10723407389", {
 		UI.Folder("Why Did It Do That", {
 			UI.Label("Nothing yet", "autopilot_why", WRAP),
 		}, { Enabled = true }),
+
+		UI.Folder("Something Wrong?", {
+			UI.Label("Press this and paste it to whoever is helping you. It has no usernames in it.", nil, WRAP),
+			UI.Button("Copy Info For Help", "autopilot_help"),
+		}, { Right = true, Enabled = true }),
 	}),
 
 	UI.NavBar("Setup", {

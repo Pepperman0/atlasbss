@@ -19,6 +19,7 @@ const Consent = require("@s/features/autopilot/consent")
 const Health = require("@s/features/autopilot/health")
 const Rates = require("@s/features/autopilot/rates")
 const Report = require("@s/features/autopilot/report")
+const BuildTitle = require("@s/build_title")
 
 const BAR_LENGTH = 12
 const MAX_DECISIONS = 8
@@ -267,7 +268,7 @@ const function GetPlan(): string
 		)
 	end
 	if chosen.Supports and StateConfig.autopilot_main == "" then
-		table.insert(notes, "No main account is set, so it only works on itself.")
+		table.insert(notes, "No main account is set, so it only works on itself. Type your main's username in step 1.")
 	end
 	const colors = Model.CountColors(bees)
 	local outside = 0
@@ -337,7 +338,46 @@ const function get_headline(): string
 	elseif Autopilot.State.Stage == "Support" then
 		return `Supporting {StateConfig.autopilot_main}`
 	end
-	return `Working towards: {StateConfig.autopilot_target}`
+	const working = `Working towards: {StateConfig.autopilot_target}`
+	const waiting = #GetNeeds()
+	if waiting == 0 then
+		return working
+	end
+	return `{working}. {waiting} {if waiting == 1 then "thing needs" else "things need"} you, see Needs You.`
+end
+
+const function hide(text: string, name: string?): string
+	if not name or name == "" then
+		return text
+	end
+	return (string.gsub(text, (string.gsub(name, "%p", "%%%0")), "<name>"))
+end
+
+--- What someone helping needs to know, to paste into a chat. Without usernames.
+const function GetHelp(): string
+	const function yes(value: unknown): string
+		return if value then "yes" else "no"
+	end
+	const off = Health.GetDisabled()
+	const lines = {
+		BuildTitle,
+		`Autopilot: {yes(StateConfig.autopilot)}, paused: {yes(StateConfig.autopilot_pause)}, only showing: {yes(
+			StateConfig.autopilot_dry
+		)}`,
+		`Target: {StateConfig.autopilot_target}`,
+		`Started: {yes(Consent.IsStarted())}`,
+		`Bees: {#Bees.Get(Remotes.Cache())}`,
+		`Turned off by itself: {if #off > 0 then table.concat(off, ", ") else "nothing"}`,
+		"Needs you:",
+	}
+	for _, need in GetNeeds() do
+		table.insert(lines, `- {need}`)
+	end
+	table.insert(lines, "Last decisions:")
+	for _, decision in Report.GetDecisions(15) do
+		table.insert(lines, `- {decision}`)
+	end
+	return hide(hide(table.concat(lines, "\n"), StateConfig.autopilot_main), Player.Name)
 end
 
 const function describe_limits(): string
@@ -416,7 +456,7 @@ const function Update()
 	set(
 		"autopilot_health",
 		if #off > 0
-			then `These stopped working and are off until the next start: {table.concat(off, ", ")}. Everything else goes on. A game update is the usual reason.`
+			then `These stopped working: {table.concat(off, ", ")}. Everything else goes on. To try them again, rejoin and run the script again. A game update is the usual reason.`
 			else "Nothing, everything works"
 	)
 
@@ -434,6 +474,7 @@ const function UpdatePlan()
 end
 
 return {
+	GetHelp = GetHelp,
 	GetKind = GetKind,
 	GetPlan = GetPlan,
 	GetTime = GetTime,

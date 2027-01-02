@@ -1337,6 +1337,90 @@ test("a target that was switched away from doesn't come back", function(world)
 	same(values.autopilot_target, "Pick One")
 end)
 
+--- The autopilot texts for a started account that has things waiting for the player
+local function load_overview(world, values, stuck)
+	local labels = {}
+	local nothing = function() end
+	local config = new_config(values)
+	config.GetUpdateEvent = function(id)
+		return function(text)
+			labels[id] = text
+		end
+	end
+	local Overview = world.Load("features/autopilot/overview", {
+		["@s/core/config"] = config,
+		["@s/features/autopilot"] = {
+			State = { CanSwitch = false, Ready = false },
+			GetStuck = function()
+				return table.clone(stuck)
+			end,
+			GetStarField = nothing,
+		},
+		["@s/features/autopilot/consent"] = {
+			IsStarted = function()
+				return true
+			end,
+		},
+		["@s/features/autopilot/limits"] = {
+			GetKeptHoney = function()
+				return 0
+			end,
+			GetKeptTickets = function()
+				return 0
+			end,
+		},
+		["@s/features/autopilot/targets"] = {
+			Get = function()
+				return { Name = "Blue Main", Info = "" }
+			end,
+		},
+		["@s/features/autopilot/bees"] = {
+			Get = function()
+				return { {}, {}, {} }
+			end,
+		},
+		["@s/features/autopilot/health"] = {
+			GetDisabled = function()
+				return { "Blender" }
+			end,
+		},
+		["@s/features/autopilot/report"] = {
+			GetDecisions = function()
+				return { "Farming Clover Field for SecretMain and PlayerName" }
+			end,
+		},
+		["@s/utils/constants/autopilot_choices"] = { NoTarget = "Pick One", SpeedInfo = {}, RuleInfo = {} },
+		["@s/build_title"] = "Atlas Autopilot #28",
+		["@s/services"] = { LocalPlayer = { Name = "PlayerName" } },
+	})
+	return Overview, labels
+end
+
+test("Home says when something needs the player", function(world)
+	local values = { autopilot = true, autopilot_target = "Blue Main" }
+	local stuck = {}
+	local Overview, labels = load_overview(world, values, stuck)
+	Overview.UpdateInfo()
+	same(labels.autopilot_headline, "Working towards: Blue Main")
+	table.insert(stuck, "a quest")
+	Overview.UpdateInfo()
+	same(labels.autopilot_headline, "Working towards: Blue Main. 1 thing needs you, see Needs You.")
+end)
+
+test("the help text has what's needed and no usernames", function(world)
+	local values = { autopilot = true, autopilot_target = "Blue Main", autopilot_main = "SecretMain" }
+	local Overview = load_overview(world, values, { "a quest" })
+	local text = Overview.GetHelp()
+	for _, wanted in
+		{ "Atlas Autopilot #28", "Target: Blue Main", "Started: yes", "Bees: 3", "a quest", "Blender", "Clover Field" }
+	do
+		assert(string.find(text, wanted, 1, true), `{wanted} is missing:\n{text}`)
+	end
+	for _, private in { "SecretMain", "PlayerName" } do
+		assert(not string.find(text, private, 1, true), `{private} is in it:\n{text}`)
+	end
+end)
+
 if failed > 0 then
 	print(`{failed} failed`)
 	process.exit(1)

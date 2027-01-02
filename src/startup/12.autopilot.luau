@@ -125,6 +125,12 @@ Config.OnChange("autopilot_start", function()
 	notify("Autopilot", `Started: {StateConfig.autopilot_target}. It does the rest, check Needs You now and then.`)
 end)
 
+Config.OnChange("autopilot_help", function()
+	const notify = assert(State.Notify)
+	setclipboard(Overview.GetHelp())
+	notify("Autopilot", "Copied. Paste it to whoever is helping you.")
+end)
+
 Config.OnChange("autopilot_pause", function(paused)
 	if StateConfig.autopilot then
 		Config.Set("autofarm", paused ~= true)
