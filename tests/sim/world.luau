@@ -176,6 +176,9 @@ return function(options)
 			local name = pack.Type or "Hive Slot"
 			count(`bought {name}`, pack.Amount or 1)
 			world.Spent[name] = (world.Spent[name] or 0) + before - account.Honey
+			if before > account.Honey then
+				world.LowestHoney = math.min(world.LowestHoney or math.huge, account.Honey)
+			end
 			if account.Honey < 0 then
 				problem("honey went below zero")
 			elseif account.Honey < kept_honey() - 1 then
@@ -424,6 +427,7 @@ return function(options)
 			local tickets = math.ceil(state.Count / (Recipes.Get(state.Recipe).AutoCompletePerTicket or 1))
 			if (account.Eggs.Ticket or 0) >= tickets then
 				account.Eggs.Ticket -= tickets
+				world.LowestTickets = math.min(world.LowestTickets or math.huge, account.Eggs.Ticket)
 				state.StartTime = -1e9
 			end
 		elseif command == "StopOrder" and state then

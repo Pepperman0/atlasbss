@@ -2090,6 +2090,35 @@ test("a memory match leaves the honey that has to stay", function(world)
 	same(Toys.GetCooldown("Extreme Memory Match", toy("Honey", 25e6), data), 0, "without autopilot")
 end)
 
+test("no hive slot is bought while the bees are left alone", function()
+	const SimWorld = require("./sim/world")
+	local function get_queue(leave)
+		const sim = SimWorld({ Seed = 1 })
+		const account = sim.Account
+		for i = 0, 29 do
+			local x, y = `x{i % 5 + 1}`, `y{i // 5 + 1}`
+			account.Honeycomb[x] = account.Honeycomb[x] or {}
+			account.Honeycomb[x][y] =
+				{ Type = "Bubble", Lvl = 8, Bond = 100000, Mood = 0.5, Energy = 20, Birth = 1.7e9, Traits = {} }
+		end
+		account.UnlockedCells = 30
+		account.Honey = 5e9
+		sim.Sync()
+		const State = sim.Load("@s/core/config").State
+		State.autopilot, State.autopilot_target, State.autopilot_leave = true, "Blue Main", leave
+		const Autopilot = sim.Load("@s/features/autopilot")
+		Autopilot.Refresh()
+		local found = false
+		for _, offer in Autopilot.State.Queue do
+			found = found or offer.Name == "Hive Slot"
+		end
+		return found
+	end
+	same(get_queue({}), true, "normally it wants the next slot")
+	--nothing would ever hatch in it
+	same(get_queue({ ["Changing Bees"] = true }), false, "with the bees left alone")
+end)
+
 if failed > 0 then
 	print(`{failed} failed`)
 	process.exit(1)

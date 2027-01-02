@@ -549,7 +549,8 @@ const function find_bee(recipes: { [string]: Plan.PlanRecipe? }, state: HiveStat
 		if not is_skipped(EGG) and not has_free_egg(data) and count > 0 then
 			offer = get_offer(EGG, recipes)
 		end
-	elseif slots < Plan.SLOTS_MAX and not is_skipped(SLOT) then
+	elseif slots < Plan.SLOTS_MAX and not is_skipped(SLOT) and not is_skipped(EGG) then
+		--without an egg the new slot would only stay empty
 		const item = Shop.Find(SLOT)
 		offer = if item and Shop.CanBuy(item, data) then get_offer(SLOT, recipes) else nil
 		if offer and not has_free_egg(data) then
