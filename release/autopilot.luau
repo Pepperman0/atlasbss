@@ -52,7 +52,7 @@ TeleportService = (c"TeleportService"),
 	ExperienceService = (c"ExperienceService"),
 }
 end a.a=function()local c=a.cache.a if not c then c={c=b()}a.cache.a=c end return c.c end end do local function b()
-return "Atlas Autopilot v0.29.1"
+return "Atlas Autopilot v0.29.2"
 end a.b=function()local c=a.cache.b if not c then c={c=b()}a.cache.b=c end return c.c end end do local function b()
 
 const c = a.b()
@@ -45028,7 +45028,7 @@ const aK = "Basic"
 const aL = "Boosts"
 const aM = "Bee Levels"
 
-const aO = { "Mythic", "GiftedDiamond", "GiftedGold", "GiftedSilver", "Gold", "Silver", "Basic" }
+const aO = { "Mythic", "GiftedDiamond", "GiftedGold", "GiftedSilver", "Gold", "Silver", "Basic", "BasicBee" }
 const aP = 5
 const aQ = 50e9
 const aR = 10
@@ -62664,7 +62664,7 @@ if ac.autopilot_target == ag.NoTarget then
 
 const aO = ad.Cache()
 	const aP = am.Get(aO)
-	if #aP == 0 and (aO.Eggs.Basic or 0) == 0 then
+	if #aP == 0 and next(aO.Eggs) == nil then
 		return "The stats of this account haven't loaded yet, press Refresh in a moment"
 	end
 
@@ -64718,59 +64718,66 @@ const ai = a.aB()
 const aj = a.U()
 const ak = a.aC()
 const al = a.aD()
-const am = a.aA()
-const an = a.az()
-const ao = a.aJ()
-const ap = a.aK()
+const am = a.aw()
+const an = a.aA()
+const ao = a.az()
+const ap = a.aJ()
+const aq = a.aK()
 
-const aq = 60
-const ar = 1800
-const as = 300
+const ar = 60
 
-const at = { "Mythic", "GiftedDiamond", "GiftedGold", "GiftedSilver", "Gold", "Silver", "Basic" }
+const as = 5
+const at = 1800
+const au = 300
 
-const au = { "GiftedDiamond", "GiftedGold", "GiftedSilver" }
-const av = "Star"
-const aw = "StarJelly"
+const av =
+	{ "Mythic", "GiftedDiamond", "GiftedGold", "GiftedSilver", "Gold", "Silver", "Basic", "BasicBee" }
 
-const ax = 20
+const aw = { "BasicBeeJelly", "BasicBee", "Basic" }
 
-const ay = { "GiftedMythic", "Mythic", "MythicJelly" }
-const az = { "Festive", "Bear", "Digital" }
-const aA = 1000
-const aB = 200
+const ax = { "GiftedDiamond", "GiftedGold", "GiftedSilver" }
+const ay = "Star"
+const az = "StarJelly"
 
-const aC = 100
+const aA = 20
 
-const aD = 0.5
-const aE = "quest_bees"
+const aB = { "GiftedMythic", "Mythic", "MythicJelly" }
+const aC = { "Festive", "Bear", "Digital" }
+const aD = 1000
+const aE = 200
 
-local aF = 0
+const aF = 100
 
-const function aG(aH, aI)
-return am.GetEggs(aH)[aI] or 0
+const aG = 0.5
+const aH = "quest_bees"
+
+local aI = 0
+local aJ = false
+
+const function aK(aL, aM)
+return an.GetEggs(aL)[aM] or 0
 end
 
-const function aH(aI, aJ, aK, aL)
-const aM = if aL then `a level {aL.Level} {aL.Type} Bee on {aI},{aJ}` else `empty slot {aI},{aJ}`
-	if an.Dry(`hatch {aK}`, "use", aK, "on", aM) then
+const function aL(aM, aO, aP, aQ)
+const aR = if aQ then `a level {aQ.Level} {aQ.Type} Bee on {aM},{aO}` else `empty slot {aM},{aO}`
+	if ao.Dry(`hatch {aP}`, "use", aP, "on", aR) then
 		return false
 	end
 
-const aO = ae.Console
-aO.Status(nil, "Hatching", aK)
+const aS = ae.Console
+aS.Status(nil, "Hatching", aP)
 
-const aP = ai.Use(aI, aJ, aK)
-	if aP then
+const aT = ai.Use(aM, aO, aP)
+	if aT then
 		al.Succeed"hatch"
-const aQ = `{if aP.Gifted then "gifted " else ""}{aP.Type} Bee ({aP.Rarity})`
-		if aP.Rarity == "Mythic" or aP.Gifted or aP.Rarity == "Event" then
-			an.Event("Got a", aQ, "from", aK, "over", aM)
+const aU = `{if aT.Gifted then "gifted " else ""}{aT.Type} Bee ({aT.Rarity})`
+		if aT.Rarity == "Mythic" or aT.Gifted or aT.Rarity == "Event" then
+			ao.Event("Got a", aU, "from", aP, "over", aR)
 		else
-			aO.Log("Got a", aQ, "from", aK, "over", aM)
+			aS.Log("Got a", aU, "from", aP, "over", aR)
 		end
 	elseif not af.Cancelled then
-		aO.Error("Couldn't use", aK, "on slot", `{aI},{aJ}`)
+		aS.Error("Couldn't use", aP, "on slot", `{aM},{aO}`)
 		ah.Fail"hatch"
 end
 
@@ -64778,164 +64785,173 @@ ag.RefreshCache()
 	return true
 end
 
-const function aI(aJ, aK)
-const aL, aM = aj.GetEmptySlot(aJ, aK.UnlockedCells or 25)
-	if not aL or not aM then
+const function aM(aO, aP)
+const aQ, aR = aj.GetEmptySlot(aO, aP.UnlockedCells or 25)
+	if not aQ or not aR then
 		return false
 	end
 
-for aO, aP in at do
-		if aG(aK, aP) > 0 then
-			return aH(aL, aM, aP)
+for aS, aT in av do
+		if aK(aP, aT) > 0 then
+			return aL(aQ, aR, aT)
 		end
 	end
 
 return false
 end
 
-const function aJ(aK, aL)
-const aM = if ah.IsSkipped(aK) then nil else ak.Find(aK)
-	const aO = if aM then ak.GetTicketPrice(aM, aL) else nil
-	if not aM or not aO or aG(aL, "Ticket") < aO then
+const function aO(aP)
+for aQ, aR in aw do
+		if aK(aP, aR) > 0 then
+			return aR
+		end
+	end
+	return nil
+end
+
+const function aP(aQ, aR)
+const aS = if ah.IsSkipped(aQ) then nil else ak.Find(aQ)
+	const aT = if aS then ak.GetTicketPrice(aS, aR) else nil
+	if not aS or not aT or aK(aR, "Ticket") < aT then
 		return false
 	end
 
-if an.Dry(`buy {aK}`, "buy", aK, "for", aO, "tickets") then
+if ao.Dry(`buy {aQ}`, "buy", aQ, "for", aT, "tickets") then
 		return false
 	end
 
-if not ak.Buy(aM, 1) and not af.Cancelled then
-		ah.Fail(aK)
+if not ak.Buy(aS, 1) and not af.Cancelled then
+		ah.Fail(aQ)
 	end
 	return true
 end
 
-const function aK(aL, aM)
-const aO = if ah.IsSkipped(aL) then nil else ak.Find(aL)
-	if not aO or not ak.CanBuy(aO, aM) then
+const function aQ(aR, aS)
+const aT = if ah.IsSkipped(aR) then nil else ak.Find(aR)
+	if not aT or not ak.CanBuy(aT, aS) then
 		return false
 	end
 
-const aP, aQ = ak.GetCost(aO, aM, 1)
-	if not aP or aP > ak.GetHoney() * 0.1 then
+const aU, aV = ak.GetCost(aT, aS, 1)
+	if not aU or aU > ak.GetHoney() * 0.1 then
 		return false
 	end
 
-for aR, aS in aQ do
-		if aS.Amount > aG(aM, aS.Type) or aS.Type == "Ticket" and not ah.HasMask(aM) then
+for aW, aX in aV do
+		if aX.Amount > aK(aS, aX.Type) or aX.Type == "Ticket" and not ah.HasMask(aS) then
 			return false
 		end
 	end
 
-if an.Dry(`buy {aL}`, "buy", aL) then
+if ao.Dry(`buy {aR}`, "buy", aR) then
 		return false
 	end
 
-if not ak.Buy(aO, 1) and not af.Cancelled then
-		ah.Fail(aL)
+if not ak.Buy(aT, 1) and not af.Cancelled then
+		ah.Fail(aR)
 	end
 	return true
 end
 
-const function aL(aM, aO, aP)
-const aQ, aR = aj.GetEmptySlot(aM, aP.UnlockedCells or 25)
-	const aS = if aQ then nil else aO[1]
-	const aT, aU = if aS then aS.X else aQ, if aS then aS.Y else aR
-	if not aT or not aU then
+const function aR(aS, aT, aU)
+const aV, aW = aj.GetEmptySlot(aS, aU.UnlockedCells or 25)
+	const aX = if aV then nil else aT[1]
+	const aY, aZ = if aX then aX.X else aV, if aX then aX.Y else aW
+	if not aY or not aZ then
 		return false
 	end
 
-const aV = ah.State.EventBee
-	const aW = table.clone(az)
+const a_ = ah.State.EventBee
+	const a0 = table.clone(aC)
 
-if aj.WantsStingerBee(aM) and aG(aP, "ViciousBee") > 0 then
-		table.insert(aW, "Vicious")
+if aj.WantsStingerBee(aS) and aK(aU, "ViciousBee") > 0 then
+		table.insert(a0, "Vicious")
 	end
-	if aV then
-		const aX = table.find(aW, aV)
-		if aX then
-			table.remove(aW, aX)
+	if a_ then
+		const a1 = table.find(a0, a_)
+		if a1 then
+			table.remove(a0, a1)
 		end
-		table.insert(aW, 1, aV)
+		table.insert(a0, 1, a_)
 	end
 
-for aX, aY in aW do
-		local aZ = false
-		for a_, a0 in aM do
-			aZ = aZ or a0.Type == aY
+for a1, a2 in a0 do
+		local a3 = false
+		for a4, a5 in aS do
+			a3 = a3 or a5.Type == a2
 		end
-		if aZ then
+		if a3 then
 			continue
 		end
 
-for a_, a0 in { `Gifted{aY}Bee`, `{aY}Bee` } do
-			if aG(aP, a0) > 0 then
-				return aH(aT, aU, a0, aS)
+for a4, a5 in { `Gifted{a2}Bee`, `{a2}Bee` } do
+			if aK(aU, a5) > 0 then
+				return aL(aY, aZ, a5, aX)
 			end
 		end
 
-if aY == aV and aJ(`{aY}Bee`, aP) or aK(`{aY}Bee`, aP) then
+if a2 == a_ and aP(`{a2}Bee`, aU) or aQ(`{a2}Bee`, aU) then
 			return true
 		end
 	end
 	return false
 end
 
-const function aM(
-	aO,
-	aP,
-	aQ,
-	aR
+const function aS(
+	aT,
+	aU,
+	aV,
+	aW
 )
-const aS = aP[1]
-	if aS then
-		for aT, aU in au do
-			if aG(aR, aU) > 0 then
-				return aH(aS.X, aS.Y, aU, aS)
+const aX = aU[1]
+	if aX then
+		for aY, aZ in ax do
+			if aK(aW, aZ) > 0 then
+				return aL(aX.X, aX.Y, aZ, aX)
 			end
 		end
 
-const aT = ag.StatTools.GetDiscoveredGiftedTypesCount(aR) or 0
-		if aT < ax and (ah.GetSpareItems()[aw] or 0) >= 1 then
-			return aH(aS.X, aS.Y, aw, aS)
+const aY = ag.StatTools.GetDiscoveredGiftedTypesCount(aW) or 0
+		if aY < aA and (ah.GetSpareItems()[az] or 0) >= 1 then
+			return aL(aX.X, aX.Y, az, aX)
 		end
 	end
 
-const aT = aQ[1]
-	if aT and aG(aR, av) > 0 and aj.GetMissingGifted(aO, ag.GetBeeRarities()) == 0 then
-		return aH(aT.X, aT.Y, av, aT)
+const aY = aV[1]
+	if aY and aK(aW, ay) > 0 and aj.GetMissingGifted(aT, ag.GetBeeRarities()) == 0 then
+		return aL(aY.X, aY.Y, ay, aY)
 	end
 	return false
 end
 
-const function aO(
-	aP,
-	aQ,
-	aR,
-	aS
+const function aT(
+	aU,
+	aV,
+	aW,
+	aX
 )
-const aT = aR[1]
-	if aT then
-		for aU, aV in ay do
-			if aG(aS, aV) > 0 then
-				return aH(aT.X, aT.Y, aV, aT)
+const aY = aW[1]
+	if aY then
+		for aZ, a_ in aB do
+			if aK(aX, a_) > 0 then
+				return aL(aY.X, aY.Y, a_, aY)
 			end
 		end
 	end
 
-const aU = ah.NeedsTypes(aS)
-	const aV = ad.autopilot_gift
-		and aG(aS, "StarTreat") == 0
-		and aj.GetGiftOrder(aP)[1] ~= nil
-		and am.CanUse"StarTreat"
-if aU and aV and ah.NeedsPassive(aS) then
-		return aJ("StarTreat", aS)
+const aZ = ah.NeedsTypes(aX)
+	const a_ = ad.autopilot_gift
+		and aK(aX, "StarTreat") == 0
+		and aj.GetGiftOrder(aU)[1] ~= nil
+		and an.CanUse"StarTreat"
+if aZ and a_ and ah.NeedsPassive(aX) then
+		return aP("StarTreat", aX)
 	end
 
-const aW = ah.HasMask(aS)
-	if aW and aQ[1] and aG(aS, "Diamond") > 0 then
-		return aH(aQ[1].X, aQ[1].Y, "Diamond", aQ[1])
-	elseif not aW and aG(aS, "Diamond") < 5 then
+const a0 = ah.HasMask(aX)
+	if a0 and aV[1] and aK(aX, "Diamond") > 0 then
+		return aL(aV[1].X, aV[1].Y, "Diamond", aV[1])
+	elseif not a0 and aK(aX, "Diamond") < 5 then
 		return false
 	end
 
@@ -64943,441 +64959,462 @@ if ah.State.EventBee then
 		return false
 	end
 
-local aX, aY = 0, 0
-	for aZ, a_ in aP do
-		if a_.Type == aj.GetFiller() then
-			aX += 1
-			aY += if a_.Gifted then 1 else 0
+local a1, a2 = 0, 0
+	for a3, a4 in aU do
+		if a4.Type == aj.GetFiller() then
+			a1 += 1
+			a2 += if a4.Gifted then 1 else 0
 		end
 	end
 
-if aV and (aX > 0 and aY == 0 or aU or not aT) then
-		return aJ("StarTreat", aS)
+if a_ and (a1 > 0 and a2 == 0 or aZ or not aY) then
+		return aP("StarTreat", aX)
 	end
 
-return aT ~= nil and aJ("Mythic", aS)
+return aY ~= nil and aP("Mythic", aX)
 end
 
-const function aP(aQ, aR, aS)
-const aT = aR[1]
-	const aU = aG(aS, "RoyalJelly")
+const function aU(aV, aW, aX)
+const aY = aW[1]
+	const aZ = aK(aX, "RoyalJelly")
 
-const aV = aU - ah.State.Jelly
-	if not aT or not ah.State.Rolling or aV < aA or ah.IsSkipped"roll_mythic"then
+const a_ = aZ - ah.State.Jelly
+	if not aY or not ah.State.Rolling or a_ < aD or ah.IsSkipped"roll_mythic"then
 		return false
 	end
 
-const aW = aj.GetMythicTargets(aQ, ai.GetPlannedRarities())
-	const aX = table.concat(aW, ", ")
-	if an.Dry("roll mythic", "roll", aV, "royal jelly over a", aT.Type, "Bee for", aX) then
+const a0 = aj.GetMythicTargets(aV, ai.GetPlannedRarities())
+	const a1 = table.concat(a0, ", ")
+	if ao.Dry("roll mythic", "roll", a_, "royal jelly over a", aY.Type, "Bee for", a1) then
 		return false
 	end
 
-const aY = ae.Console
-aY.Status(nil, "Rolling", aV, "royal jelly for", aX)
+const a2 = ae.Console
+a2.Status(nil, "Rolling", a_, "royal jelly for", a1)
 
-const aZ = ai.RollToTypes(aT, aW, aV, false, false, true)
-	if aZ and table.find(aW, aZ.Type) then
+const a3 = ai.RollToTypes(aY, a0, a_, false, false, true)
+	if a3 and table.find(a0, a3.Type) then
 		al.Succeed"roll_mythic"
-an.Event(aT.Type, "Bee became a", `{if aZ.Gifted then "gifted " else ""}{aZ.Type} Bee`)
-	elseif not af.Cancelled and aG(ag.Cache(), "RoyalJelly") >= aU then
-		aY.Error"Auto-Jelly didn't start"
+ao.Event(aY.Type, "Bee became a", `{if a3.Gifted then "gifted " else ""}{a3.Type} Bee`)
+	elseif not af.Cancelled and aK(ag.Cache(), "RoyalJelly") >= aZ then
+		a2.Error"Auto-Jelly didn't start"
 ah.Fail"roll_mythic"
 end
 	return true
 end
 
-const function aQ(aR, aS)
+const function aV(aW, aX)
 if not ad.autopilot_gift or not ad.autopilot_jelly or ah.IsSkipped"roll_gifted"then
 		return false
 	end
 
-const aT, aU = aj.GetGiftedTargets(aR, ai.GetPlannedRarities())
-	const aV = if #aT > 0 then aj.GetGiftedSlot(aR, aT, ah.GetSpareMode()) else nil
-	const aW = aG(aS, "RoyalJelly")
+const aY, aZ = aj.GetGiftedTargets(aW, ai.GetPlannedRarities())
+	const a_ = if #aY > 0 then aj.GetGiftedSlot(aW, aY, ah.GetSpareMode()) else nil
+	const a0 = aK(aX, "RoyalJelly")
 
-const aX = aW - ah.State.Jelly
+const a1 = a0 - ah.State.Jelly
 
-const aY = if ah.State.Rolling
-		then aX >= aA
-		else math.min(aX, ah.GetSpareItems().RoyalJelly or 0) >= aU * 2
-	if not aV or not aY then
+const a2 = if ah.State.Rolling
+		then a1 >= aD
+		else math.min(a1, ah.GetSpareItems().RoyalJelly or 0) >= aZ * 2
+	if not a_ or not a2 then
 		return false
 	end
 
-const aZ = table.concat(aT, ", ")
-	if an.Dry("roll gifted", "roll", aX, "royal jelly over a", aV.Type, "Bee for a gifted", aZ) then
+const a3 = table.concat(aY, ", ")
+	if ao.Dry("roll gifted", "roll", a1, "royal jelly over a", a_.Type, "Bee for a gifted", a3) then
 		return false
 	end
 
-const a_ = ae.Console
-a_.Status(nil, "Rolling", aX, "royal jelly for a gifted", aZ)
+const a4 = ae.Console
+a4.Status(nil, "Rolling", a1, "royal jelly for a gifted", a3)
 
-const a0 = ai.RollToTypes(aV, aT, aX, true)
-	if a0 and a0.Gifted and table.find(aT, a0.Type) then
+const a5 = ai.RollToTypes(a_, aY, a1, true)
+	if a5 and a5.Gifted and table.find(aY, a5.Type) then
 		al.Succeed"roll_gifted"
-an.Event(aV.Type, "Bee became a gifted", a0.Type, "Bee")
-	elseif not af.Cancelled and aG(ag.Cache(), "RoyalJelly") >= aW then
-		a_.Error"Auto-Jelly didn't start"
+ao.Event(a_.Type, "Bee became a gifted", a5.Type, "Bee")
+	elseif not af.Cancelled and aK(ag.Cache(), "RoyalJelly") >= a0 then
+		a4.Error"Auto-Jelly didn't start"
 ah.Fail"roll_gifted"
 end
 	return true
 end
 
-const function aR(aS, aT)
-const aU = ah.State.Discover
-	const aV = aj.GetDiscoverySlot(aS)
-	const aW = aG(aT, "RoyalJelly")
+const function aW(aX, aY)
+const aZ = ah.State.Discover
+	const a_ = aj.GetDiscoverySlot(aX)
+	const a0 = aK(aY, "RoyalJelly")
 
-const aX = aW - ah.State.Jelly
+const a1 = a0 - ah.State.Jelly
 	if
 		not ah.State.Discovering
-		or not aV
-		or #aU == 0
-		or aX < aB
+		or not a_
+		or #aZ == 0
+		or a1 < aE
 		or ah.IsSkipped(ah.DISCOVER)
 	then
 		return false
 	end
 
-if an.Dry("roll discovery", "roll", aX, "royal jelly over a", aV.Type, "Bee for a new gifted type") then
+if ao.Dry("roll discovery", "roll", a1, "royal jelly over a", a_.Type, "Bee for a new gifted type") then
 		return false
 	end
 
-const aY = ae.Console
-aY.Status(nil, "Rolling", aX, "royal jelly for a new gifted type")
+const a2 = ae.Console
+a2.Status(nil, "Rolling", a1, "royal jelly for a new gifted type")
 
-const aZ = ai.RollToTypes(aV, aU, aX, true, true)
-	if aZ and aZ.Gifted and table.find(aU, aZ.Type) then
+const a3 = ai.RollToTypes(a_, aZ, a1, true, true)
+	if a3 and a3.Gifted and table.find(aZ, a3.Type) then
 		al.Succeed(ah.DISCOVER)
-		an.Event("Discovered a gifted", aZ.Type, "Bee for the star amulet")
-	elseif not af.Cancelled and aG(ag.Cache(), "RoyalJelly") >= aW then
-		aY.Error"Auto-Jelly didn't start"
+		ao.Event("Discovered a gifted", a3.Type, "Bee for the star amulet")
+	elseif not af.Cancelled and aK(ag.Cache(), "RoyalJelly") >= a0 then
+		a2.Error"Auto-Jelly didn't start"
 ah.Fail(ah.DISCOVER)
 	end
 	return true
 end
 
-const function aS(aT)
-const aU = if ad.autopilot_gift and not ah.IsSkipped"gift"
-then aj.GetGift(aT, ah.GetSpareItems())
+const function aX(aY)
+const aZ = if ad.autopilot_gift and not ah.IsSkipped"gift"
+then aj.GetGift(aY, ah.GetSpareItems())
 		else nil
-	if not aU then
+	if not aZ then
 		return false
 	end
 
-const aV, aW, aX = aU.Bee, aU.Item, aU.Amount
-	if an.Dry(`gift {aW}`, "feed up to", aX, aW, "to gift a", aV.Type, "Bee") then
+const a_, a0, a1 = aZ.Bee, aZ.Item, aZ.Amount
+	if ao.Dry(`gift {a0}`, "feed up to", a1, a0, "to gift a", a_.Type, "Bee") then
 		return false
 	end
 
-const aY = ae.Console
-aY.Status(nil, "Feeding up to", aX, aW, "to gift a", aV.Type, "Bee")
+const a2 = ae.Console
+a2.Status(nil, "Feeding up to", a1, a0, "to gift a", a_.Type, "Bee")
 
-const aZ = ai.UseUntil(aV.X, aV.Y, aW, aX, aW ~= "StarTreat")
-	if aZ and aZ.Gifted then
+const a3 = ai.UseUntil(a_.X, a_.Y, a0, a1, a0 ~= "StarTreat")
+	if a3 and a3.Gifted then
 		al.Succeed"gift"
-an.Event(aV.Type, "Bee is gifted now")
-	elseif not aZ and not af.Cancelled then
-		aY.Error("Couldn't feed", aW, "to", aV.Type, "Bee")
+ao.Event(a_.Type, "Bee is gifted now")
+	elseif not a3 and not af.Cancelled then
+		a2.Error("Couldn't feed", a0, "to", a_.Type, "Bee")
 		ah.Fail"gift"
 end
 	return true
 end
 
-const function aT(aU)
+const function aY(aZ)
 if not ad.autopilot_mutate or ah.IsSkipped"mutate"then
 		return false
 	end
 
-const aV = ah.GetSpareItems()
-	const aW = aV.Bitterberry or 0
-	const aX = (aV.AtomicTreat or 0) >= 1
-	if not aX and (aW < aC or (aV.Neonberry or 0) < 1) then
+const a_ = ah.GetSpareItems()
+	const a0 = a_.Bitterberry or 0
+	const a1 = (a_.AtomicTreat or 0) >= 1
+	if not a1 and (a0 < aF or (a_.Neonberry or 0) < 1) then
 		return false
 	end
 
-const aY, aZ = aj.GetMutationTarget(aU)
-	if not aY then
+const a2, a3 = aj.GetMutationTarget(aZ)
+	if not a2 then
 		return false
 	end
 
-if an.Dry("mutate", "mutate a", aY.Type, "Bee", if aZ then `for {aZ}` else "") then
+if ao.Dry("mutate", "mutate a", a2.Type, "Bee", if a3 then `for {a3}` else "") then
 		return false
 	end
 
-const a_ = ae.Console
-a_.Status(nil, "Mutating a", aY.Type, "Bee", if aZ then `for {aZ}` else "")
+const a4 = ae.Console
+a4.Status(nil, "Mutating a", a2.Type, "Bee", if a3 then `for {a3}` else "")
 
-local a0
-if aX then
-		a0 = ai.Use(aY.X, aY.Y, "AtomicTreat")
-	elseif ai.MakeRadioactive(aY) then
-		a0 = ai.UseUntil(aY.X, aY.Y, "Bitterberry", aW, "Mutation")
+local a5
+if a1 then
+		a5 = ai.Use(a2.X, a2.Y, "AtomicTreat")
+	elseif ai.MakeRadioactive(a2) then
+		a5 = ai.UseUntil(a2.X, a2.Y, "Bitterberry", a0, "Mutation")
 	end
 
-if a0 then
+if a5 then
 		al.Succeed"mutate"
-const a1 = next(a0.Mutations)
-		a_.Log(aY.Type, "Bee mutation:", if type(a1) == "string" then a1 else "none yet")
+const a6 = next(a5.Mutations)
+		a4.Log(a2.Type, "Bee mutation:", if type(a6) == "string" then a6 else "none yet")
 	elseif not af.Cancelled then
-		a_.Error("Couldn't mutate", aY.Type, "Bee")
+		a4.Error("Couldn't mutate", a2.Type, "Bee")
 		ah.Fail"mutate"
 end
 	return true
 end
 
-const function aU(aV, aW)
+const function aZ(a_, a0)
 if not ad.autopilot_beequips or ah.IsSkipped"beequip"then
 		return false
 	end
 
-const aX, aY = ai.GetBeequips(aW)
-	if #aX == 0 then
+const a1, a2 = ai.GetBeequips(a0)
+	if #a1 == 0 then
 		return false
 	end
 
-const aZ= {}
-	for a_, a0 in aj.BeequipBees do
-		const a1 = ag.BeequipTypes[a0.Name ]
-		aZ[a0.Name] = if a1 then a1.EquipLimit else 0
+const a3= {}
+	for a4, a5 in aj.BeequipBees do
+		const a6 = ag.BeequipTypes[a5.Name ]
+		a3[a5.Name] = if a6 then a6.EquipLimit else 0
 	end
 
-const a_, a0 = aj.GetBeequip(aV, aX, aY, aZ, function(a_, a0)
-		return ai.CanEquip(aW, a_, a0)
+const a4, a5 = aj.GetBeequip(a_, a1, a2, a3, function(a4, a5)
+		return ai.CanEquip(a0, a4, a5)
 	end)
-	if not a_ or not a0 then
+	if not a4 or not a5 then
 		return false
 	end
 
-if an.Dry(`equip {a_.Name}`, "put", a_.Name, "on a", a0.Type, "Bee") then
+if ao.Dry(`equip {a4.Name}`, "put", a4.Name, "on a", a5.Type, "Bee") then
 		return false
 	end
 
-const a1 = ae.Console
-a1.Status(nil, "Putting", a_.Name, "on a", a0.Type, "Bee")
+const a6 = ae.Console
+a6.Status(nil, "Putting", a4.Name, "on a", a5.Type, "Bee")
 
-if ai.Equip(aW, a_, a0) then
-		a1.Log("Put", a_.Name, "on", a0.Type, "Bee")
+if ai.Equip(a0, a4, a5) then
+		a6.Log("Put", a4.Name, "on", a5.Type, "Bee")
 	elseif not af.Cancelled then
-		a1.Error("Couldn't equip", a_.Name)
+		a6.Error("Couldn't equip", a4.Name)
 		ah.Fail"beequip"
 end
 	return true
 end
 
-const function aV(aW)
-const aX = aW[1]
-	return if aX
-			and aX.Rarity ~= "Mythic"
-			and aX.Rarity ~= "Event"
-			and not aX.Gifted
-			and not aX.Beequip
-			and not next(aX.Mutations)
-		then aX
+const function a_(a0)
+const a1 = a0[1]
+	return if a1
+			and a1.Rarity ~= "Mythic"
+			and a1.Rarity ~= "Event"
+			and not a1.Gifted
+			and not a1.Beequip
+			and not next(a1.Mutations)
+		then a1
 		else nil
 end
 
-const function aW(aX, aY, aZ)
-if not aY or not ad.autopilot_jelly or ah.IsSkipped"roll"then
+const function a0(a1, a2, a3)
+if not a2 or not ad.autopilot_jelly or ah.IsSkipped"roll"then
 		return false
 	end
 
-const a_, a0 = aj.GetJellyTargets(aX, ai.GetPlannedRarities())
+const a4, a5 = aj.GetJellyTargets(a1, ai.GetPlannedRarities())
 
-if not next(a_) or aG(aZ, "RoyalJelly") - ah.State.Jelly < a0 then
+if not next(a4) or aK(a3, "RoyalJelly") - ah.State.Jelly < a5 then
 		return false
 	end
 
-if an.Dry("roll helper", "roll up to", a0, "royal jelly over a", aY.Type, "Bee for a helper") then
+if ao.Dry("roll helper", "roll up to", a5, "royal jelly over a", a2.Type, "Bee for a helper") then
 		return false
 	end
 
-const a1 = ae.Console
-a1.Status(nil, "Rolling a spare", aY.Type, "Bee into a helper")
+const a6 = ae.Console
+a6.Status(nil, "Rolling a spare", a2.Type, "Bee into a helper")
 
-const a2, a3 = ai.Roll(aY, a_, a0)
-	if a2 then
-		a1.Log(aY.Type, "Bee became", a2.Type, "Bee after", a3, "royal jelly")
+const a7, a8 = ai.Roll(a2, a4, a5)
+	if a7 then
+		a6.Log(a2.Type, "Bee became", a7.Type, "Bee after", a8, "royal jelly")
 	end
 
-if not a2 or not a_[a2.Type] then
-		ah.Skip("roll", ar)
+if not a7 or not a4[a7.Type] then
+		ah.Skip("roll", at)
 	end
 
 ag.RefreshCache()
 	return true
 end
 
-const function aX(aY, aZ)
-const a_, a0 = ak.GetCost(aY, aZ, 1)
-	if not a_ or a_ > ak.GetHoney() * 0.05 then
+const function a1(a2, a3)
+const a4, a5 = ak.GetCost(a2, a3, 1)
+	if not a4 or a4 > ak.GetHoney() * 0.05 then
 		return false
 	end
 
-for a1, a2 in a0 do
-		if a2.Amount > aG(aZ, a2.Type) * 0.1 then
+for a6, a7 in a5 do
+		if a7.Amount > aK(a3, a7.Type) * 0.1 then
 			return false
 		end
 	end
 	return true
 end
 
-const function aY(aZ, a_)
-const a0 = if ah.IsSkipped"RoyalJelly"then nil else ak.Find"RoyalJelly"
-const a1 = if a0 then ak.GetCost(a0, a_, aZ) else nil
-	if not a0 or not a1 or a1 > ak.GetHoney() * 0.25 then
+const function a2(a3, a4)
+const a5 = if ah.IsSkipped"RoyalJelly"then nil else ak.Find"RoyalJelly"
+const a6 = if a5 then ak.GetCost(a5, a4, a3) else nil
+	if not a5 or not a6 or a6 > ak.GetHoney() * 0.25 then
 		return false
 	end
 
-if not ak.Buy(a0, aZ) and not af.Cancelled then
+if not ak.Buy(a5, a3) and not af.Cancelled then
 		ah.Fail"RoyalJelly"
 end
 	return true
 end
 
-const function aZ(a_, a0)
-const a1 = ak.Find"RoyalJelly"
-const a2 = (if a1 then ak.GetCost(a1, a0, 1) else nil) or 1e6
-	const a3 = if ad.autopilot_jelly and not ah.IsSkipped(aE)
-		then (ap.GetIncome() or 0) * aD / a2
+const function a3(a4, a5)
+const a6 = ak.Find"RoyalJelly"
+const a7 = (if a6 then ak.GetCost(a6, a5, 1) else nil) or 1e6
+	const a8 = if ad.autopilot_jelly and not ah.IsSkipped(aH)
+		then (aq.GetIncome() or 0) * aG / a7
 		else 0
-	const a4 = ag.GetBeeRarities()
+	const a9 = ag.GetBeeRarities()
 
-const a5 = ao.Next(a_, a0, a4, a3)
-	if not a5 then
+const b = ap.Next(a4, a5, a9, a8)
+	if not b then
 		return false
 	end
 
-const a6, a7 = a5.Step, a5.Name
-	if an.Dry(`quest bees {a7}`, "change a bee for", a7, `({a5.Title})`) then
+const ba, bb = b.Step, b.Name
+	if ao.Dry(`quest bees {bb}`, "change a bee for", bb, `({b.Title})`) then
 		return false
 	end
 
-const a8 = ae.Console
-const a9 = a6.Swap
-	if a9 then
-		if aG(a0, ai.SWAPPER) <= 0 then
-			if aJ(ai.SWAPPER, a0) then
+const bc = ae.Console
+const bd = ba.Swap
+	if bd then
+		if aK(a5, ai.SWAPPER) <= 0 then
+			if aP(ai.SWAPPER, a5) then
 				return true
 			end
-			ah.Skip(aE, as)
+			ah.Skip(aH, au)
 			return false
 		end
 
-a8.Status(nil, "Moving a bee for", a7, `({a5.Title})`)
-		if not ai.Swap(a9) and not af.Cancelled then
-			a8.Error("Couldn't swap bees for", a7)
-			ah.Fail(aE)
+bc.Status(nil, "Moving a bee for", bb, `({b.Title})`)
+		if not ai.Swap(bd) and not af.Cancelled then
+			bc.Error("Couldn't swap bees for", bb)
+			ah.Fail(aH)
 		end
 		return true
 	end
 
-const b, ba = a6.Bee, a6.Type
-	if not b or not ba then
+const be, bf = ba.Bee, ba.Type
+	if not be or not bf then
 		return false
 	end
 
-const bb = math.ceil(aj.GetJelly(a4[ba]) or 0)
+const bg = math.ceil(aj.GetJelly(a9[bf]) or 0)
 
-const bc = aG(a0, "RoyalJelly")
-	const bd = bc - ah.State.Jelly
-	if bb <= 0 then
+const bh = aK(a5, "RoyalJelly")
+	const bi = bh - ah.State.Jelly
+	if bg <= 0 then
 		return false
-	elseif bd < bb then
-		if aY(bb * 2 - math.max(0, bd), a0) then
+	elseif bi < bg then
+		if a2(bg * 2 - math.max(0, bi), a5) then
 			return true
 		end
-		ah.Skip(aE, as)
+		ah.Skip(aH, au)
 		return false
 	end
 
-a8.Status(nil, "Rolling a", b.Type, "Bee for", a7, `({a5.Title})`)
-	const be = ai.RollToTypes(b, { ba }, math.min(bd, bb * 4), false, false, false, "quests")
-	if be and be.Type == ba then
-		al.Succeed(aE)
-		a8.Log("Got a", ba, "Bee for", a7)
-	elseif not af.Cancelled and aG(ag.Cache(), "RoyalJelly") >= bc then
-		a8.Error"Auto-Jelly didn't start"
-ah.Fail(aE)
+bc.Status(nil, "Rolling a", be.Type, "Bee for", bb, `({b.Title})`)
+	const bj = ai.RollToTypes(be, { bf }, math.min(bi, bg * 4), false, false, false, "quests")
+	if bj and bj.Type == bf then
+		al.Succeed(aH)
+		bc.Log("Got a", bf, "Bee for", bb)
+	elseif not af.Cancelled and aK(ag.Cache(), "RoyalJelly") >= bh then
+		bc.Error"Auto-Jelly didn't start"
+ah.Fail(aH)
 	end
 	return true
 end
 
-const function a_(a0, a1)
+const function a4(a5, a6)
 
-const a2 = if ao.Active or ah.IsSkipped"swap"then nil else aj.GetComboSwap(a0)
+const a7 = if ap.Active or ah.IsSkipped"swap"then nil else aj.GetComboSwap(a5)
 	if
-		not a2
-		or an.Dry(`swap {a2.Combo}`, "buy a Slot-Swapper if needed and move a bee for the", a2.Combo, "combo")
+		not a7
+		or ao.Dry(`swap {a7.Combo}`, "buy a Slot-Swapper if needed and move a bee for the", a7.Combo, "combo")
 	then
 		return false
 	end
 
-if aG(a1, ai.SWAPPER) <= 0 then
-		const a3 = if ah.IsSkipped(ai.SWAPPER) then nil else ak.Find(ai.SWAPPER)
+if aK(a6, ai.SWAPPER) <= 0 then
+		const a8 = if ah.IsSkipped(ai.SWAPPER) then nil else ak.Find(ai.SWAPPER)
 
-const a4 = if a3 then aX(a3, a1) else false
-		if not a3 or not a4 or not ak.Buy(a3, 1) then
+const a9 = if a8 then a1(a8, a6) else false
+		if not a8 or not a9 or not ak.Buy(a8, 1) then
 			if not af.Cancelled then
 
-ah.Skip("swap", as)
+ah.Skip("swap", au)
 			end
 			return false
 		end
 		return true
 	end
 
-const a3 = ae.Console
-a3.Status(nil, "Moving a bee for the", a2.Combo, "combo")
+const a8 = ae.Console
+a8.Status(nil, "Moving a bee for the", a7.Combo, "combo")
 
-if not ai.Swap(a2) then
+if not ai.Swap(a7) then
 		if not af.Cancelled then
-			a3.Error("Couldn't swap bees for", a2.Combo)
-			ah.Skip("swap", as)
+			a8.Error("Couldn't swap bees for", a7.Combo)
+			ah.Skip("swap", au)
 		end
 	elseif not aj.GetComboSwap(ai.Get(ag.Cache())) then
-		an.Event("Finished the", a2.Combo, "combo")
+		ao.Event("Finished the", a7.Combo, "combo")
 	end
 
 return true
 end
 
 ac.Add("autopilot_hive", function()
-if os.clock() < aF or ah.IsSkipped"hatch"then
+if os.clock() < aI or ah.IsSkipped"hatch"then
 		return true
 	end
 
-aF = os.clock() + aq
-	const a0 = ag.Cache()
-	const a1 = ai.Get(a0)
-	if #a1 == 0 then
+aI = os.clock() + ar
+	const a5 = ag.Cache()
+	const a6 = ai.Get(a5)
+	if #a6 == 0 then
 
-if aG(a0, "Basic") == 0 then
+const a7 = aO(a5)
+		if not a7 then
+
+aI = os.clock() + as
 			return true
 		end
+
+const a8 = ae.Notify
+		if a8 and not aJ and not am.IsStarted() then
+			aJ = true
+			a8(
+				"Autopilot",
+				"This account has no bees yet. Press Start in Autopilot > Setup and it gets your first bee, or do it yourself.",
+				{ Type = "warning", Persistent = true }
+			)
+		end
+
+if aL(1, 1, a7) then
+			aI = 0
+			ah.Refresh(true)
+			return false
+		end
+		aI = os.clock() + as
+		return true
 	end
 
-aj.SetPhase(a1)
+aj.SetPhase(a6)
 
-const a2 = aj.GetSpareBees(a1)
-	const a3 = aj.GetSpareBees(a1, ah.GetSpareMode())
+const a7 = aj.GetSpareBees(a6)
+	const a8 = aj.GetSpareBees(a6, ah.GetSpareMode())
 	if
-		aI(a1, a0)
-		or aL(a1, a3, a0)
-		or aM(a1, a2, a3, a0)
-		or aO(a1, a2, a3, a0)
-		or aZ(a1, a0)
-		or aW(a1, a2[1] or aV(a3), a0)
-		or aQ(a1, a0)
-		or aR(a1, a0)
-		or aP(a1, a3, a0)
-		or aS(a1)
-		or aT(a1)
-		or aU(a1, a0)
-		or a_(a1, a0)
+		aM(a6, a5)
+		or aR(a6, a8, a5)
+		or aS(a6, a7, a8, a5)
+		or aT(a6, a7, a8, a5)
+		or a3(a6, a5)
+		or a0(a6, a7[1] or a_(a8), a5)
+		or aV(a6, a5)
+		or aW(a6, a5)
+		or aU(a6, a8, a5)
+		or aX(a6)
+		or aY(a6)
+		or aZ(a6, a5)
+		or a4(a6, a5)
 	then
-		aF = 0
+		aI = 0
 		ah.Refresh(true)
 		return false
 	end
@@ -74415,6 +74452,9 @@ if not aJ and not aG then
 		return true
 	elseif aJ == "restart" then
 		return false
+	elseif (af.StatTools.CountBees() or 0) == 0 then
+
+return true
 	end
 
 const aK = an.Console
