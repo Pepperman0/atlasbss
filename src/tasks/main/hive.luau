@@ -9,6 +9,7 @@ const Hive = require("@s/features/hive")
 const Remotes = require("@s/remotes")
 const Move = require("@s/movement").Move
 const Autopilot = require("@s/features/autopilot")
+const Stats = require("@s/features/autopilot/stats")
 const Shops = require("@s/movement/shops")
 
 const Services = require("@s/services")
@@ -38,6 +39,8 @@ const function buy_treats(amount: number): boolean
 
 	if not bought then
 		console.Error("Failed to buy treats")
+	else
+		Stats.AddBought("Treat", amount, amount * Hive.TREAT_PRICE, "Treat")
 	end
 	return bought
 end

@@ -119,6 +119,27 @@ function Stats.Count(group: string, key: string, amount: number?)
 	counts[name] = (counts[name] or 0) + (amount or 1)
 end
 
+--bought since the last sample, a field didn't drop these
+const bought: { [string]: number? } = {}
+
+--- Something that was bought for honey. `item` is the name in the inventory, nil for gear.
+function Stats.AddBought(name: string, amount: number, honey: number, item: string?)
+	Stats.Count("Bought", name, amount)
+	Stats.Count("Spent", name, honey)
+	if item then
+		bought[item] = (bought[item] or 0) + amount
+	end
+end
+
+--- Takes what was bought out of what came in since the last sample
+function Stats.TakeBought(got: { [string]: number })
+	for item, amount in bought do
+		const left = (got[item] or 0) - (amount or 0)
+		got[item] = if left > 0 then left else nil :: any
+	end
+	table.clear(bought)
+end
+
 function Stats.Note(text: string)
 	if #Stats.Period.Notes < MAX_NOTES then
 		table.insert(Stats.Period.Notes, text)

@@ -304,8 +304,13 @@ const function Buy(item: ShopItem, amount: number?): boolean
 	Remotes.RefreshCache()
 
 	if ok then
-		Stats.Count("Bought", item.Name, amount or item.Pack.Amount)
-		Stats.Count("Spent", item.Name, honey)
+		const count = amount or item.Pack.Amount or 1
+		Stats.AddBought(
+			item.Name,
+			count,
+			honey,
+			if item.Pack.Category == "Eggs" then tostring(item.Pack.Type or item.Name) else nil
+		)
 		if item.Pack.Category == "Eggs" then
 			console.Log("Bought", label, "for", FormatNum(honey), "honey")
 		else

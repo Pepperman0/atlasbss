@@ -362,20 +362,15 @@ function Plan.GetDefaultDrops(name: string): number
 	return DEFAULT_DROPS[name] or DEFAULT_TREATS
 end
 
---- Field for the missing material that takes the longest, or nil when honey is what's missing.
+--- Field for the missing material that takes the longest.
 --- `get_rate` is what a field really dropped per hour, nil when that isn't known yet. Between fields that drop the same
 --- thing the honey from `get_honey` counts just as much, farming one never gives only the material.
 function Plan.GetMaterialField(
 	offer: PlanOffer,
-	honey: number,
 	is_available: (string) -> boolean,
 	get_rate: ((field: string, item: string) -> number?)?,
 	get_honey: ((field: string) -> number?)?
 ): (string?, string?)
-	if honey < offer.Honey * 0.5 then
-		return nil, nil
-	end
-
 	local best: string?
 	local best_field: string?
 	local longest = 0
@@ -624,39 +619,64 @@ end
 --part of the pollen in a field that has its color
 const OWN_COLOR, OTHER_COLOR = 0.75, 0.12
 
---- Honey an hour a field is worth with the quests it finishes on the side. `honey` is what it makes by itself.
---- `hours` are all hours a quest still takes, a reward only counts for the part that is done here.
+--going to another field and back again, with the time until everything is going there
+Plan.TRIP_HOURS = 50 / 3600
+--nothing is planned further ahead than this, boosts and quests change all the time
+const MAX_VISIT = 0.5
+
+--- Honey an hour that going to a field is worth, with the quests it finishes on the side and the trip. `honey` is what it
+--- makes by itself. `hours` are all hours a quest still takes, a reward only counts for the part that is done here.
+--- `trip` is 0 for the field the bees are already in. Without the trip a quest for a few seconds looks better than
+--- everything else. `speed` is how much faster a boost makes it.
 function Plan.GetFieldValue(
 	field: string,
 	color: string,
 	honey: number,
 	quests: { PlanQuest },
-	hours: { [string]: number? }
+	hours: { [string]: number? },
+	trip: number,
+	speed: number
 ): number
-	local value = honey
-	const best: { [string]: number? } = {}
+	const parts: { { Rate: number, Hours: number } } = {}
 	for _, quest in quests do
-		local speed = 0
+		local share = 0
 		if quest.Field then
-			speed = if quest.Field == field then 1 else 0
+			share = if quest.Field == field then 1 else 0
 		elseif quest.Fields then
-			speed = if table.find(quest.Fields, field) then 1 else 0
+			share = if table.find(quest.Fields, field) then 1 else 0
 		elseif quest.Color == "Any" then
-			speed = 1
+			share = 1
 		elseif quest.Color then
-			speed = if quest.Color == color then 1 else OTHER_COLOR / OWN_COLOR
+			share = if quest.Color == color then 1 else OTHER_COLOR / OWN_COLOR
 		end
 
-		if speed > 0 and quest.Hours > 0 then
+		if share > 0 and quest.Hours > 0 then
 			--work on two tasks of the same quest at once counts twice, both have to be done anyway
 			const total = math.max(hours[quest.Id] or quest.Hours, quest.Hours)
-			best[quest.Id] = (best[quest.Id] or 0) + quest.Value * speed / total
+			table.insert(parts, { Rate = quest.Value * share * speed / total, Hours = quest.Hours / (share * speed) })
 		end
 	end
-	for _, extra in best do
-		value += extra or 0
+
+	--leaving is best right after a task is done, or at the end
+	const function get_value(stay: number): number
+		local made = honey * speed * stay
+		for _, part in parts do
+			made += part.Rate * math.min(stay, part.Hours)
+		end
+		return made / (stay + trip)
 	end
-	return value
+	local best = get_value(MAX_VISIT)
+	for _, part in parts do
+		if part.Hours < MAX_VISIT then
+			best = math.max(best, get_value(part.Hours))
+		end
+	end
+	return best
+end
+
+--- True when the goal's materials have to be farmed: its honey is half there, or will be there long before them
+function Plan.IsFarmingNeeded(offer: PlanOffer, honey: number, income: number, farm_hours: number): boolean
+	return honey >= offer.Honey * 0.5 or farm_hours > math.max(0, offer.Total - honey) / math.max(income, 1)
 end
 
 --what mobs drop often enough to matter, by the id of their setting

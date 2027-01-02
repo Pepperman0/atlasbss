@@ -13,7 +13,7 @@ usage() {
 ./dev.sh setup          Downloads the tools, only needed once
 ./dev.sh build          Builds dist/script.luau, the one to try in the game
 ./dev.sh check          Checks the formatting and types
-./dev.sh test [name]    Runs every test, or one: startup, menu, fixes, plan, rates, targets
+./dev.sh test [name]    Runs every test, or one: startup, menu, fixes, plan, rates, quests, targets
 ./dev.sh format         Fixes the formatting
 ./dev.sh all            Builds, checks and tests. Run this before a pull request.
 ./dev.sh release 0.30.0 Builds release/autopilot.luau as that version and tests it (only for the maintainer)
@@ -100,7 +100,7 @@ check() {
 
 run_tests() {
 	local tests=("$@") pids=() failed=0 i
-	[ ${#tests[@]} -gt 0 ] || tests=(startup menu fixes plan rates targets)
+	[ ${#tests[@]} -gt 0 ] || tests=(startup menu fixes plan rates quests targets)
 	for i in "${!tests[@]}"; do
 		[ -f "tests/${tests[$i]}.luau" ] || fail "There is no test called ${tests[$i]}"
 		lune run "tests/${tests[$i]}.luau" >"$TOOLS/test_$i.txt" 2>&1 &

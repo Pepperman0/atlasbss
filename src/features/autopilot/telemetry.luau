@@ -1,6 +1,7 @@
 -- Sends a data report to discord as a text file every two hours, made to be passed on. It only reads what stats.luau
 -- counted, nothing in here changes what autopilot does.
 
+const Types = require("@s/types")
 const State = require("@s/state")
 const Config = require("@s/core/config")
 const StateConfig = Config.State
@@ -385,7 +386,10 @@ const function add_open_quests(lines: { string })
 	)
 	for _, active in data.Quests.Active do
 		const info = Remotes.QuestData[active.Name]
-		if not info or info.Hidden then
+		const npc = if info and info.NPC then Remotes.NPCData[info.NPC :: Types.NpcName] else nil
+		--quests of an old event stay in the list, but can't be handed in anymore
+		const is_over = npc ~= nil and (npc.Expiration or math.huge) < workspace:GetServerTimeNow()
+		if not info or info.Hidden or is_over then
 			continue
 		end
 
@@ -506,7 +510,7 @@ end
 const function add_settings(lines: { string })
 	const parts: { string } = {}
 	for id, default in Config.Defaults do
-		if string.sub(id, 1, 9) ~= "autopilot" or id == "autopilot_main" then
+		if string.sub(id, 1, 10) ~= "autopilot_" or id == "autopilot_main" then
 			continue
 		end
 

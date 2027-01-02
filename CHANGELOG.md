@@ -6,6 +6,15 @@ Versions have three numbers, like `v0.29.1`:
 - **Middle:** something new, or it plays differently.
 - **Last:** only fixes.
 
+## v0.30.0
+
+- An account that grew fast farms its best field again. Autopilot judged fields by what they made with a much weaker hive, and went to worse ones for quests.
+- It counts the walk before leaving for a quest, and doesn't go for quests that can't be finished yet. It does more story quests and fewer of Polar Bear's small ones.
+- It farms for the next gear while the blender works on the current one.
+- Royal jelly for later doesn't use the honey for the current goal, and loading the script again doesn't buy another batch.
+- Reports show honey spent on treats, and don't count bought items as drops.
+- An error in one of the game's own dialogs doesn't show a red message anymore.
+
 ## v0.29.2
 
 - A new account without bees doesn't stand at the hive converting forever anymore. It uses the Basic Bee Jelly or egg it starts with once you press Start, and tells you if you haven't.

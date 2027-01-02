@@ -13,7 +13,7 @@ const SAVE_PATH = `atlas/_autopilot_rates_{Player.UserId}.json`
 const SAMPLE_INTERVAL = 10
 const SAVE_INTERVAL = 300
 --old results count less, so better gear and bees show up
-const MAX_HOURS = 24
+const MAX_HOURS = 4
 const MIN_HOURS = 0.5
 const RECENT_HOURS = 1
 --saved next to the fields, a rejoin would start from nothing otherwise
@@ -30,6 +30,9 @@ export type FieldRate = {
 	Hours: number,
 	Honey: number,
 	Items: { [string]: number },
+	--what the whole account made an hour back then, added up like the honey. A field that was last farmed by a much weaker
+	--hive would look bad next to the others without it, and stay unused. Nil in records of v0.29 and before.
+	Income: number?,
 }
 
 const fields: { [string]: FieldRate? } = {}
@@ -66,7 +69,22 @@ const function load()
 					items[item] = amount
 				end
 			end
-			fields[name] = { Hours = rate.Hours, Honey = rate.Honey, Items = items }
+			const record: FieldRate = {
+				Hours = rate.Hours,
+				Honey = rate.Honey,
+				Items = items,
+				Income = if type(rate.Income) == "number" then rate.Income else nil,
+			}
+			const is_field = string.sub(name, 1, 1) ~= "@" or string.sub(name, 1, 8) == "@Pollen "
+			if is_field and not record.Income and record.Hours > MIN_HOURS then
+				--nobody knows how strong the hive was, so new results should soon count more
+				const share = MIN_HOURS / record.Hours
+				record.Hours, record.Honey = MIN_HOURS, record.Honey * share
+				for item, amount in items do
+					items[item] = amount * share
+				end
+			end
+			fields[name] = record
 		end
 	end
 end
@@ -75,38 +93,6 @@ const function save()
 	pcall(function()
 		writefile(SAVE_PATH, HttpService:JSONEncode(fields))
 	end)
-end
-
---- Adds a sample of farming one field
-const function Add(field: string, hours: number, honey: number, items: { [string]: number })
-	const rate: FieldRate = fields[field] or { Hours = 0, Honey = 0, Items = {} }
-	fields[field] = rate
-
-	rate.Hours += hours
-	rate.Honey += honey
-	for name, amount in items do
-		rate.Items[name] = (rate.Items[name] or 0) + amount
-	end
-
-	if rate.Hours > MAX_HOURS then
-		rate.Hours /= 2
-		rate.Honey /= 2
-		for name, amount in rate.Items do
-			rate.Items[name] = amount / 2
-		end
-	end
-end
-
---- Honey per hour in a field, nil until it was farmed long enough to know
-const function GetHoney(field: string): number?
-	const rate = fields[field]
-	return if rate and rate.Hours >= MIN_HOURS then rate.Honey / rate.Hours else nil
-end
-
---- Items per hour in a field, nil until it was farmed long enough to know
-const function GetItem(field: string, item: string): number?
-	const rate = fields[field]
-	return if rate and rate.Hours >= MIN_HOURS then (rate.Items[item] or 0) / rate.Hours else nil
 end
 
 --- Honey per hour over the last hour, with everything included
@@ -124,6 +110,49 @@ const function GetIncome(): number?
 		return saved.Honey
 	end
 	return GetRecent()
+end
+
+--- Adds a sample of farming one field
+const function Add(field: string, hours: number, honey: number, items: { [string]: number })
+	const rate: FieldRate = fields[field] or { Hours = 0, Honey = 0, Items = {} }
+	fields[field] = rate
+
+	const income = GetIncome() or 0
+	if income > 0 then
+		--a record without it counts as made by today's hive
+		rate.Income = (rate.Income or income * rate.Hours) + income * hours
+	end
+	rate.Hours += hours
+	rate.Honey += honey
+	for name, amount in items do
+		rate.Items[name] = (rate.Items[name] or 0) + amount
+	end
+
+	if rate.Hours > MAX_HOURS then
+		rate.Hours /= 2
+		rate.Honey /= 2
+		rate.Income = if rate.Income then rate.Income / 2 else nil
+		for name, amount in rate.Items do
+			rate.Items[name] = amount / 2
+		end
+	end
+end
+
+--- Honey per hour that this account would make in a field now, nil until it was farmed long enough to know
+const function GetHoney(field: string): number?
+	const rate = fields[field]
+	if not rate or rate.Hours < MIN_HOURS then
+		return nil
+	end
+	const income, old = GetIncome() or 0, rate.Income or 0
+	const grown = if income > 0 and old > 0 then income / (old / rate.Hours) else 1
+	return rate.Honey / rate.Hours * grown
+end
+
+--- Items per hour in a field, nil until it was farmed long enough to know
+const function GetItem(field: string, item: string): number?
+	const rate = fields[field]
+	return if rate and rate.Hours >= MIN_HOURS then (rate.Items[item] or 0) / rate.Hours else nil
 end
 
 --pollen that quests counted in a field. It isn't the same as honey, bonuses and abilities only raise one of them.
@@ -232,7 +261,7 @@ const function check_purchases()
 		)}% more, got {math.round(real * 100)}%`
 	)
 	const share = math.clamp(real / (promised - 1), MIN_SHARE, MAX_SHARE)
-	const learned = fields[GAINS] or { Hours = 1, Honey = 1, Items = {} }
+	const learned: FieldRate = fields[GAINS] or { Hours = 1, Honey = 1, Items = {} }
 	fields[GAINS] = learned
 	for _, kind in kinds do
 		--one result can be luck, so it only moves halfway
@@ -315,6 +344,7 @@ const function Start()
 			end
 
 			const items, used = Stats.Compare(last_items, eggs)
+			Stats.TakeBought(items)
 			const farmed = if field == last_field then field else nil
 			if farmed then
 				Add(farmed, (now - last_time) / 3600, gained, items)

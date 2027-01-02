@@ -34,6 +34,7 @@ local function start()
 				return {}, {}
 			end,
 			Sample = function() end,
+			TakeBought = function() end,
 			Count = function() end,
 			Note = function(text)
 				table.insert(notes, text)
@@ -135,3 +136,15 @@ Rates.AddPurchase("Boots", 0.4)
 Rates.ForgetFields()
 play(2, 50e6)
 near("a color change isn't blamed on gear", Rates.Correct("Boots", 0.4), 0.4 * (1 - 0.25 / 3))
+
+--a field that was farmed by a much weaker hive
+files, now = {}, 0
+Rates, play, notes = start()
+play(3, 50e6)
+near("a field makes what was measured", Rates.GetHoney("Pine Tree Forest") / 50e6, 1)
+play(1.5, 500e6)
+assert(
+	Rates.GetHoney("Pine Tree Forest") > 400e6,
+	`a hive that grew is still judged by its old honey: {Rates.GetHoney("Pine Tree Forest")}`
+)
+print("ok   a hive that grew isn't judged by its old honey")

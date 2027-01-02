@@ -95,7 +95,12 @@ const MOON_USES = 40
 const MOON_SPARE = 1000
 
 local next_check = 0
+--os.time of the next batch, kept on disk so that loading the script again doesn't buy another one
+const FUTURE_PATH = `atlas/_autopilot_jelly_{Player.UserId}.txt`
 local next_future = 0
+pcall(function()
+	next_future = if isfile(FUTURE_PATH) then tonumber(readfile(FUTURE_PATH)) or 0 else 0
+end)
 
 const function can_afford(offer: Plan.PlanOffer): boolean
 	return Shop.GetHoney() >= offer.Honey and Plan.HasMaterials(offer)
@@ -173,7 +178,7 @@ const function buy_future_jelly(): boolean
 	const item = if Autopilot.IsSkipped(JELLY) then nil else Shop.Find(JELLY)
 	const data = Remotes.Cache()
 	const state = Autopilot.State
-	if not item or state.Rolling or state.Discovering or os.clock() < next_future then
+	if not item or state.Rolling or state.Discovering or os.time() < next_future then
 		return false
 	end
 
@@ -192,13 +197,16 @@ const function buy_future_jelly(): boolean
 		math.min(needed, FUTURE_JELLY, (Rates.GetIncome() or 0) * FUTURE_SHARE * FUTURE_INTERVAL / 3600 / price)
 	)
 	const cost = if amount >= FUTURE_MIN then Shop.GetCost(item, data, amount) else nil
-	if not cost or cost > Shop.GetHoney() then
+	--the goal stays affordable
+	const planned = if state.Goal then state.Goal.Total else 0
+	if not cost or cost > Shop.GetHoney() - planned then
 		return false
 	elseif Report.Dry("buy future jelly", "buy", amount, "royal jelly for later crafts") then
 		return false
 	end
 
-	next_future = os.clock() + FUTURE_INTERVAL
+	next_future = os.time() + FUTURE_INTERVAL
+	pcall(writefile, FUTURE_PATH, tostring(next_future))
 	if not Shop.Buy(item, amount) and not Context.Cancelled then
 		Autopilot.Fail(JELLY)
 	end
