@@ -107,6 +107,8 @@ export type DropdownValues = { read string } | { read [string]: unknown }
 
 export type DropdownOptions = {
 	read Multiple: boolean?,
+	--most choices at once, for Multiple
+	read Max: number?,
 	read Blacklist: boolean?,
 	read Clear: boolean?,
 	read Start: string?,

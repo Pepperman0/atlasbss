@@ -52,6 +52,7 @@ return UI.Tab("Autopilot", "rbxassetid://10723407389", {
 				["Pine Tree Forest"] = true,
 			}, {
 				Multiple = true,
+				Max = 5,
 				Width = 200,
 				ShowIf = { Id = "autopilot_target", Value = "Guiding Alt" },
 				Tooltip = "Where your main farms, up to five fields. A star lands in one of the five fields this account collected the least in, so it never farms in these. You can pick fields this account hasn't unlocked yet.",

@@ -84,7 +84,7 @@ const function switch(title: string, id: string, default: boolean?, options: Typ
 	}
 end
 
---- `options`: `Clear`, `Multiple`, `Blacklist` (store disabled as true),
+--- `options`: `Clear`, `Multiple`, `Max` (most choices at once), `Blacklist` (store disabled as true),
 --- `Start` (add a choice at the front), `Width` (pixels), `Full` (full folder width),
 --- `Field`, `Planter`, `Drives` (show icons), `ShowIf`, `Values` (refresh choices on open).
 const function dropdown(

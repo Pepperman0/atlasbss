@@ -1,5 +1,6 @@
 const Types = require("@s/types")
 const Config = require("@s/core/config")
+const State = require("@s/state")
 
 const Services = require("@s/services")
 const TweenService = Services.TweenService
@@ -189,6 +190,7 @@ return function(
 	const indent = settings.Indent == true
 	const multiple = settings.Multiple == true or settings.Blacklist == true
 	const blacklist = settings.Blacklist == true
+	const max = if multiple and not blacklist then settings.Max else nil
 	const clear = settings.Clear == true
 
 	const icons = if settings.Field
@@ -248,17 +250,22 @@ return function(
 		return current_value == value
 	end
 
+	const function count_selected(): number
+		local count = 0
+		for _, value in choices do
+			if is_selected(value) then
+				count += 1
+			end
+		end
+		return count
+	end
+
 	const function render()
 		if multiple then
-			local count = 0
-			for _, value in choices do
-				if is_selected(value) then
-					count += 1
-				end
-			end
+			const count = count_selected()
 
 			badge.Visible = true
-			badge_label.Text = `{count}/{#choices}`
+			badge_label.Text = `{count}/{max or #choices}`
 			button.Caption.Text = title
 
 			const width =
@@ -351,6 +358,14 @@ return function(
 		const selected = is_selected(value)
 
 		if multiple then
+			if max and not selected and count_selected() >= max then
+				const notify = State.Notify
+				if notify then
+					notify(title, `You can pick {max} at most. Take one out first.`, { Type = "warning" })
+				end
+				return
+			end
+
 			const next_value = if type(current_value) == "table" then table.clone(current_value) else {}
 			next_value[value] = if blacklist == selected then true else nil
 			set_value(next_value, true)

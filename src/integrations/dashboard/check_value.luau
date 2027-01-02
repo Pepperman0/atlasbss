@@ -15,12 +15,14 @@ const function check_dropdown(item: Types.SchemaDropdown, value: unknown): Types
 	end
 
 	const selected: { [string]: boolean? } = {}
+	local count = 0
 	for _, choice in choices do
 		if (value :: any)[choice] == true then
 			selected[choice] = true
+			count += 1
 		end
 	end
-	return selected
+	return if options.Multiple and options.Max and count > options.Max then nil else selected
 end
 
 const function check_slider(item: Types.SchemaSlider, value: unknown): number?

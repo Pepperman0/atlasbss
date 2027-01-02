@@ -56,6 +56,7 @@ jobs:
       - name: Start it in a fake game
         run: |
           lune run tests/startup.luau
+          lune run tests/menu.luau
           lune run tests/rates.luau
           lune run tests/plan.luau
           lune run tests/targets.luau
