@@ -2,6 +2,7 @@
 -- Plays whole accounts with the real autopilot code:  lune run tests/sim/run.luau "Tad Alt" [seeds] [days]
 -- Honey, drops and quests are averages per step, so it shows order, blockades and mistakes. It doesn't predict real days.
 local process = require("@lune/process")
+local serde = require("@lune/serde")
 local Numbers = require("./numbers")
 local NewWorld = require("./world")
 
@@ -501,6 +502,42 @@ if
 	)
 then
 	local seeds, limit = tonumber(process.args[2]) or 1, tonumber(process.args[3]) or 60
+	if process.args[4] == "json" then
+		--one line for one seed, tests/sim/batch.py runs many of them
+		local settings = { autopilot_target = name, autopilot_convert = true }
+		for i = 5, #process.args do
+			local key, value = string.match(process.args[i], "^([%w_]+)=(.*)$")
+			settings[key] = value
+		end
+		local ok, result = pcall(play, { Seed = seeds, Days = limit, Settings = settings })
+		if not ok then
+			print(serde.encode("json", { Target = name, Seed = seeds, Crash = tostring(result) }))
+			process.exit(0)
+		end
+		local rates = {}
+		for day, info in result.Rates do
+			rates[tostring(day)] = { info.Rate, info.Honey, info.Level, info.Mythics }
+		end
+		print(serde.encode("json", {
+			Target = name,
+			Seed = seeds,
+			Times = result.Times,
+			Problems = result.Problems,
+			Errors = result.Errors,
+			End = result.End,
+			Goals = result.Goals,
+			Fields = result.Fields,
+			Spent = result.Spent,
+			Count = result.Count,
+			Pause = result.LongestPause,
+			PausedAt = result.PausedAt,
+			Idle = result.Idle,
+			Rates = rates,
+			Goal = result.Goal,
+			Missing = result.Missing,
+		}))
+		process.exit(0)
+	end
 	for seed = 1, seeds do
 		local began = os.clock()
 		local result = play({
