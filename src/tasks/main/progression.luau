@@ -123,13 +123,11 @@ const function buy(offer: Plan.PlanOffer?): boolean
 	end
 
 	const done = if item then Shop.Buy(item) else Amulets.Use(offer.Name)
-	if not done and not Context.Cancelled then
-		Autopilot.Fail(offer.Name)
-	else
+	if done then
 		Health.Succeed(offer.Name)
-		if done then
-			Rates.AddPurchase(Model.GetGearKind(offer.Name), offer.Gain or 0)
-		end
+		Rates.AddPurchase(Model.GetGearKind(offer.Name), offer.Gain or 0)
+	elseif not Context.Cancelled then
+		Autopilot.Fail(offer.Name)
 	end
 	return true
 end
@@ -272,7 +270,8 @@ end
 const function buy_rolling_jelly(): boolean
 	const item = if Autopilot.IsSkipped(JELLY) then nil else Shop.Find(JELLY)
 	const data = Remotes.Cache()
-	if not item or (Limits.GetEggs(data).RoyalJelly or 0) >= ROLL_BATCH then
+	--the jelly for gear isn't rolled
+	if not item or (Limits.GetEggs(data).RoyalJelly or 0) - Autopilot.State.Jelly >= ROLL_BATCH then
 		return false
 	end
 
@@ -337,7 +336,7 @@ end
 --- Tickets that are still needed for the diamond eggs in the mask
 const function get_reserved_tickets(data: Types.ClientStatCache): number
 	const mask, egg = Shop.Find(DIAMOND_MASK), Shop.Find(DIAMOND_EGG)
-	if not mask or not egg or Shop.Owns(mask, data) then
+	if not mask or not egg or Shop.Owns(mask, data) or not Limits.CanUse(DIAMOND_EGG) then
 		return 0
 	end
 

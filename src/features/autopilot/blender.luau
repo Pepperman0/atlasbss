@@ -140,11 +140,11 @@ const function Request(name: string, amount: number)
 end
 
 const function is_ticket_craft(name: string): boolean
-	return TICKET_CRAFTS[name] == true and not is_refused(name)
+	return TICKET_CRAFTS[name] == true and Limits.CanUse(name) and not is_refused(name)
 end
 
 const function is_slow_craft(name: string): boolean
-	return not TICKET_CRAFTS[name] and not is_refused(name)
+	return not TICKET_CRAFTS[name] and Limits.CanUse(name) and not is_refused(name)
 end
 
 --- `tickets` is how many can be spent on finishing crafts

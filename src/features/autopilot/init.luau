@@ -383,7 +383,8 @@ const function get_offer(name: string, recipes: { [string]: Plan.PlanRecipe? }):
 end
 
 const function is_skipped(name: string): boolean
-	return Health.IsDisabled(name) or os.clock() < (skipped[name] or 0)
+	--an item that has to stay counts as not owned, so without this it would be bought again and again
+	return Health.IsDisabled(name) or not Limits.CanUse(name) or os.clock() < (skipped[name] or 0)
 end
 
 const function Skip(name: string, seconds: number)
@@ -749,7 +750,8 @@ const function find_amulets(state: HiveState, offers: { Plan.PlanOffer }): Plan.
 	end
 	Plan.SetTreatTypes(treats)
 	const found, jelly = Plan.GetDiscovery(known, count, types, Remotes.GetBeeRarities())
-	if #found == 0 then
+	--without jelly to roll it would be a goal that never moves
+	if #found == 0 or not Limits.CanUse(JELLY) then
 		return nil
 	end
 
@@ -1674,6 +1676,10 @@ const function update_printer(bees: number, slots: number)
 			Config.Set("printer_eggs", { [PRINTER_EGG] = true })
 		end
 		Config.Set("printer", on)
+	elseif Autopilot.Managed.printer then
+		--only turns off what it turned on itself, after that it's up to the player
+		Autopilot.Managed.printer, Autopilot.Managed.printer_eggs = nil, nil
+		Config.Set("printer", false)
 	end
 end
 
@@ -1683,6 +1689,12 @@ const CONVERTER_TICKETS = 50
 
 const function update_converters(data: Types.ClientStatCache)
 	if not StateConfig.autopilot_converters then
+		if Autopilot.Managed.convert_allowed_instants then
+			Autopilot.Managed.convert_allowed_instants = nil
+			const left = table.clone(StateConfig.convert_allowed_instants or {})
+			left[CONVERTERS] = nil
+			Config.Set("convert_allowed_instants", left)
+		end
 		return
 	end
 

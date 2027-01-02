@@ -65,7 +65,7 @@ const function post(embeds: { WebhookEmbed }?, file: WebhookFile?, content: stri
 		Body = body,
 	}, "Failed to send webhook:")
 	--some executors leave out the empty body that discord answers with
-	return code ~= nil
+	return code == 200 or code == 204
 end
 
 const function Post(embeds: { WebhookEmbed }?, image: string?, content: string?): boolean

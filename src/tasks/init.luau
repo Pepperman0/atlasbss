@@ -23,6 +23,7 @@ const TASK_ERROR_WINDOW = 600
 const ALWAYS_RUN: { [string]: boolean? } = { menus = true, quests = true, set_field = true, claim_hive = true }
 const task_errors: { [string]: { Count: number, Since: number }? } = {}
 
+--- Successes in between don't reset it, a task that only waits for its next check also succeeds
 const function stop_broken_task(name: Types.TaskName)
 	if not StateConfig.autopilot or ALWAYS_RUN[name] then
 		return
@@ -39,7 +40,7 @@ const function stop_broken_task(name: Types.TaskName)
 		EnabledTasks[name] = nil
 		pcall(function()
 			const notify = assert(State.Notify)
-			notify("Autopilot", `{name} broke {MAX_TASK_ERRORS} times in a row, so it's off until the next start`, {
+			notify("Autopilot", `{name} broke {MAX_TASK_ERRORS} times in 10 min, so it's off until the next start`, {
 				Type = "error",
 				Persistent = true,
 			})
