@@ -52,7 +52,7 @@ TeleportService = (c"TeleportService"),
 	ExperienceService = (c"ExperienceService"),
 }
 end a.a=function()local c=a.cache.a if not c then c={c=b()}a.cache.a=c end return c.c end end do local function b()
-return "Atlas Autopilot #25"
+return "Atlas Autopilot #26"
 end a.b=function()local c=a.cache.b if not c then c={c=b()}a.cache.b=c end return c.c end end do local function b()
 
 const c = a.b()
@@ -39052,16 +39052,108 @@ return {
 		[714] = "BlueCannon",
 	},
 }
-end a.ab=function()local ab=a.cache.ab if not ab then ab={c=aa()}a.cache.ab=ab end return ab.c end end do local function aa()a.d()
+end a.ab=function()local ab=a.cache.ab if not ab then ab={c=aa()}a.cache.ab=ab end return ab.c end end do local function aa()
+return {
+	[334] = {
+		[166] = "Jump1",
+	},
+	[344] = {
+		[174] = "Jump1",
+	},
+	[1213] = {
+		[152] = "Jump1",
+	},
+	[1224] = {
+		[152] = "Jump1",
+		[157] = "Jump1",
+	},
+	[1235] = {
+		[152] = "Jump1",
+		[157] = "Jump1",
+		[162] = "Jump1",
+	},
+	[1246] = {
+		[157] = "Jump1",
+		[162] = "Jump1",
+		[2903] = "Jump1",
+	},
+	[1257] = {
+		[162] = "Jump1",
+		[2902] = "Jump1",
+		[2903] = "Jump1",
+	},
+	[1268] = {
+		[2902] = "Jump1",
+		[2903] = "Jump1",
+	},
+	[1279] = {
+		[2902] = "Jump1",
+	},
+	[1290] = {
+		[2414] = "Jump1",
+		[2423] = "Jump1",
+		[2432] = "Jump1",
+	},
+	[1301] = {
+		[2423] = "Jump1",
+		[2432] = "Jump1",
+		[2441] = "Jump1",
+	},
+	[2200] = {
+		[2367] = "Jump1",
+		[2368] = "Jump1",
+	},
+	[2201] = {
+		[2368] = "Jump1",
+		[2369] = "Jump1",
+	},
+	[2381] = {
+		[642] = "Jump1",
+		[643] = "Jump1",
+	},
+	[2383] = {
+		[644] = "Jump1",
+		[645] = "Jump1",
+	},
+	[2628] = {
+		[3242] = "Jump1",
+	},
+	[2629] = {
+		[3244] = "Jump1",
+	},
+	[2630] = {
+		[3244] = "Jump1",
+		[3246] = "Jump1",
+	},
+	[2631] = {
+		[3246] = "Jump1",
+		[3248] = "Jump1",
+	},
+	[2632] = {
+		[3248] = "Jump1",
+		[3250] = "Jump1",
+	},
+	[2633] = {
+		[3250] = "Jump1",
+	},
+	[2737] = {
+		[2792] = "Jump1",
+	},
+	[2792] = {
+		[2743] = "Jump",
+	},
+}
+end a.ac=function()local ab=a.cache.ac if not ab then ab={c=aa()}a.cache.ac=ab end return ab.c end end do local function aa()a.d()
 
 const ac = a.f()
 
 const ad= a._()
 const ae = (a.aa() )
 const af = (a.ab() )
+const ag = (a.ac() )
 
-const ag = "Red Cannon"
-const ah= {
+const ah = "Red Cannon"
+const ai= {
 	BluePortal = "Blue Portal",
 	RedPortal = "Red Portal",
 	BlueCannon = "Blue Cannon",
@@ -39069,67 +39161,51 @@ const ah= {
 	Slingshot = "Slingshot",
 }
 
-const ai= { ["Coconut Gate"] = true }
+const aj= { ["Coconut Gate"] = true }
 
-const aj = 5
+const ak = 5
 
-const ak = Vector3.new(1, 4, 1)
+const al = Vector3.new(1, 4, 1)
 
-const al= {}
-
-const function am(an)
-if not an then
-		return true
-	end
-	const ao, ap = pcall(function()
-const ao = al[an] or (require(an ) )
-al[an] = ao
-		return ac.StatTools.CheckReqs(ac.Cache(), ao)
-	end)
-	return not ao or ap ~= false
-end
+const am= {}
 
 const function an(ao)
-const ap = workspace.Toys:FindFirstChild(ao)
-	return am(if ap then ap:FindFirstChild"Requirements"else nil)
+if not ao then
+		return true
+	end
+	const ap, aq = pcall(function()
+const ap = am[ao] or (require(ao ) )
+am[ao] = ap
+		return ac.StatTools.CheckReqs(ac.Cache(), ap)
+	end)
+	return not ap or aq ~= false
 end
 
-const function ao(ap, aq, ar)
-const as = aq - ap
-	local at, au = 0, 1
-	for av, aw in { "X", "Y", "Z" } do
-		const ax, ay= (ap )[aw], (as )[aw]
-		const az= (ar )[aw]
-		if math.abs(ay) < 1e-6 then
-			if math.abs(ax) > az then
+const function ao(ap)
+const aq = workspace.Toys:FindFirstChild(ap)
+	return an(if aq then aq:FindFirstChild"Requirements"else nil)
+end
+
+const function ap(aq, ar, as)
+const at = ar - aq
+	local au, av = 0, 1
+	for aw, ax in { "X", "Y", "Z" } do
+		const ay, az= (aq )[ax], (at )[ax]
+		const aA= (as )[ax]
+		if math.abs(az) < 1e-6 then
+			if math.abs(ay) > aA then
 				return false
 			end
 		else
-			const aA, aB = (-az - ax) / ay, (az - ax) / ay
-			at = math.max(at, math.min(aA, aB))
-			au = math.min(au, math.max(aA, aB))
-			if at > au then
+			const aB, aC = (-aA - ay) / az, (aA - ay) / az
+			au = math.max(au, math.min(aB, aC))
+			av = math.min(av, math.max(aB, aC))
+			if au > av then
 				return false
 			end
 		end
 	end
 	return true
-end
-
-const function ap()
-const aq= {}
-	for ar, as in ae do
-		const at = ad[ar]
-		local au = 0
-		for av in as do
-			const aw = ad[av]
-			if at and aw then
-				au = math.max(au, (aw - at).Magnitude)
-			end
-		end
-		aq[ar] = au
-	end
-	return aq
 end
 
 local aq
@@ -39138,43 +39214,53 @@ const function ar()
 if aq then
 		return aq
 	end
-	const as= {}
-	const at = ap()
-	const au = workspace:FindFirstChild"Gates"
-for av, aw in if au then au:GetChildren() else {} do
-		const ax, ay = aw:FindFirstChild"Door", aw:FindFirstChild"Requirements"
-if ai[aw.Name] or not ay or not ax or not ax:IsA"BasePart"then
+
+const as= {}
+	for at, au in { ae, ag } do
+		for av, aw in au do
+			const ax = af[av]
+			for ay in aw do
+
+if not (ax and ax[ay]) and ad[av] and ad[ay] then
+					table.insert(as, { From = av, To = ay })
+				end
+			end
+		end
+	end
+
+const at= {}
+	for au, av in as do
+		const aw = (ad[av.To] - ad[av.From]).Magnitude
+		at[av.From] = math.max(at[av.From] or 0, aw)
+	end
+
+const au= {}
+	const av = workspace:FindFirstChild"Gates"
+for aw, ax in if av then av:GetChildren() else {} do
+		const ay, az = ax:FindFirstChild"Door", ax:FindFirstChild"Requirements"
+if aj[ax.Name] or not az or not ay or not ay:IsA"BasePart"then
 			continue
 		end
 
-const az = ax.Size * 0.5 + ak
-		const aA = az.Magnitude
-		const aB, aC = ax.CFrame, ax.Position
-		const aD= {}
-		for aE, aF in ae do
-			const aG = ad[aE]
-			if not aG or (aG - aC).Magnitude > aA + at[aE] then
+const aA = ay.Size * 0.5 + al
+		const aB = aA.Magnitude
+		const aC, aD = ay.CFrame, ay.Position
+		const aE= {}
+		for aF, aG in as do
+			const aH = ad[aG.From]
+			if (aH - aD).Magnitude > aB + at[aG.From] then
 				continue
 			end
-			const aH = aB:PointToObjectSpace(aG)
-			const aI = af[aE]
-			for aJ in aF do
-
-if aI and aI[aJ] then
-					continue
-				end
-				const aK = ad[aJ]
-				if aK and ao(aH, aB:PointToObjectSpace(aK), az) then
-					table.insert(aD, { From = aE, To = aJ })
-				end
+			if ap(aC:PointToObjectSpace(aH), aC:PointToObjectSpace(ad[aG.To]), aA) then
+				table.insert(aE, aG)
 			end
 		end
-		if #aD > 0 then
-			table.insert(as, { Requirements = ay, Links = aD })
+		if #aE > 0 then
+			table.insert(au, { Requirements = az, Links = aE })
 		end
 	end
-	aq = as
-	return as
+	aq = au
+	return au
 end
 
 local as = -math.huge
@@ -39182,7 +39268,7 @@ local at= {}
 
 return function()
 const au = os.clock()
-	if au - as < aj then
+	if au - as < ak then
 		return at
 	end
 	as = au
@@ -39191,9 +39277,9 @@ const av= {}
 	const aw= {}
 	for ax, ay in af do
 		for az, aA in ay do
-			const aB = ah[aA or ""] or ag
+			const aB = ai[aA or ""] or ah
 			if aw[aB] == nil then
-				aw[aB] = an(aB)
+				aw[aB] = ao(aB)
 			end
 			if not aw[aB] then
 				table.insert(av, { From = ax, To = az })
@@ -39201,17 +39287,17 @@ const av= {}
 		end
 	end
 	for ax, ay in ar() do
-		if not am(ay.Requirements) then
+		if not an(ay.Requirements) then
 			table.move(ay.Links, 1, #ay.Links, #av + 1, av)
 		end
 	end
 	at = av
 	return av
 end
-end a.ac=function()local ab=a.cache.ac if not ab then ab={c=aa()}a.cache.ac=ab end return ab.c end end do local function aa()
+end a.ad=function()local ab=a.cache.ad if not ab then ab={c=aa()}a.cache.ad=ab end return ab.c end end do local function aa()
 const ab = a.h()
 const ac = a.k()
-const ad = a.ac()
+const ad = a.ad()
 
 local ae = ac.State.hide_decorations == true
 ac.Subscribe("hide_decorations", function(af)
@@ -39292,7 +39378,7 @@ const ao = if next(ak) then ak else nil
 	const ap = if next(al) then al else nil
 	return if ao or ap then { Edges = ao, Nodes = ap } else nil
 end
-end a.ad=function()local ab=a.cache.ad if not ab then ab={c=aa()}a.cache.ad=ab end return ab.c end end do local function aa()
+end a.ae=function()local ab=a.cache.ae if not ab then ab={c=aa()}a.cache.ae=ab end return ab.c end end do local function aa()
 const ab = a.h()
 const ac = a.a()
 .LocalPlayer
@@ -39326,11 +39412,11 @@ ad("Toys", nil, ac, ai)
 	task.wait(if af == "Red Cannon" then 0.1 else 1)
 	return true
 end
-end a.ae=function()local ab=a.cache.ae if not ab then ab={c=aa()}a.cache.ae=ab end return ab.c end end do local function aa()
+end a.af=function()local ab=a.cache.af if not ab then ab={c=aa()}a.cache.af=ab end return ab.c end end do local function aa()
 const ab = a.h()
 const ac = a.a()
 .WaitWhile
-const ad = a.ae()
+const ad = a.af()
 
 const ae = a.p()const af = ae.HorizontalDistanceSquared
 const ag = ae.Stopped
@@ -39373,7 +39459,7 @@ an.Jump = true
 
 return ai(am, an) and ao.Position.Y >= aj.Y - 6
 end
-end a.af=function()local ab=a.cache.af if not ab then ab={c=aa()}a.cache.af=ab end return ab.c end end do local function aa()
+end a.ag=function()local ab=a.cache.ag if not ab then ab={c=aa()}a.cache.ag=ab end return ab.c end end do local function aa()
 const ab = a.h()
 
 const ac = a.p()
@@ -39403,7 +39489,7 @@ if am and not ae(ak, al, ai, 2) then
 
 return ae(ak, al, aj, 2)
 end
-end a.ag=function()local ab=a.cache.ag if not ab then ab={c=aa()}a.cache.ag=ab end return ab.c end end do local function aa()a.d()
+end a.ah=function()local ab=a.cache.ah if not ab then ab={c=aa()}a.cache.ah=ab end return ab.c end end do local function aa()a.d()
 
 const ac = a.h()
 const ad = a.f()
@@ -39935,10 +40021,10 @@ return {
 	Glide = aK,
 	GlideOnly = aL,
 }
-end a.ah=function()local ab=a.cache.ah if not ab then ab={c=aa()}a.cache.ah=ab end return ab.c end end do local function aa()
+end a.ai=function()local ab=a.cache.ai if not ab then ab={c=aa()}a.cache.ai=ab end return ab.c end end do local function aa()
 const ab = a.h()
 const ac = a.p().WalkTo
-const ad = a.ah().GlideOnly
+const ad = a.ai().GlideOnly
 
 const ae = Vector3.new(-340, 132, -378)
 
@@ -39950,7 +40036,7 @@ return ac(ab.Humanoid, ab.Root, ae, 5) and ad(af)
 	end,
 	Diamond3 = ad,
 }
-end a.ai=function()local ab=a.cache.ai if not ab then ab={c=aa()}a.cache.ai=ab end return ab.c end end do local function aa()
+end a.aj=function()local ab=a.cache.aj if not ab then ab={c=aa()}a.cache.aj=ab end return ab.c end end do local function aa()
 const ab = a.h()
 const ac = a.a()
 .RunService.PreRender
@@ -40028,7 +40114,7 @@ return {
 	TunnelBearDrop = al,
 	Night = am,
 }
-end a.aj=function()local ab=a.cache.aj if not ab then ab={c=aa()}a.cache.aj=ab end return ab.c end end do local function aa()
+end a.ak=function()local ab=a.cache.ak if not ab then ab={c=aa()}a.cache.ak=ab end return ab.c end end do local function aa()
 const ab = a.h()
 
 const ac = a.a()
@@ -40091,19 +40177,19 @@ return {
 	MultiJump = ak,
 	CoconutJump = al,
 }
-end a.ak=function()local ab=a.cache.ak if not ab then ab={c=aa()}a.cache.ak=ab end return ab.c end end do local function aa()
-const ab = a.af()
-const ac = a.ae()
+end a.al=function()local ab=a.cache.al if not ab then ab={c=aa()}a.cache.al=ab end return ab.c end end do local function aa()
+const ab = a.ag()
+const ac = a.af()
 
 const ad= {
-	KingBeetle = a.ag(),
-	Glide = a.ah().Glide,
+	KingBeetle = a.ah(),
+	Glide = a.ai().Glide,
 }
 
 const ae = {
-a.ai(),
 a.aj(),
 a.ak(),
+a.al(),
 }
 
 for af, ag in ae do
@@ -40162,7 +40248,7 @@ const al = af[ah]
 
 return nil
 end
-end a.al=function()local ab=a.cache.al if not ab then ab={c=aa()}a.cache.al=ab end return ab.c end end do local function aa()a.d()
+end a.am=function()local ab=a.cache.am if not ab then ab={c=aa()}a.cache.am=ab end return ab.c end end do local function aa()a.d()
 
 const function ac(ad)
 
@@ -40263,9 +40349,9 @@ const al = ai or math.huge
 		return (ad(ag, ah, nil, al * al, aj, ak))
 	end
 end
-end a.am=function()local ab=a.cache.am if not ab then ab={c=aa()}a.cache.am=ab end return ab.c end end do local function aa()a.d()
+end a.an=function()local ab=a.cache.an if not ab then ab={c=aa()}a.cache.an=ab end return ab.c end end do local function aa()a.d()
 
-const ac = a.am()
+const ac = a.an()
 
 const ad= a._()
 local ae
@@ -40342,7 +40428,7 @@ return {
 	Find = aj,
 	HasObstacle = ak,
 }
-end a.an=function()local ab=a.cache.an if not ab then ab={c=aa()}a.cache.an=ab end return ab.c end end do local function aa()
+end a.ao=function()local ab=a.cache.ao if not ab then ab={c=aa()}a.cache.ao=ab end return ab.c end end do local function aa()
 return {
 	Requires35Bees = {
 		{
@@ -40401,103 +40487,12 @@ return {
 		},
 	},
 }
-end a.ao=function()local ab=a.cache.ao if not ab then ab={c=aa()}a.cache.ao=ab end return ab.c end end do local function aa()
+end a.ap=function()local ab=a.cache.ap if not ab then ab={c=aa()}a.cache.ap=ab end return ab.c end end do local function aa()
 return {
 	RequiresDecorationsDestroyed = {
 		3263,
 		3264,
 		3265,
-	},
-}
-end a.ap=function()local ab=a.cache.ap if not ab then ab={c=aa()}a.cache.ap=ab end return ab.c end end do local function aa()
-return {
-	[334] = {
-		[166] = "Jump1",
-	},
-	[344] = {
-		[174] = "Jump1",
-	},
-	[1213] = {
-		[152] = "Jump1",
-	},
-	[1224] = {
-		[152] = "Jump1",
-		[157] = "Jump1",
-	},
-	[1235] = {
-		[152] = "Jump1",
-		[157] = "Jump1",
-		[162] = "Jump1",
-	},
-	[1246] = {
-		[157] = "Jump1",
-		[162] = "Jump1",
-		[2903] = "Jump1",
-	},
-	[1257] = {
-		[162] = "Jump1",
-		[2902] = "Jump1",
-		[2903] = "Jump1",
-	},
-	[1268] = {
-		[2902] = "Jump1",
-		[2903] = "Jump1",
-	},
-	[1279] = {
-		[2902] = "Jump1",
-	},
-	[1290] = {
-		[2414] = "Jump1",
-		[2423] = "Jump1",
-		[2432] = "Jump1",
-	},
-	[1301] = {
-		[2423] = "Jump1",
-		[2432] = "Jump1",
-		[2441] = "Jump1",
-	},
-	[2200] = {
-		[2367] = "Jump1",
-		[2368] = "Jump1",
-	},
-	[2201] = {
-		[2368] = "Jump1",
-		[2369] = "Jump1",
-	},
-	[2381] = {
-		[642] = "Jump1",
-		[643] = "Jump1",
-	},
-	[2383] = {
-		[644] = "Jump1",
-		[645] = "Jump1",
-	},
-	[2628] = {
-		[3242] = "Jump1",
-	},
-	[2629] = {
-		[3244] = "Jump1",
-	},
-	[2630] = {
-		[3244] = "Jump1",
-		[3246] = "Jump1",
-	},
-	[2631] = {
-		[3246] = "Jump1",
-		[3248] = "Jump1",
-	},
-	[2632] = {
-		[3248] = "Jump1",
-		[3250] = "Jump1",
-	},
-	[2633] = {
-		[3250] = "Jump1",
-	},
-	[2737] = {
-		[2792] = "Jump1",
-	},
-	[2792] = {
-		[2743] = "Jump",
 	},
 }
 end a.aq=function()local ab=a.cache.aq if not ab then ab={c=aa()}a.cache.aq=ab end return ab.c end end do local function aa()a.d()
@@ -40506,11 +40501,11 @@ const ac = a.h()
 const ad = a.k().State
 
 const ae = a.Z()
-const af = a.ad()
-const ag = a.al()
-const ah = a.ah().GetRoute
+const af = a.ae()
+const ag = a.am()
+const ah = a.ai().GetRoute
 
-const ai = a.an()
+const ai = a.ao()
 const aj = ai.Find
 const ak = ai.HasObstacle
 
@@ -40527,10 +40522,10 @@ const at = ar.LocalPlayer
 
 const au= a._()
 const av = (a.aa() )
-const aw = (a.ao() )
-const ax = (a.ap() )
+const aw = (a.ap() )
+const ax = (a.aq() )
 const ay = (a.ab() )
-const az = (a.aq() )
+const az = (a.ac() )
 
 local aA = false
 local aB = false
@@ -40723,6 +40718,7 @@ end
 
 return {
 	GetPath = aD,
+	IsLocked = aE,
 	Pathfind = aF,
 }
 end a.ar=function()local ab=a.cache.ar if not ab then ab={c=aa()}a.cache.ar=ab end return ab.c end end do local function aa()a.d()
@@ -65499,7 +65495,7 @@ const ae = a.h()
 const af = a.f()
 const ag = a.au().Move
 const ah = a._()
-const ai = a.ae()
+const ai = a.af()
 const aj = a.cU()
 const ak = a.a()
 .RunService.Heartbeat
@@ -71519,103 +71515,128 @@ const ak = a.f()
 const al = ak.SecureCall
 
 const am = a.au().Move
-const an = a.ar().GetPath
-const ao = a.an()
+const an = a.ar()
+const ao, ap = an.GetPath, an.IsLocked
+const aq = a.ao()
 .Find
-const ap = a._()
+const ar = a._()
 
-const aq = 40
-const ar = 300
-const as= {}
+const as = 40
+const at = 300
+const au= {}
 
-const function at(au)	const av = ad.Root.Position
-	if (av - au).Magnitude <= aq then
-		return true
-	end
-local
-aw, ax =ao(av, au, ap)
-	const ay = if ax then ap[ax] else nil
-
-if not ay or (ay - au).Magnitude > aq then
-		return false
-	end
-
-const aA = an(av, ay, ag.cannon, ag.jump_shortcuts)
-	return aA ~= nil and am(ay, "Hidden Sticker", aA)
-end
-
-const function au()
-const av = ad.Root.Position
-	local aw = math.huge
-	local ax
-
-for ay, aA in ak.HiddenStickers do
-		const aB = aA.Part
-		const aC = (aB.Position - av).Magnitude
-
-if
-			aC < aw
-			and aB:IsDescendantOf(workspace)
-			and aB.ClickDetector.MaxActivationDistance > 0
-			and os.clock() >= (as[aA.ID] or 0)
-		then
-			ax = aA
-			aw = aC
-		end
-	end
-
-return ax
-end
-
-const function av(aw)
-return aw:IsDescendantOf(workspace)
-		and (ad.Root.Position - aw.Position).Magnitude <= aw.ClickDetector.MaxActivationDistance
+const function av(aw)local ax, ay =aq(ad.Root.Position, aw, ar)
+	const aA = if ay then ar[ay] else nil
+	return if aA and (aA - aw).Magnitude <= as then aA else nil
 end
 
 const function aw(ax)
-if not at(ax.Position) or not av(ax) then
+const ay = ad.Root.Position
+	if (ay - ax).Magnitude <= as then
+		return true
+	end
+
+const aA = av(ax)
+	if not aA then
 		return false
 	end
 
-for ay, aA in getconnections(ax.ClickDetector.MouseClick) do
-		const aB = aA.Function
-		if aB then
-			al(aB, ai, ah.LocalPlayer)
+const aB = ao(ay, aA, ag.cannon, ag.jump_shortcuts)
+	return aB ~= nil and am(aA, "Hidden Sticker", aB)
+end
+
+const function ax(ay)
+const aA = ad.Root.Position
+	if (aA - ay).Magnitude <= as then
+		return false
+	end
+
+const aB = av(ay)
+	return aB ~= nil and ap(aA, aB)
+end
+
+const function ay()
+const aA = ad.Root.Position
+	local aB = math.huge
+	local aC
+
+for aD, aE in ak.HiddenStickers do
+		const aF = aE.Part
+		const aG = (aF.Position - aA).Magnitude
+
+if
+			aG < aB
+			and aF:IsDescendantOf(workspace)
+			and aF.ClickDetector.MaxActivationDistance > 0
+			and os.clock() >= (au[aE.ID] or 0)
+		then
+			aC = aE
+			aB = aG
+		end
+	end
+
+return aC
+end
+
+const function aA()
+local aB = ay()
+	while aB and ax(aB.Part.Position) do
+
+au[aB.ID] = os.clock() + at
+		aB = ay()
+	end
+	return aB
+end
+
+const function aB(aC)
+return aC:IsDescendantOf(workspace)
+		and (ad.Root.Position - aC.Position).Magnitude <= aC.ClickDetector.MaxActivationDistance
+end
+
+const function aC(aD)
+if not aw(aD.Position) or not aB(aD) then
+		return false
+	end
+
+for aE, aF in getconnections(aD.ClickDetector.MouseClick) do
+		const aG = aF.Function
+		if aG then
+			al(aG, ai, ah.LocalPlayer)
 		end
 	end
 
 return aj(function()
-		return not ae.Cancelled and ax.Parent ~= nil
+		return not ae.Cancelled and aD.Parent ~= nil
 	end, 4) and not ae.Cancelled
 end
 
-ac.Add("hidden_stickers", function(ax)
-	const ay = au()
-	if not ay then
+ac.Add("hidden_stickers", function(aD)
+	const aE = aA()
+	if not aE then
 		return true
 	end
 
-const aA = ad.Console
-aA.Status(nil, `Collecting hidden sticker: {ay.Type}`)
+const aF = ad.Console
+aF.Status(nil, `Collecting hidden sticker: {aE.Type}`)
 
-if aw(ay.Part) then
-		as[ay.ID] = nil
-		aA.Log("Collected hidden sticker:", ay.Type)
-	elseif not ax.Cancelled then
-		as[ay.ID] = os.clock() + ar
-		aA.Warn("Failed to collect hidden sticker:", ay.Type)
+if aC(aE.Part) then
+		au[aE.ID] = nil
+		aF.Log("Collected hidden sticker:", aE.Type)
+	elseif not aD.Cancelled then
+		au[aE.ID] = os.clock() + at
+		aF.Warn("Failed to collect hidden sticker:", aE.Type)
 	end
 
 return false
 end, { "Passive" })
 
-const function ax()
-	table.clear(as)
+const function aD()
+	table.clear(au)
 	ac.Cancel("hidden_stickers", ag.hidden_stickers, ad.Task1, "Cancelled", true)
 end
 
-ax()
-af.OnChange("hidden_stickers", ax)
+aD()
+af.OnChange("hidden_stickers", aD)
 return nil
 end a.d0=function()local ab=a.cache.d0 if not ab then ab={c=aa()}a.cache.d0=ab end return ab.c end end do local function aa()a.d()
 
@@ -72025,7 +72046,7 @@ return nil
 end a.d2=function()local ab=a.cache.d2 if not ab then ab={c=aa()}a.cache.d2=ab end return ab.c end end do local function aa()
 const ab = a.h()
 const ac = a.I().Items.Snowball
-const ad = a.an()
+const ad = a.ao()
 .HasObstacle
 const ae = a.a()
 .RunService.PreRender
