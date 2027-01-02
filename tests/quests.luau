@@ -219,7 +219,8 @@ local function play(options)
 		end
 		known[field].Income = INCOME * (if options.Grown == "Again" then 0.1 else 1) * known[field].Hours
 	end
-	local recent, income = {}, INCOME
+	--how strong the hive is doesn't change in here
+	local income = INCOME
 	local most_hours = if options.New then MAX_HOURS else 24
 	for _, rate in known do
 		while rate.Hours > most_hours do
@@ -304,18 +305,6 @@ local function play(options)
 			rate.Hours /= 2
 			rate.Honey /= 2
 			rate.Income /= 2
-		end
-		--the last hour, like in the real one
-		table.insert(recent, { Time = time, Honey = honey / scale })
-		while recent[1].Time < time - 1 do
-			table.remove(recent, 1)
-		end
-		if time >= 0.5 then
-			local sum = 0
-			for _, sample in recent do
-				sum += sample.Honey
-			end
-			income = sum / math.min(time + STEP, 1)
 		end
 		result.Berries += (BLUEBERRIES[current] or 20) * STEP
 		result.Away += if current == "Pine Tree Forest" then 0 else STEP

@@ -10,13 +10,14 @@ local now = 0
 local source = fs.readFile("src/features/autopilot/rates.luau")
 
 --- One session. `play` farms for some hours with this much honey per hour.
+local state = { Active = true, Task1 = { Name = "set_field" }, FarmingFieldName = "Pine Tree Forest" }
 local function start()
 	local honey = { Value = 0 }
 	local per_hour = 0
 	local notes = {}
 	local loop: thread
 	local stubs = {
-		["@s/state"] = { Active = true, Task1 = { Name = "set_field" }, FarmingFieldName = "Pine Tree Forest" },
+		["@s/state"] = state,
 		["@s/core/tasks"] = {
 			Add = function(_, fn)
 				loop = coroutine.create(fn)
@@ -140,11 +141,23 @@ near("a color change isn't blamed on gear", Rates.Correct("Boots", 0.4), 0.4 * (
 --a field that was farmed by a much weaker hive
 files, now = {}, 0
 Rates, play, notes = start()
+Rates.SetStrength(1)
 play(3, 50e6)
 near("a field makes what was measured", Rates.GetHoney("Pine Tree Forest") / 50e6, 1)
+Rates.SetStrength(10)
 play(1.5, 500e6)
 assert(
 	Rates.GetHoney("Pine Tree Forest") > 400e6,
 	`a hive that grew is still judged by its old honey: {Rates.GetHoney("Pine Tree Forest")}`
 )
 print("ok   a hive that grew isn't judged by its old honey")
+
+--Farming one field for hours makes the whole income. What one field makes next to another must not depend on that.
+files, now = {}, 0
+Rates, play, notes = start()
+Rates.SetStrength(1)
+play(3, 1000e6)
+state.FarmingFieldName = "Sunflower Field"
+play(3, 150e6)
+near("a weak field stays a weak one", Rates.GetHoney("Sunflower Field") / Rates.GetHoney("Pine Tree Forest"), 0.15)
+state.FarmingFieldName = "Pine Tree Forest"

@@ -623,6 +623,7 @@ const function get_state(bees: { Plan.PlanBee }): HiveState
 
 	const bonus = get_bonus(data)
 	const rate = Model.GetRate(bees, owned, bonus)
+	Rates.SetStrength(rate)
 	return {
 		Honey = Shop.GetHoney(),
 		Income = Rates.GetIncome() or Model.GuessIncome(rate),
