@@ -36,6 +36,8 @@ export type Target = {
 	--counts quests of this NPC, gear needs them
 	read QuestPool: string?,
 	read Quests: number?,
+	--who gets beesmas presents, the ornament that helps the hive most first
+	read Presents: { string },
 }
 
 --Offsets are in columns and half rows, the same way the game measures combos. Shapes are from the 204 combo lists
@@ -132,6 +134,39 @@ const GROWTH_COMBOS =
 const NEVER: { [string]: boolean? } = { ["Coconut Belt"] = true, ["Tide Popper"] = true, ["Gummy Mask"] = true }
 const NEVER_FUZZY: { [string]: boolean? } = { ["Coconut Belt"] = true, ["Tide Popper"] = true }
 
+--Every ornament has 25% convert rate and 25% capacity in the field of the NPC, the rest is from the game files. The
+--order is a judgement, nobody measured them against each other.
+--Bucko: blue flower, pine tree and 15% bubble pollen. Black: 5% honey from all pollen. Spirit: 5% ability pollen.
+--Mother: 10% gathered pollen. Science: 25% convert rate at the hive. Panda: bamboo and 5% attack. Brown: 20% bomb pollen.
+--Dapper: 5% nectar. Onett: 20% tool pollen. Polar: 3% colorless bee pollen. Riley: red fields and 15% flame pollen.
+const BLUE_PRESENTS = {
+	"Bucko Bee",
+	"Black Bear",
+	"Spirit Bear",
+	"Mother Bear",
+	"Science Bear",
+	"Panda Bear",
+	"Brown Bear",
+	"Dapper Bear",
+	"Onett",
+	"Polar Bear",
+	"Riley Bee",
+}
+--fuzzy bees pollinate with bombs and the hive has no bubbles in the end
+const FUZZY_PRESENTS = {
+	"Brown Bear",
+	"Black Bear",
+	"Spirit Bear",
+	"Polar Bear",
+	"Mother Bear",
+	"Science Bear",
+	"Bucko Bee",
+	"Dapper Bear",
+	"Panda Bear",
+	"Onett",
+	"Riley Bee",
+}
+
 const Targets: { [string]: Target } = {
 	["Tad Alt"] = {
 		Name = "Tad Alt",
@@ -163,6 +198,7 @@ const Targets: { [string]: Target } = {
 		Skip = NEVER,
 		Passives = { "Pop Star", "Scorching Star" },
 		Supports = true,
+		Presents = BLUE_PRESENTS,
 	},
 	["Fuzzy Alt"] = {
 		Name = "Fuzzy Alt",
@@ -195,6 +231,7 @@ const Targets: { [string]: Target } = {
 		Skip = NEVER_FUZZY,
 		Passives = { "Scorching Star", "Pop Star" },
 		Supports = true,
+		Presents = FUZZY_PRESENTS,
 	},
 	["Guiding Alt"] = {
 		Name = "Guiding Alt",
@@ -216,6 +253,7 @@ const Targets: { [string]: Target } = {
 		Passives = { "Guiding Star", "Scorching Star" },
 		NeedsPassive = true,
 		Supports = true,
+		Presents = BLUE_PRESENTS,
 	},
 	["Tide Account"] = {
 		Name = "Tide Account",
@@ -251,6 +289,7 @@ const Targets: { [string]: Target } = {
 		Passives = { "Pop Star", "Star Shower", "Guiding Star" },
 		NeedsPassive = true,
 		Supports = false,
+		Presents = BLUE_PRESENTS,
 		QuestPool = "Bucko Bee",
 		Quests = 250,
 	},

@@ -43,6 +43,8 @@ const function new(): Period
 end
 
 Stats.Period = new()
+--how the last try to give a present went
+Stats.Present = "not tried yet"
 
 function Stats.Reset()
 	Stats.Period = new()

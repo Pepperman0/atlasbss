@@ -13,8 +13,16 @@ const Mask = Player.PlayerGui.Camera.Controllers.NPC
 
 const DIALOG_STALL_TIMEOUT = 10
 
---- `wanted`: pick the option that starts with this text instead of cancelling when it is offered
-const function DoDialog(wanted: string?): boolean
+--option that has to be picked in the open dialog, no matter which task goes on with it after an interruption
+local wanted: string?
+
+const function Want(text: string?)
+	wanted = text
+end
+
+--- `text`: same as calling Want before it
+const function DoDialog(text: string?): boolean
+	wanted = text or wanted
 	const rbc = false --todo rbc:  quests.rbc and os.clock() - quests.rbc < 0.1
 	local cancel = not rbc
 	local first = rbc
@@ -38,16 +46,17 @@ const function DoDialog(wanted: string?): boolean
 			return false
 		end
 
-		const text = Dialog.TextBox.Text
+		const shown = Dialog.TextBox.Text
 		const options_visible = Options.Visible
 
-		if text ~= last_text or options_visible ~= last_options then
-			last_text = text
+		if shown ~= last_text or options_visible ~= last_options then
+			last_text = shown
 			last_options = options_visible
 			last_change = os.clock()
 		elseif os.clock() - last_change >= DIALOG_STALL_TIMEOUT then
 			const console = assert(State.Console)
 			console.Warn("NPC dialog stalled")
+			wanted = nil
 			return false
 		end
 
@@ -80,7 +89,7 @@ const function DoDialog(wanted: string?): boolean
 
 			if wanted then
 				for _, v in Options:GetChildren() do
-					if v:IsA("TextButton") and v.Visible and string.find(v.Text, wanted, 1, true) then
+					if v:IsA("TextButton") and v.Visible and string.find(v.Text, wanted :: string, 1, true) then
 						option = v
 						break
 					end
@@ -105,10 +114,12 @@ const function DoDialog(wanted: string?): boolean
 		end
 	end
 
+	wanted = nil
 	return true
 end
 
 return {
 	Gui = Dialog,
 	Run = DoDialog,
+	Want = Want,
 }

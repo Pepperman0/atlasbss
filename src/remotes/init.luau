@@ -162,8 +162,9 @@ const function GetNextEventPhase(name: string, data: Types.ClientStatCache): (nu
 	return SecureCall(NPCs.GetNextEventPhase, ReplicatedStorage.NPCs, name, data)
 end
 
-const function ResolveOverrideEvent(name: string): (Types.NpcOverrideEvent?, string?)
-	return SecureCall(NPCs.ResolveOverrideEvent, ReplicatedStorage.NPCs, name)
+--- `skip`: look for the next one after this event, like the game does after "Talk to"
+const function ResolveOverrideEvent(name: string, skip: Types.NpcOverrideEvent?): (Types.NpcOverrideEvent?, string?)
+	return SecureCall(NPCs.ResolveOverrideEvent, ReplicatedStorage.NPCs, name, skip)
 end
 
 const function GetBadgeData(name: string, data: Types.ClientStatCache): Types.BadgeData?

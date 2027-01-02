@@ -14,6 +14,8 @@ const WaitWhile = Services.WaitWhile
 const Dialogs = require("@s/features/dialog")
 const Dialog = Dialogs.Gui
 const Report = require("@s/features/autopilot/report")
+const Stats = require("@s/features/autopilot/stats")
+const Targets = require("@s/features/autopilot/targets")
 const Question = Player.PlayerGui.ScreenGui.QuestionBox
 
 const Move = require("@s/movement").Move
@@ -24,15 +26,23 @@ const Mask = Player.PlayerGui.Camera.Controllers.NPC
 
 const CHECK_INTERVAL = 1
 const RETRY_COOLDOWN = 60
-const PRESENT_COOLDOWN = 1800
+const LONG_COOLDOWN = 1800
+const MAX_TRIES = 3
+--the server needs a moment to take the present
+const PRESENT_WAIT = 4
 
 local next_check = 0
 const retry_at: { [string]: number? } = {}
 
---- While an npc can get a present it only offers that, so its finished quests can't be handed in before
 const PRESENT = "Present"
---npcs where giving it didn't work, talking to them normally still does
-const refused: { [string]: boolean? } = {}
+const GIVE_TEXT = "Give Present"
+--present that is being given, it's checked later when something interrupts the dialog
+local giving: { Name: string, Before: number }?
+local present_at = 0
+--npcs that didn't take one even after a few tries
+const refused: { [string]: number? } = {}
+--how often the same quest or present was tried in a row
+local last_try, tries = "", 0
 
 const npc_reqs: { [string]: { Bees: number?, Gate: string? }? } = {
 	["Panda Bear"] = { Bees = 5 },
@@ -59,18 +69,24 @@ const function is_unlocked(name: string, data: Types.ClientStatCache): boolean
 	return not reqs.Gate or Remotes.IsGateOpen(reqs.Gate, data)
 end
 
+--- Bee Bear is another npc every year, and the quests of an old one can't be handed in anymore
 const function find_npc(name: string): Types.Npc?
 	if name ~= "Bee Bear" then
 		return Remotes.NPCData[name :: Types.NpcName]
 	end
 
+	local found: Types.Npc?
 	for _, npc in Remotes.NPCData do
-		if npc.DisplayName == "Bee Bear" and npc.Model then
+		if npc.DisplayName ~= "Bee Bear" or not npc.Model then
+			continue
+		end
+		if (npc.Expiration or math.huge) > workspace:GetServerTimeNow() then
 			return npc
 		end
+		found = npc
 	end
 
-	return nil
+	return if found and not found.Expiration then found else nil
 end
 
 const function get_quest_title(name: string): string
@@ -90,6 +106,12 @@ const function get_active_quest(pool: string, data: Types.ClientStatCache): stri
 	return nil
 end
 
+const function is_present_offer(event: Types.NpcOverrideEvent?): boolean
+	const option = if event and event.Type == "Options" then event.Options[1] else nil
+	const text = if option then option.Text else nil
+	return type(text) == "string" and string.find(text, GIVE_TEXT, 1, true) ~= nil
+end
+
 const function get_ready_quest(npc: Types.Npc, data: Types.ClientStatCache): (string?, string?)
 	const index, phase = Remotes.GetNextEventPhase(npc.Name, data)
 	const event = if index then npc.Events[index] else nil
@@ -102,17 +124,10 @@ const function get_ready_quest(npc: Types.Npc, data: Types.ClientStatCache): (st
 		end
 	end
 
-	const override, override_phase = Remotes.ResolveOverrideEvent(npc.Name)
-	const option = if override and override.Type == "Options" then override.Options[1] else nil
-	const text = if option then option.Text else nil
-	if
-		StateConfig.autopilot
-		and type(text) == "string"
-		and string.find(text, "Give Present", 1, true)
-		and (data.Eggs.Present or 0) > 0
-		and not Report.IsDry()
-	then
-		return PRESENT, nil
+	local override, override_phase = Remotes.ResolveOverrideEvent(npc.Name)
+	if is_present_offer(override) then
+		--quests behind it work too, by talking instead of giving the present
+		override, override_phase = Remotes.ResolveOverrideEvent(npc.Name, override)
 	end
 	if override and override.Type == "Single Quest" and (override_phase == "Start" or override_phase == "Finish") then
 		return override_phase, override.Quest
@@ -146,6 +161,35 @@ const function get_stickers(quest: string?): string
 	return table.concat(names, ", ")
 end
 
+--- Looks if the last present was taken
+const function check_present()
+	const last = giving
+	if not last then
+		return
+	end
+	giving = nil
+	Dialogs.Want(nil)
+
+	const start = os.clock()
+	while true do
+		const data = Remotes.RefreshCache()
+		if (data.Eggs.Present or 0) < last.Before then
+			Stats.Count("Presents", last.Name)
+			Stats.Present = `{last.Name} took one`
+			Report.Event("Gave a present to", last.Name)
+			return
+		elseif Context.Cancelled or os.clock() - start >= PRESENT_WAIT then
+			break
+		end
+		task.wait(0.5)
+	end
+	Stats.Present = `{last.Name} didn't take it, the dialog ended with "{string.sub(Dialog.TextBox.Text, 1, 80)}"`
+	const console = State.Console
+	if console then
+		console.Warn("Present:", Stats.Present)
+	end
+end
+
 const function claim(name: string, npc: Types.Npc, phase: string, quest: string?): boolean
 	const model = npc.Model
 	const platform = if model then model:FindFirstChild("Platform") else nil
@@ -160,7 +204,7 @@ const function claim(name: string, npc: Types.Npc, phase: string, quest: string?
 		nil,
 		if phase == PRESENT then "Giving" elseif phase == "Start" then "Starting" else "Claiming",
 		title,
-		"from",
+		if phase == PRESENT then "to" else "from",
 		name
 	)
 
@@ -168,6 +212,10 @@ const function claim(name: string, npc: Types.Npc, phase: string, quest: string?
 		return false
 	end
 
+	if phase == PRESENT then
+		giving = { Name = name, Before = Remotes.Cache().Eggs.Present or 0 }
+	end
+	Dialogs.Want(if phase == PRESENT then GIVE_TEXT else nil)
 	Remotes.Button("NPCs", nil, Player, model)
 	WaitWhile(function()
 		return not Context.Cancelled and not Dialog.Visible and not is_asking_for_stickers()
@@ -199,30 +247,64 @@ const function claim(name: string, npc: Types.Npc, phase: string, quest: string?
 	end
 
 	if not Dialog.Visible then
+		Dialogs.Want(nil)
+		if giving then
+			giving = nil
+			Stats.Present = `{name} didn't open a dialog`
+		end
 		console.Error("Failed to open", name, "dialog")
 		return false
 	end
 
 	task.wait(0.2)
 	if phase == PRESENT then
-		const before = Remotes.Cache().Eggs.Present or 0
-		Dialogs.Run(if refused[name] then "Talk to" else "Give Present")
+		Dialogs.Run()
 		if not Context.Cancelled then
-			if (Remotes.RefreshCache().Eggs.Present or 0) < before then
-				Report.Event("Gave a present to", name)
-			else
-				--the quest can still be handed in by talking, but not again and again
-				retry_at[name] = os.clock() + (if refused[name] then PRESENT_COOLDOWN else RETRY_COOLDOWN)
-				refused[name] = true
-			end
+			check_present()
 		end
 	end
 	return true
 end
 
+--- Counts tries of the same thing in a row, true when it's time to leave it alone
+const function tried_too_often(what: string): boolean
+	tries = if what == last_try then tries + 1 else 1
+	last_try = what
+	if tries <= MAX_TRIES then
+		return false
+	end
+	last_try = ""
+	return true
+end
+
+--- Best npc for the target that still takes a present
+const function get_present_npc(data: Types.ClientStatCache): (string?, Types.Npc?)
+	if not StateConfig.autopilot or (data.Eggs.Present or 0) <= 0 or Report.IsDry() then
+		return nil, nil
+	end
+
+	for _, name in Targets.Get(StateConfig.autopilot_target).Presents do
+		const npc = Remotes.NPCData[name :: Types.NpcName]
+		if
+			npc
+			and npc.Model
+			and os.clock() >= (refused[name] or 0)
+			and is_unlocked(name, data)
+			and is_present_offer((Remotes.ResolveOverrideEvent(name)))
+		then
+			return name, npc
+		end
+	end
+	return nil, nil
+end
+
 Manager.Add("claim_quests", function(context)
 	if os.clock() < next_check then
 		return true
+	end
+
+	if giving and not Dialog.Visible then
+		check_present()
 	end
 
 	const data = Remotes.Cache()
@@ -239,11 +321,34 @@ Manager.Add("claim_quests", function(context)
 
 		const phase, quest = get_ready_quest(npc, data)
 		if phase then
-			if not claim(name, npc, phase, quest) and not Context.Cancelled then
+			if tried_too_often(`{name} {phase} {quest}`) then
+				Stats.Count("Fails", `quest {quest or name} isn't taken`)
+				retry_at[name] = os.clock() + LONG_COOLDOWN
+				continue
+			end
+			const done = claim(name, npc, phase, quest)
+			if Context.Cancelled then
+				tries -= 1
+			elseif not done then
 				retry_at[name] = os.clock() + RETRY_COOLDOWN
 			end
 
 			-- menus task will handle it
+			return false
+		end
+	end
+
+	const present_name, present_npc = get_present_npc(data)
+	if present_name and present_npc and os.clock() >= present_at then
+		if tried_too_often(`present {present_name}`) then
+			refused[present_name] = os.clock() + LONG_COOLDOWN
+		else
+			claim(present_name, present_npc, PRESENT, nil)
+			if Context.Cancelled then
+				tries -= 1
+			else
+				present_at = os.clock() + RETRY_COOLDOWN
+			end
 			return false
 		end
 	end

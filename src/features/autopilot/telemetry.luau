@@ -370,6 +370,10 @@ end
 --- Tasks of open quests that aren't done. The same one in every report means that it's stuck.
 const function add_open_quests(lines: { string })
 	const data = Remotes.Cache()
+	table.insert(
+		lines,
+		`Presents: {data.Eggs.Present or 0} in the bag, given to {list(Stats.Period.Counts.Presents)}, last try: {Stats.Present}`
+	)
 	for _, active in data.Quests.Active do
 		const info = Remotes.QuestData[active.Name]
 		if not info or info.Hidden then
