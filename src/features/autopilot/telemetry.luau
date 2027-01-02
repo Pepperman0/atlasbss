@@ -1,4 +1,4 @@
--- Sends a data report to discord as plain text every two hours, made to be copied. It only reads what stats.luau
+-- Sends a data report to discord as a text file every two hours, made to be passed on. It only reads what stats.luau
 -- counted, nothing in here changes what autopilot does.
 
 const State = require("@s/state")
@@ -267,6 +267,7 @@ const function add_tasks(lines: { string })
 		end
 		table.insert(parts, `{name} {percent(steps[name], total)}`)
 	end
+	table.insert(lines, `Switched to: {list(period.Counts.Switches, 12)}`)
 	table.insert(lines, `While farming: {if #parts > 0 then table.concat(parts, ", ") else "none"}`)
 	table.insert(lines, `Honey from: {list(period.Counts.Sources, 12)}`)
 	table.insert(lines, `Got: {list(period.Got)}`)
@@ -292,6 +293,15 @@ const function add_blender(lines: { string })
 	const busy = if blender then blender.Busy or 0 else 0
 	const checked = busy + (if blender then blender.Empty or 0 else 0)
 	table.insert(lines, `Blender: busy {percent(busy, checked)}, started {list(counts.Crafts)}`)
+	table.insert(lines, `Farming for: {state.FieldFor or "honey"} in {state.Field or "?"}`)
+	const offers: { string } = {}
+	for i, offer in state.Offers do
+		if i > 8 then
+			break
+		end
+		table.insert(offers, `{offer.Name} {FormatNum(offer.Total)} (+{math.round((offer.Gain or 0) * 1000) / 10}%)`)
+	end
+	table.insert(lines, `Wants: {if #offers > 0 then table.concat(offers, ", ") else "nothing"}`)
 	if state.Goal then
 		table.insert(lines, `Goal needs {describe_needs(state.Goal)}`)
 	end
@@ -541,6 +551,13 @@ const function send(): boolean
 	end
 	sending = true
 	const ok, done = pcall(function(): boolean
+		const text = clean(table.concat(get_lines(), "\n"))
+		const name = string.gsub(`report {Player.Name} {os.date("%m-%d %H%M")}`, "[^%w%-]", "_")
+		if Webhook.PostText(`{name}.txt`, text, "Autopilot data report") then
+			return true
+		end
+
+		--not every executor can send files
 		for i, message in Build() do
 			if i > 1 then
 				task.wait(MESSAGE_DELAY)

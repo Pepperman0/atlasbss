@@ -149,10 +149,30 @@ const function get_next(offers: { Plan.PlanOffer }, tickets: number): Plan.PlanC
 	const owned = Remotes.Cache().Eggs :: { [string]: number? }
 	const recipes = GetRecipes()
 
+	--everything that is crafted counts for the quest, so what the goal needs comes first and keeps its ingredients
+	const goal = offers[1]
+	const first = if goal then Plan.NextCraftFor({ goal }, owned, recipes, MAX_BATCH, is_slow_craft) else nil
+	if first then
+		return first
+	end
+
 	for name, amount in requests do
 		if amount and amount > 0 and not is_refused(name) then
-			const needs: Plan.PlanNeeds = { Crafts = { { Type = name, Amount = amount } }, Raw = {} }
-			const craft = Plan.NextCraft(needs, owned, recipes, 50)
+			const quest: Plan.PlanOffer = {
+				Name = "Quest",
+				Honey = 0,
+				Total = 0,
+				Needs = { Crafts = { { Type = name, Amount = amount } }, Raw = {} },
+			}
+			const craft = Plan.NextCraftFor(
+				if goal then { goal, quest } else { quest },
+				owned,
+				recipes,
+				MAX_BATCH,
+				function(craft_name)
+					return craft_name == name
+				end
+			)
 			if craft then
 				return craft
 			end

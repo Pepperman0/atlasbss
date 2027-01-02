@@ -227,6 +227,7 @@ const function Start()
 
 	Tasks.Add("autopilot_rates", function()
 		const honey_value = Player.CoreStats.Honey
+		local last_task: string?
 		local last_field = get_farmed_field()
 		local last_honey = honey_value.Value
 		local last_items = table.clone(Remotes.Cache().Eggs :: { [string]: number? })
@@ -254,6 +255,10 @@ const function Start()
 				Add(farmed, (now - last_time) / 3600, gained, items)
 			end
 			Stats.Sample(now - last_time, task_name, farmed, gained, items, used)
+			if last_task and task_name ~= last_task then
+				Stats.Count("Switches", task_name)
+			end
+			last_task = task_name
 			const step = State.Task2
 			if step then
 				--converting is a step of farming, so the task alone doesn't show it

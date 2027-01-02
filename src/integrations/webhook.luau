@@ -30,7 +30,13 @@ const function CreateEmbed(title: string, description: string?): WebhookEmbed
 	}
 end
 
-const function Post(embeds: { WebhookEmbed }?, image: string?, content: string?): boolean
+export type WebhookFile = {
+	read Name: string,
+	read Type: string,
+	read Content: string,
+}
+
+const function post(embeds: { WebhookEmbed }?, file: WebhookFile?, content: string?): boolean
 	const json = HttpService:JSONEncode({
 		username = "Atlas BSS",
 		avatar_url = GetUrl("icon.png"),
@@ -41,14 +47,14 @@ const function Post(embeds: { WebhookEmbed }?, image: string?, content: string?)
 	local content_type = "application/json"
 	local body = json
 
-	if image then
+	if file then
 		content_type = "multipart/form-data; boundary=boundary"
 		body = '--boundary\nContent-Disposition: form-data; name="payload_json"\n\n'
 			.. json
 			.. "\n"
-			.. '--boundary\nContent-Disposition: form-data; name="file[0]"; filename="image.png"\n'
-			.. "Content-Type: image/png\n\n"
-			.. image
+			.. `--boundary\nContent-Disposition: form-data; name="file[0]"; filename="{file.Name}"\n`
+			.. `Content-Type: {file.Type}\n\n`
+			.. file.Content
 			.. "\n--boundary--"
 	end
 
@@ -62,6 +68,14 @@ const function Post(embeds: { WebhookEmbed }?, image: string?, content: string?)
 	return code ~= nil
 end
 
+const function Post(embeds: { WebhookEmbed }?, image: string?, content: string?): boolean
+	return post(embeds, if image then { Name = "image.png", Type = "image/png", Content = image } else nil, content)
+end
+
+const function PostText(name: string, text: string, content: string): boolean
+	return post(nil, { Name = name, Type = "text/plain; charset=utf-8", Content = text }, content)
+end
+
 const function SendEmbed(title: string, description: string): boolean
 	return Post({ CreateEmbed(title, description) })
 end
@@ -70,5 +84,6 @@ return {
 	CanSend = CanSend,
 	CreateEmbed = CreateEmbed,
 	Post = Post,
+	PostText = PostText,
 	SendEmbed = SendEmbed,
 }

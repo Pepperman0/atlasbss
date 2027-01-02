@@ -11,7 +11,9 @@ const Services = require("@s/services")
 const Player = Services.LocalPlayer
 const WaitWhile = Services.WaitWhile
 
-const Dialog = require("@s/features/dialog").Gui
+const Dialogs = require("@s/features/dialog")
+const Dialog = Dialogs.Gui
+const Report = require("@s/features/autopilot/report")
 const Question = Player.PlayerGui.ScreenGui.QuestionBox
 
 const Move = require("@s/movement").Move
@@ -22,9 +24,15 @@ const Mask = Player.PlayerGui.Camera.Controllers.NPC
 
 const CHECK_INTERVAL = 1
 const RETRY_COOLDOWN = 60
+const PRESENT_COOLDOWN = 1800
 
 local next_check = 0
 const retry_at: { [string]: number? } = {}
+
+--- While an npc can get a present it only offers that, so its finished quests can't be handed in before
+const PRESENT = "Present"
+--npcs where giving it didn't work, talking to them normally still does
+const refused: { [string]: boolean? } = {}
 
 const npc_reqs: { [string]: { Bees: number?, Gate: string? }? } = {
 	["Panda Bear"] = { Bees = 5 },
@@ -95,6 +103,17 @@ const function get_ready_quest(npc: Types.Npc, data: Types.ClientStatCache): (st
 	end
 
 	const override, override_phase = Remotes.ResolveOverrideEvent(npc.Name)
+	const option = if override and override.Type == "Options" then override.Options[1] else nil
+	const text = if option then option.Text else nil
+	if
+		StateConfig.autopilot
+		and type(text) == "string"
+		and string.find(text, "Give Present", 1, true)
+		and (data.Eggs.Present or 0) > 0
+		and not Report.IsDry()
+	then
+		return PRESENT, nil
+	end
 	if override and override.Type == "Single Quest" and (override_phase == "Start" or override_phase == "Finish") then
 		return override_phase, override.Quest
 	end
@@ -136,8 +155,14 @@ const function claim(name: string, npc: Types.Npc, phase: string, quest: string?
 	end
 
 	const console = assert(State.Console)
-	const title = if quest then get_quest_title(quest) else "quest"
-	console.Status(nil, if phase == "Start" then "Starting" else "Claiming", title, "from", name)
+	const title = if phase == PRESENT then "a present" elseif quest then get_quest_title(quest) else "quest"
+	console.Status(
+		nil,
+		if phase == PRESENT then "Giving" elseif phase == "Start" then "Starting" else "Claiming",
+		title,
+		"from",
+		name
+	)
 
 	if not Move(platform.Position, name) then
 		return false
@@ -179,6 +204,19 @@ const function claim(name: string, npc: Types.Npc, phase: string, quest: string?
 	end
 
 	task.wait(0.2)
+	if phase == PRESENT then
+		const before = Remotes.Cache().Eggs.Present or 0
+		Dialogs.Run(if refused[name] then "Talk to" else "Give Present")
+		if not Context.Cancelled then
+			if (Remotes.RefreshCache().Eggs.Present or 0) < before then
+				Report.Event("Gave a present to", name)
+			else
+				--the quest can still be handed in by talking, but not again and again
+				retry_at[name] = os.clock() + (if refused[name] then PRESENT_COOLDOWN else RETRY_COOLDOWN)
+				refused[name] = true
+			end
+		end
+	end
 	return true
 end
 

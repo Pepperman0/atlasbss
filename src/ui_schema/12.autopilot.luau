@@ -73,7 +73,7 @@ return UI.Tab("Autopilot", "rbxassetid://10723407389", {
 			Tooltip = "New mythic and gifted bees, gear, slots, errors and respawns. Needs the webhook in the Webhook tab.",
 		}),
 		UI.Switch("Data Reports", "autopilot_data", true, {
-			Tooltip = "Sends a plain text report every 2 hours: honey, drops, crafts, time and problems. Made to be copied.",
+			Tooltip = "Sends a text file every 2 hours: honey, drops, crafts, time and problems. Made to be passed on.",
 		}),
 		UI.Button("Send Report Now", "autopilot_send_data"),
 	}, { Enabled = true }),

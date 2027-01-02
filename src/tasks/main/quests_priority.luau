@@ -125,7 +125,8 @@ end
 const function craft(quest: Types.QuestData): boolean
 	--anything counts and these are the cheapest
 	Blender.Request("Gumdrops", get_remaining(quest))
-	return Blender.GetTimeLeft() == nil and not Blender.Run({}, 0)
+	--autopilot goes to the blender by itself, and knows which ingredients the next gear needs
+	return not StateConfig.autopilot and Blender.GetTimeLeft() == nil and not Blender.Run({}, 0)
 end
 
 --- Players to share jelly beans with, the main first

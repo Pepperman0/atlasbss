@@ -530,7 +530,8 @@ const function build_combo(bees: { Plan.PlanBee }, data: Types.ClientStatCache):
 		const affordable = if item then is_cheap(item, data) else false
 		if not item or not affordable or not Shop.Buy(item, 1) then
 			if not Context.Cancelled then
-				Autopilot.Fail("swap")
+				--nothing went wrong, one is just too expensive right now
+				Autopilot.Skip("swap", SWAP_COOLDOWN)
 			end
 			return false
 		end

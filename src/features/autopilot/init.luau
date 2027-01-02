@@ -1037,7 +1037,7 @@ const function warn_about_bosses()
 	const bosses = Config.Defaults.autopilot_bosses :: { [string]: boolean? }
 	for _, list in { Quests.State.List, Quests.State.Priority } do
 		for _, quest in list do
-			const boss = quest.MonsterType
+			const boss = if quest.Type == "Ant" then "Ant Challenge" else quest.MonsterType
 			if boss and bosses[boss] and not StateConfig.autopilot_bosses[boss] and not warned_bosses[boss] then
 				warned_bosses[boss] = true
 				Report.Event(

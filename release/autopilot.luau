@@ -8936,7 +8936,7 @@ return ab.Tab("Autopilot", "rbxassetid://10723407389", {
 			Tooltip = "New mythic and gifted bees, gear, slots, errors and respawns. Needs the webhook in the Webhook tab.",
 		}),
 		ab.Switch("Data Reports", "autopilot_data", true, {
-			Tooltip = "Sends a plain text report every 2 hours: honey, drops, crafts, time and problems. Made to be copied.",
+			Tooltip = "Sends a text file every 2 hours: honey, drops, crafts, time and problems. Made to be passed on.",
 		}),
 		ab.Button("Send Report Now", "autopilot_send_data"),
 	}, { Enabled = true }),
@@ -10276,7 +10276,7 @@ a.ba(),
 nil,
 }
 end a.bb=function()local ab=a.cache.bb if not ab then ab={c=aa()}a.cache.bb=ab end return ab.c end end do local function aa()
-return "Atlas Autopilot #14"
+return "Atlas Autopilot #15"
 end a.bc=function()local ab=a.cache.bc if not ab then ab={c=aa()}a.cache.bc=ab end return ab.c end end do local function aa()
 const ab = a.ab()
 
@@ -10619,9 +10619,9 @@ if al then
 		e = '--boundary\nContent-Disposition: form-data; name="payload_json"\n\n'
 			.. c
 			.. "\n"
-			.. '--boundary\nContent-Disposition: form-data; name="file[0]"; filename="image.png"\n'
-			.. "Content-Type: image/png\n\n"
-			.. al
+			.. `--boundary\nContent-Disposition: form-data; name="file[0]"; filename="{al.Name}"\n`
+			.. `Content-Type: {al.Type}\n\n`
+			.. al.Content
 			.. "\n--boundary--"
 	end
 local
@@ -10635,15 +10635,24 @@ f, g =af({
 return g ~= nil
 end
 
-const function ak(al, b)
-return aj{ ai(al, b) }
+const function ak(al, b, c)
+return aj(al, if b then { Name = "image.png", Type = "image/png", Content = b } else nil, c)
+end
+
+const function al(b, c, d)
+return aj(nil, { Name = b, Type = "text/plain; charset=utf-8", Content = c }, d)
+end
+
+const function b(c, d)
+return ak{ ai(c, d) }
 end
 
 return {
 	CanSend = ah,
 	CreateEmbed = ai,
-	Post = aj,
-	SendEmbed = ak,
+	Post = ak,
+	PostText = al,
+	SendEmbed = b,
 }
 end a.bg=function()local ab=a.cache.bg if not ab then ab={c=aa()}a.cache.bg=ab end return ab.c end end do local function aa()
 
@@ -56540,35 +56549,54 @@ const function o(p, q)
 const r = ad.Cache().Eggs
 const s = d()
 
-for t, u in b do
-		if u and u > 0 and not f(t) then
-			const v= { Crafts = { { Type = t, Amount = u } }, Raw = {} }
-			const w = ag.NextCraft(v, r, s, 50)
-			if w then
-				return w
+const t = p[1]
+	const u = if t then ag.NextCraftFor({ t }, r, s, am, n) else nil
+	if u then
+		return u
+	end
+
+for v, w in b do
+		if w and w > 0 and not f(v) then
+			const x= {
+				Name = "Quest",
+				Honey = 0,
+				Total = 0,
+				Needs = { Crafts = { { Type = v, Amount = w } }, Raw = {} },
+			}
+			const y = ag.NextCraftFor(
+				if t then { t, x } else { x },
+				r,
+				s,
+				am,
+				function(y)
+					return y == v
+				end
+			)
+			if y then
+				return y
 			end
 		end
 	end
 
 if q >= ar then
-		const t = ag.NextCraftFor(p, r, s, ap, m)
+		const v = ag.NextCraftFor(p, r, s, ap, m)
 
-const u = if t then math.min(t.Amount // aq, q) else 0
-		if t and u > 0 then
-			return { Type = t.Type, Amount = u * aq }
+const w = if v then math.min(v.Amount // aq, q) else 0
+		if v and w > 0 then
+			return { Type = v.Type, Amount = w * aq }
 		end
 	end
 
-const t = ag.NextCraftFor(p, r, s, am, n)
-	if t then
-		return t
+const v = ag.NextCraftFor(p, r, s, am, n)
+	if v then
+		return v
 	end
 
-const u = table.clone(r)
-	for v, w in ax do
-		u[w] = math.max(0, (u[w] or 0) - ay)
+const w = table.clone(r)
+	for x, y in ax do
+		w[y] = math.max(0, (w[y] or 0) - ay)
 	end
-	return ag.NextCraftFor(p, u, s, am, m)
+	return ag.NextCraftFor(p, w, s, am, m)
 end
 
 const function p()
@@ -57141,47 +57169,52 @@ const function q()
 
 ac.Add("autopilot_rates", function()
 		const r = ah.CoreStats.Honey
-		local s = p()
-		local t = r.Value
-		local u = table.clone(ad.Cache().Eggs )
-		local v = os.clock()
-		local w = v
+		local s
+local t = p()
+		local u = r.Value
+		local v = table.clone(ad.Cache().Eggs )
+		local w = os.clock()
+		local x = w
 
 while true do
 			task.wait(ak)
 
-const x = os.clock()
-			const y = p()
-			const z = r.Value
-			const A = ab.Task1
-			const B= if A then A.Name else "none"
-			aw[B] = (aw[B] or 0) + x - v
-			const C = ad.Cache().Eggs
+const y = os.clock()
+			const z = p()
+			const A = r.Value
+			const B = ab.Task1
+			const C= if B then B.Name else "none"
+			aw[C] = (aw[C] or 0) + y - w
+			const D = ad.Cache().Eggs
 
-const D = math.max(0, z - t)
-			o(D)
+const E = math.max(0, A - u)
+			o(E)
 
-const E, F = ae.Compare(u, C)
-			const G = if y == s then y else nil
-			if G then
-				az(G, (x - v) / 3600, D, E)
-			end
-			ae.Sample(x - v, B, G, D, E, F)
-			const H = ab.Task2
+const F, G = ae.Compare(v, D)
+			const H = if z == t then z else nil
 			if H then
+				az(H, (y - w) / 3600, E, F)
+			end
+			ae.Sample(y - w, C, H, E, F, G)
+			if s and C ~= s then
+				ae.Count("Switches", C)
+			end
+			s = C
+			const I = ab.Task2
+			if I then
 
-ae.Count("Steps", H.Name)
+ae.Count("Steps", I.Name)
 			end
 
-s, t, v = y, z, x
-			u = table.clone(C)
+t, u, w = z, A, y
+			v = table.clone(D)
 
-if x - w >= al then
-				w = x
-				const I = at[1]
-				const J = c()
-				if I and J and x - I.Time >= aq then
-					as[ap] = { Hours = 1, Honey = J, Items = {} }
+if y - x >= al then
+				x = y
+				const J = at[1]
+				const K = c()
+				if J and K and y - J.Time >= aq then
+					as[ap] = { Hours = 1, Honey = K, Items = {} }
 				end
 				m()
 				ay()
@@ -58685,7 +58718,7 @@ const function bv()
 	const bw = ad.Defaults.autopilot_bosses
 for bx, by in { ai.State.List, ai.State.Priority } do
 		for bz, bA in by do
-			const bB = bA.MonsterType
+			const bB = if bA.Type == "Ant" then "Ant Challenge" else bA.MonsterType
 			if bB and bw[bB] and not ae.autopilot_bosses[bB] and not U[bB] then
 				U[bB] = true
 				ar.Event(
@@ -59630,8 +59663,9 @@ if aB(aU, ai.SWAPPER) <= 0 then
 const aX = if aW then aR(aW, aU) else false
 		if not aW or not aX or not ak.Buy(aW, 1) then
 			if not af.Cancelled then
-				ah.Fail"swap"
-end
+
+ah.Skip("swap", ap)
+			end
 			return false
 		end
 		return true
@@ -62222,22 +62256,29 @@ const ah = a.a()
 const ai = ah.LocalPlayer
 const aj = ah.WaitWhile
 
-const ak = a.g().Gui
-const al = ai.PlayerGui.ScreenGui.QuestionBox
+const ak = a.g()
+const al = ak.Gui
+const am = a.cG()
+const an = ai.PlayerGui.ScreenGui.QuestionBox
 
-const am = a.bR().Move
-const an = a.d()
+const ao = a.bR().Move
+const ap = a.d()
 
-const ao = a.c()
-const ap = ai.PlayerGui.Camera.Controllers.NPC
+const aq = a.c()
+const ar = ai.PlayerGui.Camera.Controllers.NPC
 
-const aq = 1
-const ar = 60
+const as = 1
+const at = 60
+const au = 1800
 
-local as = 0
-const at= {}
+local av = 0
+const aw= {}
 
-const au= {
+const ax = "Present"
+
+const ay= {}
+
+const az= {
 	["Panda Bear"] = { Bees = 5 },
 	["Science Bear"] = { Bees = 10 },
 	["Dapper Bear"] = { Bees = 10, Gate = "Dapper Shop" },
@@ -62249,129 +62290,146 @@ const au= {
 	["Spirit Bear"] = { Bees = 35 },
 }
 
-const function av(aw, ax)
-const ay = au[aw]
-	if not ay then
+const function aA(aB, aC)
+const aD = az[aB]
+	if not aD then
 		return true
 	end
 
-if ay.Bees and ad.Bees < ay.Bees then
+if aD.Bees and ad.Bees < aD.Bees then
 		return false
 	end
 
-return not ay.Gate or an.IsGateOpen(ay.Gate, ax)
+return not aD.Gate or ap.IsGateOpen(aD.Gate, aC)
 end
 
-const function aw(ax)
-if ax ~= "Bee Bear" then
-		return an.NPCData[ax ]
+const function aB(aC)
+if aC ~= "Bee Bear" then
+		return ap.NPCData[aC ]
 	end
 
-for ay, az in an.NPCData do
-		if az.DisplayName == "Bee Bear" and az.Model then
-			return az
+for aD, aE in ap.NPCData do
+		if aE.DisplayName == "Bee Bear" and aE.Model then
+			return aE
 		end
 	end
 
 return nil
 end
 
-const function ax(ay)
-const az = an.QuestData[ay]
-	const aA = if az then az.DisplayName else nil
-	return if type(aA) == "string" then aA else ay
+const function aC(aD)
+const aE = ap.QuestData[aD]
+	const aF = if aE then aE.DisplayName else nil
+	return if type(aF) == "string" then aF else aD
 end
 
-const function ay(az, aA)
-for aB, aC in aA.Quests.Active do
-		const aD = an.QuestData[aC.Name]
-		if aD and aD.Pool == az then
-			return aC.Name
+const function aD(aE, aF)
+for aG, aH in aF.Quests.Active do
+		const aI = ap.QuestData[aH.Name]
+		if aI and aI.Pool == aE then
+			return aH.Name
 		end
 	end
 
 return nil
 end
 
-const function az(aA, aB)
-const aC, aD = an.GetNextEventPhase(aA.Name, aB)
-	const aE = if aC then aA.Events[aC] else nil
+const function aE(aF, aG)
+const aH, aI = ap.GetNextEventPhase(aF.Name, aG)
+	const aJ = if aH then aF.Events[aH] else nil
 
-if aE and (aD == "Start" or aD == "Finish") then
-		if aE.Type == "Single Quest" then
-			return aD, aE.Quest
-		elseif aE.Type == "Repeat Quest" then
-			return aD, ay(aE.QuestPool, aB)
+if aJ and (aI == "Start" or aI == "Finish") then
+		if aJ.Type == "Single Quest" then
+			return aI, aJ.Quest
+		elseif aJ.Type == "Repeat Quest" then
+			return aI, aD(aJ.QuestPool, aG)
 		end
 	end
 
-const aF, aG = an.ResolveOverrideEvent(aA.Name)
-	if aF and aF.Type == "Single Quest" and (aG == "Start" or aG == "Finish") then
-		return aG, aF.Quest
+const aK, aL = ap.ResolveOverrideEvent(aF.Name)
+	const aM = if aK and aK.Type == "Options" then aK.Options[1] else nil
+	const aN = if aM then aM.Text else nil
+	if
+		ag.autopilot
+		and type(aN) == "string"
+		and string.find(aN, "Give Present", 1, true)
+		and (aG.Eggs.Present or 0) > 0
+		and not am.IsDry()
+	then
+		return ax, nil
+	end
+	if aK and aK.Type == "Single Quest" and (aL == "Start" or aL == "Finish") then
+		return aL, aK.Quest
 	end
 
 return nil, nil
 end
 
-const function aA()
-return al.Visible and al.Box:FindFirstChild"StickerRow"~= nil
+const function aF()
+return an.Visible and an.Box:FindFirstChild"StickerRow"~= nil
 end
 
-const function aB(aC)
-const aD = an.Cache()
-	const aE = (ao(an.StickersTaken, ap, { CompleteQuest = aC }, aD) )
+const function aG(aH)
+const aI = ap.Cache()
+	const aJ = (aq(ap.StickersTaken, ar, { CompleteQuest = aH }, aI) )
 
-if not aE then
+if not aJ then
 		return "stickers"
 	end
 
-const aF= {}
-	for aG, aH in aE do
-		table.insert(aF, `{aH.Amount}x {aH.Type}`)
+const aK= {}
+	for aL, aM in aJ do
+		table.insert(aK, `{aM.Amount}x {aM.Type}`)
 	end
 
-return table.concat(aF, ", ")
+return table.concat(aK, ", ")
 end
 
-const function aC(aD, aE, aF, aG)
-const aH = aE.Model
-	const aI = if aH then aH:FindFirstChild"Platform"else nil
+const function aH(aI, aJ, aK, aL)
+const aM = aJ.Model
+	const aN = if aM then aM:FindFirstChild"Platform"else nil
 
-if not aH or not aI or not aI:IsA"BasePart"then
+if not aM or not aN or not aN:IsA"BasePart"then
 		return false
 	end
 
-const aJ = ad.Console
-const aK = if aG then ax(aG) else "quest"
-	aJ.Status(nil, if aF == "Start" then "Starting" else "Claiming", aK, "from", aD)
+const aO = ad.Console
+const aP = if aK == ax then "a present" elseif aL then aC(aL) else "quest"
+	aO.Status(
+		nil,
+		if aK == ax then "Giving" elseif aK == "Start" then "Starting" else "Claiming",
+		aP,
+		"from",
+		aI
+	)
 
-if not am(aI.Position, aD) then
+if not ao(aN.Position, aI) then
 		return false
 	end
 
-an.Button("NPCs", nil, ai, aH)
+ap.Button("NPCs", nil, ai, aM)
 	aj(function()
-		return not ae.Cancelled and not ak.Visible and not aA()
+		return not ae.Cancelled and not al.Visible and not aF()
 	end, 4)
 
-if aA() then
-		aJ.Log("Giving", aD, aB(aG), "for", aK)
-		const aL = al.Box.YesButton
+if aF() then
+		aO.Log("Giving", aI, aG(aL), "for", aP)
+		const aQ = an.Box.YesButton
 
 aj(function()
-			const aM = getconnections(aL.MouseButton1Click)
-			for aN, aO in aM do
-				const aP = aO.Function
-				if aP then
-					ao(aP, ap)
+			const aR = getconnections(aQ.MouseButton1Click)
+			for aS, aT in aR do
+				const aU = aT.Function
+				if aU then
+					aq(aU, ar)
 				end
 			end
 
-return aA()
+return aF()
 		end)
 
 aj(function()
-			return not ae.Cancelled and not ak.Visible
+			return not ae.Cancelled and not al.Visible
 		end)
 	end
 
@@ -62379,54 +62437,67 @@ if ae.Cancelled then
 		return false
 	end
 
-if not ak.Visible then
-		aJ.Error("Failed to open", aD, "dialog")
+if not al.Visible then
+		aO.Error("Failed to open", aI, "dialog")
 		return false
 	end
 
 task.wait(0.2)
+	if aK == ax then
+		const aQ = ap.Cache().Eggs.Present or 0
+		ak.Run(if ay[aI] then "Talk to" else "Give Present")
+		if not ae.Cancelled then
+			if (ap.RefreshCache().Eggs.Present or 0) < aQ then
+				am.Event("Gave a present to", aI)
+			else
+
+aw[aI] = os.clock() + (if ay[aI] then au else at)
+				ay[aI] = true
+			end
+		end
+	end
 	return true
 end
 
-ac.Add("claim_quests", function(aD)
-	if os.clock() < as then
+ac.Add("claim_quests", function(aI)
+	if os.clock() < av then
 		return true
 	end
 
-const aE = an.Cache()
+const aJ = ap.Cache()
 
-for aF in ag.quest_claim do
-		if os.clock() < (at[aF] or 0) or not av(aF, aE) then
+for aK in ag.quest_claim do
+		if os.clock() < (aw[aK] or 0) or not aA(aK, aJ) then
 			continue
 		end
 
-const aG = aw(aF)
-		if not aG then
+const aL = aB(aK)
+		if not aL then
 			continue
 		end
 
-const aH, aI = az(aG, aE)
-		if aH then
-			if not aC(aF, aG, aH, aI) and not ae.Cancelled then
-				at[aF] = os.clock() + ar
+const aM, aN = aE(aL, aJ)
+		if aM then
+			if not aH(aK, aL, aM, aN) and not ae.Cancelled then
+				aw[aK] = os.clock() + at
 			end
 
 return false
 		end
 	end
 
-as = os.clock() + aq
+av = os.clock() + as
 	return true
 end, { "Passive" })
 
-const function aD()
-	table.clear(at)
-	as = 0
+const function aI()
+	table.clear(aw)
+	av = 0
 	ac.Cancel("claim_quests", next(ag.quest_claim) ~= nil, ad.Task1, "Cancelled", true)
 end
 
-aD()
-af.OnChange("quest_claim", aD)
+aI()
+af.OnChange("quest_claim", aI)
 
 return nil
 end a.de=function()local ab=a.cache.de if not ab then ab={c=aa()}a.cache.de=ab end return ab.c end end do local function aa()
@@ -62694,6 +62765,7 @@ const a9= a7.Counts.Steps or {}
 		end
 		table.insert(ba, `{bc} {aV(a9[bc], b)}`)
 	end
+	table.insert(a6, `Switched to: {aX(a7.Counts.Switches, 12)}`)
 	table.insert(a6, `While farming: {if #ba > 0 then table.concat(ba, ", ") else "none"}`)
 	table.insert(a6, `Honey from: {aX(a7.Counts.Sources, 12)}`)
 	table.insert(a6, `Got: {aX(a7.Got)}`)
@@ -62719,12 +62791,21 @@ const function a7(a8)
 	const bc = if bb then bb.Busy or 0 else 0
 	const bd = bc + (if bb then bb.Empty or 0 else 0)
 	table.insert(a8, `Blender: busy {aV(bc, bd)}, started {aX(b.Crafts)}`)
+	table.insert(a8, `Farming for: {ba.FieldFor or "honey"} in {ba.Field or "?"}`)
+	const be= {}
+	for bf, bg in ba.Offers do
+		if bf > 8 then
+			break
+		end
+		table.insert(be, `{bg.Name} {al(bg.Total)} (+{math.round((bg.Gain or 0) * 1000) / 10}%)`)
+	end
+	table.insert(a8, `Wants: {if #be > 0 then table.concat(be, ", ") else "nothing"}`)
 	if ba.Goal then
 		table.insert(a8, `Goal needs {a2(ba.Goal)}`)
 	end
-	for be, bf in an.GetFutures() do
-		if bf ~= ba.Goal then
-			table.insert(a8, `Later needs {a2(bf)}`)
+	for bf, bg in an.GetFutures() do
+		if bg ~= ba.Goal then
+			table.insert(a8, `Later needs {a2(bg)}`)
 		end
 	end
 end
@@ -62964,11 +63045,17 @@ if aR then
 	end
 	aR = true
 	const bh, bi = pcall(function()
-for bh, bi in bf() do
-			if bh > 1 then
+const bh = aU(table.concat(bd(), "\n"))
+		const bi = string.gsub(`report {az.Name} {os.date"%m-%d %H%M"}`, "[^%w%-]", "_")
+		if ak.PostText(`{bi}.txt`, bh, "Autopilot data report") then
+			return true
+		end
+
+for bj, bk in bf() do
+			if bj > 1 then
 				task.wait(aP)
 			end
-			if not ak.Post(nil, nil, bi) then
+			if not ak.Post(nil, nil, bk) then
 				return false
 			end
 		end
@@ -63976,7 +64063,8 @@ end
 const function aK(aL)
 
 as.Request("Gumdrops", aD(aL))
-	return as.GetTimeLeft() == nil and not as.Run({}, 0)
+
+return not ae.autopilot and as.GetTimeLeft() == nil and not as.Run({}, 0)
 end
 
 const function aL()
