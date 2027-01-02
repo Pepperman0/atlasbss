@@ -69,12 +69,13 @@ const function get_value(parent: Instance, name: string): string | number | nil
 	return if value and value:IsA("ValueBase") then (value :: any).Value else nil
 end
 
---- Finds an item in any shop by its name or type
-const function Find(name: string): ShopItem?
-	const cached = found_items[name]
-	if cached then
-		return cached
-	end
+--most lookups are for things no shop sells, going through every shop for each of them was most of the planner's time
+const INDEX_INTERVAL = 300
+const index: { [string]: { Shop: Instance, Pack: Types.ItemPack }? } = {}
+local next_index = 0
+
+const function build_index()
+	table.clear(index)
 
 	for _, shop in workspace.Shops:GetChildren() do
 		--shops of other places
@@ -85,30 +86,47 @@ const function Find(name: string): ShopItem?
 
 		for _, item in items:GetChildren() do
 			const category, item_type = get_value(item, "ItemCategory"), get_value(item, "ItemType")
-
-			if
-				type(category) == "string"
-				and type(item_type) == "string"
-				and (item.Name == name or item_type == name)
-			then
-				const amount = get_value(item, "ItemAmount")
-				const found: ShopItem = {
-					Name = name,
-					Shop = shop,
-					Pack = {
-						Category = category,
-						Type = item_type,
-						Amount = if type(amount) == "number" then amount else nil,
-					},
-				}
-
-				found_items[name] = found
-				return found
+			if type(category) ~= "string" or type(item_type) ~= "string" then
+				continue
 			end
+
+			const amount = get_value(item, "ItemAmount")
+			const entry = {
+				Shop = shop,
+				Pack = {
+					Category = category,
+					Type = item_type,
+					Amount = if type(amount) == "number" then amount else nil,
+				},
+			}
+
+			--the first shop wins
+			index[item.Name] = index[item.Name] or entry
+			index[item_type] = index[item_type] or entry
 		end
 	end
+end
 
-	return nil
+--- Finds an item in any shop by its name or type
+const function Find(name: string): ShopItem?
+	const cached = found_items[name]
+	if cached then
+		return cached
+	end
+
+	if os.clock() >= next_index then
+		next_index = os.clock() + INDEX_INTERVAL
+		build_index()
+	end
+
+	const entry = index[name]
+	if not entry then
+		return nil
+	end
+
+	const found: ShopItem = { Name = name, Shop = entry.Shop, Pack = entry.Pack }
+	found_items[name] = found
+	return found
 end
 
 const function Owns(item: ShopItem, data: Types.ClientStatCache): boolean
