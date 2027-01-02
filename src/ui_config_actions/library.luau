@@ -1,11 +1,38 @@
 const Types = require("@s/types")
+const State = require("@s/state")
 const Modals = require("@s/ui_modals")
 
 const Config = require("@s/core/config")
 const StateConfig = Config.State
 const OnChange = Config.OnChange
 
+--autopilot sets everything in the other ones by itself
+const AUTOPILOT_TABS: { [string]: boolean? } = {
+	Search = true,
+	Home = true,
+	Autopilot = true,
+	Webhook = true,
+	Settings = true,
+	Config = true,
+	Configs = true,
+	Dev = true,
+}
+
 return function(library: Types.UI)
+	const function update_tabs()
+		const hide = StateConfig.autopilot and not StateConfig.autopilot_all_tabs
+		for _, tab in library.Tabs do
+			if tab then
+				tab.Button.Visible = not hide or AUTOPILOT_TABS[tab.Button.TextLabel.Text] == true
+			end
+		end
+	end
+
+	State.UI = library
+	Config.Subscribe("autopilot", update_tabs)
+	Config.Subscribe("autopilot_all_tabs", update_tabs)
+	update_tabs()
+
 	const function update_title(value: Config.ConfigValue?)
 		library.SetTitle(if type(value) == "string" then value else nil)
 	end

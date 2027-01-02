@@ -62,6 +62,7 @@ const function create_search_item(
 		Blacklist = blacklist,
 		SearchText = string.lower(`{title}{id or ""}`),
 		IsAvailable = is_available,
+		Target = target,
 		NavigateTo = navigate_to,
 	}
 end
@@ -135,7 +136,10 @@ return function(ui: Types.UI, schema: Types.Schema): { Types.SearchItem }
 				local blacklist = false
 
 				if item.Kind == "label" then
-					CreateLabel(folder.Box, item.Text, item.ID, item.Options)
+					local label: TextLabel
+					label = CreateLabel(folder.Box, item.Text, item.ID, item.Options, function(height)
+						folder.SetChildHeight(label, height)
+					end)
 					continue
 				elseif item.Kind == "space" then
 					CreateSpace(folder.Box, item.Height)

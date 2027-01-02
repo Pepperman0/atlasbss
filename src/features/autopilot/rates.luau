@@ -123,6 +123,44 @@ const function GetIncome(): number?
 	return GetRecent()
 end
 
+--pollen that quests counted in a field. It isn't the same as honey, bonuses and abilities only raise one of them.
+const POLLEN = "@Pollen "
+
+--- Adds the progress that a quest made while one field was farmed
+const function AddPollen(field: string, hours: number, pollen: number)
+	Add(POLLEN .. field, hours, pollen, {})
+end
+
+--- Pollen per hour that counts for quests. `honey` is what the field makes, for fields without a measurement.
+const function GetPollen(field: string?, honey: number): number
+	const measured = if field then GetHoney(POLLEN .. field) else nil
+	if measured and measured > 0 then
+		return measured
+	end
+
+	--other fields show how much pollen this account gets for its honey
+	local pollen, made = 0, 0
+	for name, rate in fields do
+		const other = if string.sub(name, 1, #POLLEN) == POLLEN then string.sub(name, #POLLEN + 1) else nil
+		const other_pollen = if other then GetHoney(name) else nil
+		const other_honey = if other then GetHoney(other) else nil
+		if rate and other_pollen and other_honey and other_pollen > 0 and other_honey > 0 then
+			pollen += other_pollen
+			made += other_honey
+		end
+	end
+	return if made > 0 then honey * pollen / made else honey
+end
+
+--- A hive that changed its color makes something else everywhere
+const function ForgetFields()
+	for name in fields do
+		if string.sub(name, 1, 1) ~= "@" or string.sub(name, 1, #POLLEN) == POLLEN then
+			fields[name] = nil
+		end
+	end
+end
+
 --how much of the promised gain earlier purchases really brought, saved with the rest
 const GAINS = "@Gains"
 const MIN_SHARE, MAX_SHARE = 0.5, 1.5
@@ -293,6 +331,9 @@ return {
 	Add = Add,
 	GetHoney = GetHoney,
 	GetItem = GetItem,
+	AddPollen = AddPollen,
+	ForgetFields = ForgetFields,
+	GetPollen = GetPollen,
 	GetRecent = GetRecent,
 	GetIncome = GetIncome,
 	GetTimes = GetTimes,

@@ -27,6 +27,9 @@ export type ModelGear = {
 	read Tool: number?,
 	--everything that isn't a plain stat, a guess
 	read Extra: number?,
+	--only bought by a target that has to own it. It's in the list so nothing worse is bought for an account that
+	--already has one.
+	read Special: boolean?,
 	--more than one can be used at once, this is what one more is worth
 	read Gain: number?,
 }
@@ -65,6 +68,7 @@ const gear: { ModelGear } = {
 	{ Name = "Elite Barrel", Line = "Bag", Capacity = 125000, Convert = 0.7 },
 	{ Name = "Port-O-Hive", Line = "Bag", Capacity = 250000, Convert = 1, Instant = 0.05 },
 	{ Name = "Blue Port-O-Hive", Line = "Bag", Capacity = 400000, Convert = 1.6, Instant = 0.1, Blue = 0.1 },
+	{ Name = "Red Port-O-Hive", Line = "Bag", Capacity = 400000, Convert = 1.6, Instant = 0.1, Special = true },
 	{ Name = "Porcelain Port-O-Hive", Line = "Bag", Capacity = 600000, Convert = 2.5, Instant = 0.1, AtHive = 1.25 },
 	{
 		Name = "Coconut Canister",
@@ -78,22 +82,32 @@ const gear: { ModelGear } = {
 	},
 
 	{ Name = "Rake", Line = "Tool", Tool = 12 },
+	{ Name = "Clippers", Line = "Tool", Tool = 16, Special = true },
 	{ Name = "Magnet", Line = "Tool", Tool = 22 },
 	{ Name = "Vacuum", Line = "Tool", Tool = 32 },
 	{ Name = "Super-Scooper", Line = "Tool", Tool = 40 },
 	{ Name = "Pulsar", Line = "Tool", Tool = 55 },
 	{ Name = "Electro-Magnet", Line = "Tool", Tool = 72 },
+	--what the red and white ones collect on a blue field is a guess
+	{ Name = "Scissors", Line = "Tool", Tool = 80, Special = true },
 	{ Name = "Honey Dipper", Line = "Tool", Tool = 109 },
+	{ Name = "Scythe", Line = "Tool", Tool = 120, Special = true },
+	{ Name = "Golden Rake", Line = "Tool", Tool = 200, Special = true },
 	{ Name = "Bubble Wand", Line = "Tool", Tool = 256 },
+	{ Name = "Spark Staff", Line = "Tool", Tool = 270, Special = true },
 	--less blue pollen than the wand, the light pillar makes up for it
 	{ Name = "Porcelain Dipper", Line = "Tool", Tool = 300 },
 	{ Name = "Petal Wand", Line = "Tool", Tool = 634 },
+	{ Name = "Gummyballer", Line = "Tool", Tool = 640, Special = true },
+	{ Name = "Dark Scythe", Line = "Tool", Tool = 650, Special = true },
 	--waves and a blessing of x1.2 on nearly everything after four hours
 	{ Name = "Tide Popper", Line = "Tool", Tool = 700, Extra = 1.5 },
 
 	{ Name = "Helmet", Line = "Hat", Pollen = 0.1 },
 	{ Name = "Propeller Hat", Line = "Hat", Pollen = 0.15, Ability = 0.05 },
 	{ Name = "Beekeeper's Mask", Line = "Hat", Pollen = 0.2, Gather = 0.2, Ability = 0.1 },
+	{ Name = "Honey Mask", Line = "Hat", Pollen = 0.2, Gather = 0.2, Ability = 0.1, Special = true },
+	{ Name = "Fire Mask", Line = "Hat", Pollen = 0.2, Gather = 0.2, Ability = 0.15, Special = true },
 	{
 		Name = "Bubble Mask",
 		Line = "Hat",
@@ -103,6 +117,7 @@ const gear: { ModelGear } = {
 		Ability = 0.15,
 		Extra = 1.05,
 	},
+	{ Name = "Demon Mask", Line = "Hat", TimesBlue = 1.5, Bag = 2, Ability = 0.2, Special = true },
 	{
 		Name = "Diamond Mask",
 		Line = "Hat",
@@ -137,6 +152,10 @@ const gear: { ModelGear } = {
 
 	{ Name = "Bomber Guard", Line = "Left", Capacity = 15000 },
 	{ Name = "Looker Guard", Line = "Left", Capacity = 15000, Extra = 1.01 },
+	{ Name = "Brave Guard", Line = "Left", Capacity = 15000, Special = true },
+	{ Name = "Red Guard", Line = "Left", Capacity = 25000, Special = true },
+	{ Name = "Elite Red Guard", Line = "Left", Capacity = 75000, Special = true },
+	{ Name = "Riley Guard", Line = "Left", Capacity = 150000, Special = true },
 	{ Name = "Crimson Guard", Line = "Left", Capacity = 250000, Extra = 1.04 },
 
 	--flowers grow back faster
@@ -259,6 +278,17 @@ const bees: { [string]: BeeStats? } = {
 }
 Model.Bees = bees
 const UNKNOWN_BEE: BeeStats = { Color = "White", Gather = 10, Convert = 80 }
+
+--- How many bees of a hive have each color
+function Model.CountColors(hive: ModelHive): { [string]: number }
+	const counts: { [string]: number } = { Blue = 0, Red = 0, White = 0 }
+	for _, bee in hive do
+		const stats = Model.Bees[bee.Type]
+		const color = if stats then stats.Color else "White"
+		counts[color] += 1
+	end
+	return counts
+end
 
 --the hive bonus of a gifted type only counts once
 const gifted: { [string]: ModelBonus? } = {

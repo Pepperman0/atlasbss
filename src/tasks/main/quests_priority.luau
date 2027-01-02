@@ -18,7 +18,9 @@ const Player = Services.LocalPlayer
 const Players = Services.Players
 const WaitWhile = Services.WaitWhile
 
+const Autopilot = require("@s/features/autopilot")
 const Stickers = require("@s/features/stickers")
+const Limits = require("@s/features/autopilot/limits")
 const Bees = require("@s/features/autopilot/bees")
 const Blender = require("@s/features/autopilot/blender")
 const Plan = require("@s/features/autopilot/plan")
@@ -49,7 +51,8 @@ const function get_shared(): number
 end
 
 const function get_owned(item: string): number
-	return Remotes.Cache().Eggs[item :: Types.EggTypeName] or 0
+	const data = Remotes.Cache()
+	return (if StateConfig.autopilot then Limits.GetEggs(data) else data.Eggs :: any)[item] or 0
 end
 
 --- Treats can gift a planned bee that likes them, otherwise they help the lowest level bee the most
@@ -87,7 +90,7 @@ const function use_jelly(quest: Types.QuestData): boolean
 	const amount = get_remaining(quest)
 	const spare = Plan.GetSpareBees(Bees.Get(Remotes.Cache()))[1]
 
-	if amount <= 0 or not spare or get_owned("RoyalJelly") < amount then
+	if amount <= 0 or not spare or get_owned("RoyalJelly") < amount or not Autopilot.CanSpendJelly(amount) then
 		return false
 	end
 

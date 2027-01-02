@@ -8,6 +8,7 @@ const Move = require("@s/movement").Move
 const Plan = require("@s/features/autopilot/plan")
 const Report = require("@s/features/autopilot/report")
 const Stats = require("@s/features/autopilot/stats")
+const Limits = require("@s/features/autopilot/limits")
 
 const Services = require("@s/services")
 const Player = Services.LocalPlayer
@@ -213,8 +214,9 @@ const function GetTicketPrice(item: ShopItem, data: Types.ClientStatCache): numb
 	return if honey == 0 and #items == 1 and price.Type == "Ticket" then price.Amount else nil
 end
 
+--- Honey that may be spent
 const function GetHoney(): number
-	return Player.CoreStats.Honey.Value
+	return math.max(0, Player.CoreStats.Honey.Value - Limits.GetKeptHoney())
 end
 
 const function get_floor(shop: Instance): Vector3?
@@ -286,8 +288,9 @@ const function Buy(item: ShopItem, amount: number?): boolean
 		return false
 	end
 
+	const eggs = Limits.GetEggs(data)
 	for _, part in items do
-		if (data.Eggs[part.Type :: Types.EggTypeName] or 0) < part.Amount then
+		if (eggs[part.Type] or 0) < part.Amount then
 			return false
 		end
 	end

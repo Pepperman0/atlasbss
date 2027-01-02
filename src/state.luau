@@ -107,6 +107,8 @@ export type State = {
 	SelectedConfig: string,
 	SelectedProfile: SelectedProfile,
 
+	LightMode: boolean?,
+	UI: Types.UI?,
 	Desktop: boolean?,
 	SelectedTab: { Name: string, Index: number }?,
 

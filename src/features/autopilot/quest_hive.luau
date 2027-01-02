@@ -5,6 +5,7 @@ const Remotes = require("@s/remotes")
 const Quests = require("@s/features/quests")
 const Plan = require("@s/features/autopilot/plan")
 const Combos = require("@s/features/autopilot/quest_combos")
+const Limits = require("@s/features/autopilot/limits")
 const Report = require("@s/features/autopilot/report")
 
 --the server needs a moment to notice a combo
@@ -107,7 +108,7 @@ function QuestHive.Next(
 	for _, bee in bees do
 		counts[bee.Type] = (counts[bee.Type] or 0) + 1
 	end
-	const swappers = data.Eggs["Slot-Swapper"] or 0
+	const swappers = Limits.GetEggs(data)["Slot-Swapper"] or 0
 
 	const function stuck(quest: Types.QuestData, why: string)
 		table.insert(QuestHive.Stuck, { Title = quest.Title, Why = why })

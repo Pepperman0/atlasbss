@@ -24,6 +24,8 @@ const Blender = require("@s/features/autopilot/blender")
 const Plan = require("@s/features/autopilot/plan")
 const Shop = require("@s/features/autopilot/shop")
 const Health = require("@s/features/autopilot/health")
+const Consent = require("@s/features/autopilot/consent")
+const Limits = require("@s/features/autopilot/limits")
 const Rates = require("@s/features/autopilot/rates")
 const Telemetry = require("@s/features/autopilot/telemetry")
 const Report = require("@s/features/autopilot/report")
@@ -260,7 +262,7 @@ end
 const function buy_rolling_jelly(): boolean
 	const item = if Autopilot.IsSkipped(JELLY) then nil else Shop.Find(JELLY)
 	const data = Remotes.Cache()
-	if not item or (data.Eggs.RoyalJelly or 0) >= ROLL_BATCH then
+	if not item or (Limits.GetEggs(data).RoyalJelly or 0) >= ROLL_BATCH then
 		return false
 	end
 
@@ -294,7 +296,7 @@ end
 const function buy_discovery_jelly(): boolean
 	const item = if Autopilot.IsSkipped(JELLY) then nil else Shop.Find(JELLY)
 	const data = Remotes.Cache()
-	if not item or (data.Eggs.RoyalJelly or 0) - Autopilot.State.Jelly >= DISCOVERY_MIN then
+	if not item or (Limits.GetEggs(data).RoyalJelly or 0) - Autopilot.State.Jelly >= DISCOVERY_MIN then
 		return false
 	end
 
@@ -326,13 +328,13 @@ const function get_reserved_tickets(data: Types.ClientStatCache): number
 		return 0
 	end
 
-	const missing = math.max(0, DIAMOND_EGGS_NEEDED - (data.Eggs.Diamond or 0))
+	const missing = math.max(0, DIAMOND_EGGS_NEEDED - (Limits.GetEggs(data).Diamond or 0))
 	return missing * (Shop.GetTicketPrice(egg, data) or 0)
 end
 
 --- Magic beans and gumdrops for the slowest thing in `offers`. Stops at the first one that has to be saved for.
 const function buy_with_tickets(offers: { Plan.PlanOffer }, data: Types.ClientStatCache): boolean
-	const tickets = (data.Eggs.Ticket or 0) - get_reserved_tickets(data)
+	const tickets = (Limits.GetEggs(data).Ticket or 0) - get_reserved_tickets(data)
 	for _, name in TICKET_MATERIALS do
 		const item = if Autopilot.IsSkipped(name) then nil else Shop.Find(name)
 		if not item or not Shop.CanReach(item, data) or not Shop.CanBuy(item, data) then
@@ -422,7 +424,7 @@ const function buy_diamond_egg(): boolean
 		or not egg
 		or not tickets
 		or get_reserved_tickets(data) == 0
-		or (data.Eggs.Ticket or 0) < tickets
+		or (Limits.GetEggs(data).Ticket or 0) < tickets
 	then
 		return false
 	end
@@ -484,7 +486,7 @@ end
 --- The first translator goes to Bucko Bee, his quests give blue extracts and a lot of honey later. Riley Bee is next.
 const function give_translator(): boolean
 	const data = Remotes.Cache()
-	if (data.Eggs.Translator or 0) <= 0 or Autopilot.IsSkipped("Translator") then
+	if (Limits.GetEggs(data).Translator or 0) <= 0 or Autopilot.IsSkipped("Translator") then
 		return false
 	end
 
@@ -532,7 +534,7 @@ const function get_spare_tickets(): number
 	const data = Remotes.Cache()
 	--a mythic egg is worth a few hours of jelly at most then, but nothing else makes the blender faster
 	if (Rates.GetIncome() or 0) >= TICKET_INCOME and #Autopilot.GetFutures() > 0 then
-		return math.max(0, math.floor((data.Eggs.Ticket or 0) - get_reserved_tickets(data)))
+		return math.max(0, math.floor((Limits.GetEggs(data).Ticket or 0) - get_reserved_tickets(data)))
 	end
 
 	--the goal is only minutes of blending away with a few of them, instead of hours
@@ -544,14 +546,14 @@ const function get_spare_tickets(): number
 		end
 	end
 	if quick > 0 and quick <= GOAL_TICKETS then
-		return math.min(data.Eggs.Ticket or 0, GOAL_TICKETS)
+		return math.min(Limits.GetEggs(data).Ticket or 0, GOAL_TICKETS)
 	end
 
 	const mask = Shop.Find(DIAMOND_MASK)
 	if Autopilot.State.EventBee or mask and Shop.Owns(mask, data) then
 		return 0
 	end
-	return math.max(0, math.floor((data.Eggs.Ticket or 0) - get_reserved_tickets(data)))
+	return math.max(0, math.floor((Limits.GetEggs(data).Ticket or 0) - get_reserved_tickets(data)))
 end
 
 --- Tries for better stats on the star amulet once there's a lot of honey that nothing needs
@@ -674,6 +676,8 @@ const function refresh()
 
 	const enabled = StateConfig.autopilot
 	if enabled then
+		--before the self-check, it looks for files of older versions
+		Consent.Load()
 		Report.Start()
 		Rates.Start()
 		Telemetry.Start()
@@ -682,7 +686,7 @@ const function refresh()
 
 		--has to run first, it enables the other tasks
 		Autopilot.Refresh(true)
-		Config.Set("autofarm", true)
+		Config.Set("autofarm", not StateConfig.autopilot_pause)
 	else
 		Report.Stop()
 		Rates.Stop()

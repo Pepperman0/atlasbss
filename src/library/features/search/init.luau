@@ -24,6 +24,7 @@ export type SearchItem = {
 	read Blacklist: boolean,
 	read SearchText: string,
 	read IsAvailable: () -> boolean,
+	read Target: GuiObject,
 	read NavigateTo: () -> (),
 }
 

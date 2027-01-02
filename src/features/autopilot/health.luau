@@ -9,12 +9,15 @@ const Bees = require("@s/features/autopilot/bees")
 const Shop = require("@s/features/autopilot/shop")
 const Report = require("@s/features/autopilot/report")
 const Stats = require("@s/features/autopilot/stats")
+const Limits = require("@s/features/autopilot/limits")
 
 const VERSION_PATH = `atlas/_autopilot_version_{Player.UserId}.txt`
 
 const FAIL_COOLDOWN = 600
 const MAX_COOLDOWN = 6 * 3600
 const ALERT_FAILS = 3
+--then it's off until the next start, something in the game has probably changed
+const MAX_FAILS = 6
 
 type Check = {
 	--the name that skips this part of autopilot
@@ -52,6 +55,7 @@ const checks: { Check } = {
 
 --parts that don't work in this version of the game
 const disabled: { [string]: string? } = {}
+const given_up: { [string]: boolean? } = {}
 const fails: { [string]: { Count: number, Last: number }? } = {}
 
 const function get_problem(check: Check): string?
@@ -89,6 +93,7 @@ end
 const function Check(): number
 	table.clear(disabled)
 	table.clear(fails)
+	table.clear(given_up)
 
 	const version = tostring(game.PlaceVersion)
 	const old_version = get_old_version()
@@ -154,7 +159,7 @@ const function Check(): number
 end
 
 const function IsDisabled(key: string): boolean
-	return disabled[key] ~= nil
+	return disabled[key] ~= nil or Limits.IsOff(key)
 end
 
 const function GetDisabled(): { string }
@@ -162,6 +167,11 @@ const function GetDisabled(): { string }
 	for _, check in checks do
 		if disabled[check.Key] then
 			table.insert(names, check.Name)
+		end
+	end
+	for name in given_up do
+		if not table.find(names, name) then
+			table.insert(names, name)
 		end
 	end
 	return names
@@ -182,6 +192,10 @@ const function Fail(key: string): number
 
 	if entry.Count == ALERT_FAILS then
 		Report.Alert(`{key} failed {ALERT_FAILS} times in a row`)
+	elseif entry.Count == MAX_FAILS then
+		disabled[key] = `failed {MAX_FAILS} times in a row`
+		given_up[key] = true
+		Report.Alert(`{key} failed {MAX_FAILS} times in a row, leaving it alone until the next start`)
 	end
 	return cooldown
 end

@@ -1,5 +1,6 @@
 const Types = require("@s/types")
 const Plan = require("@s/features/autopilot/plan")
+const Limits = require("@s/features/autopilot/limits")
 
 const IsBeesmas = require("@s/remotes").IsBeesmas
 const PlanterNames = require("@s/utils/constants/planters/planter_names")
@@ -168,17 +169,88 @@ const BOSSES: { [string]: string } = {
 	Snowbear = "snowbear",
 }
 
+const BOOSTERS: { [string]: string } =
+	{ Blue = "Blue Field Booster", Red = "Red Field Booster", White = "Field Booster" }
+
 const MOBS = { "ladybug", "beetle", "spider", "mantis", "scorpion", "werewolf" }
 
---- Every setting autopilot controls in a stage, `level` is the average bee level
-return function(
-	stage: Plan.PlanStage,
-	level: number,
-	bees: number,
-	main: string,
-	bosses: { [string]: boolean? },
-	learned: { [string]: number? }
-): { [string]: Types.ConfigValue }
+--less to load, draw and run around for. Everything in here only adds a few percent.
+const LIGHT_OFF = {
+	"hidden_stickers",
+	"stacker",
+	"sparkles",
+	"lobs",
+	"meteor",
+	"honeystorm",
+	"sprout_summoner",
+	"sprouts_enabled",
+	"memorymatch_basic",
+	"memorymatch_mega",
+	"memorymatch_night",
+	"memorymatch_extreme",
+	"memorymatch_winter",
+}
+--all of these can be turned off again without a rejoin
+const LIGHT_HIDDEN = {
+	"hide_particles",
+	"hide_duped_tokens",
+	"hide_marks",
+	"hide_blooms",
+	"hide_other_players",
+	"hide_main",
+}
+
+--what "Leave These Alone" turns off besides the things that are bought or used
+const PART_SETTINGS: { [string]: { string } } = {
+	Planters = { "planters_enabled", "quest_planters" },
+	Stickers = { "hidden_stickers", "stacker" },
+	Quests = { "quest_enabled" },
+	["Mobs And Bosses"] = {
+		"ladybug",
+		"beetle",
+		"spider",
+		"mantis",
+		"scorpion",
+		"werewolf",
+		"king_beetle",
+		"tunnel_bear",
+		"ant",
+		"vicious",
+		"mondo",
+		"crab",
+		"windy",
+		"snowbear",
+		"quest_mobs",
+		"quest_ants",
+	},
+	["Feeding Treats"] = { "hive_lvl_up", "hive_buy_treats", "quest_feed_bees" },
+	["Wind Shrine"] = { "windshrine", "quest_windshrine" },
+	["Changing Bees"] = { "quest_rj" },
+}
+--gives something away or uses something up, so it waits until the plan was started
+const SPENDS = { "stacker", "ant", "dispenser_glue", "quest_windshrine", "windshrine" }
+
+--hidden by the light mode, and shown again after it
+local light_was_on = false
+
+export type SettingsInput = {
+	read Stage: Types.PlanStage,
+	--average bee level
+	read Level: number,
+	read Bees: number,
+	read Main: string,
+	read Bosses: { [string]: boolean? },
+	read Learned: { [string]: number? },
+	read Color: string,
+	read Speed: string,
+	read Dry: boolean,
+	read WantsMoonCharms: boolean,
+}
+
+--- Every setting autopilot controls right now
+return function(input: SettingsInput): { [string]: Types.ConfigValue }
+	const stage, level, bees = input.Stage, input.Level, input.Bees
+	const main, bosses, learned = input.Main, input.Bosses, input.Learned
 	const settings: { [string]: Types.ConfigValue } = {}
 
 	for _, id in always_on do
@@ -196,11 +268,11 @@ return function(
 	settings.quest_goo_method = "Passive"
 
 	settings.planters_method = "Nectar"
-	settings.planters_nectar_preset = "Blue"
+	settings.planters_nectar_preset = input.Color
 	settings.planters_nectar_harvest_at = 100
 	settings.planters_nectar_allowed_planters = set_of(PlanterNames)
 
-	settings.boosters_allowed = { ["Blue Field Booster"] = true }
+	settings.boosters_allowed = { [BOOSTERS[input.Color] or "Blue Field Booster"] = true }
 	settings.convert_balloon_at = 45
 	settings.sprouts_plant = false
 
@@ -260,6 +332,41 @@ return function(
 			}
 		do
 			settings[id] = false
+		end
+	end
+
+	if input.Speed ~= "Fast" then
+		settings.hidden_stickers = false
+		settings.fireflies = input.WantsMoonCharms
+	end
+
+	if input.Speed == "Light" then
+		for _, id in LIGHT_OFF do
+			settings[id] = false
+		end
+		settings.fireflies = false
+	end
+	if input.Speed == "Light" or light_was_on then
+		for _, id in LIGHT_HIDDEN do
+			settings[id] = input.Speed == "Light"
+		end
+		light_was_on = input.Speed == "Light"
+	end
+
+	if input.Dry then
+		for _, id in SPENDS do
+			settings[id] = false
+		end
+	end
+	if input.Dry or Limits.IsPartOff("Quests") then
+		--handing one in can also give a sticker away
+		settings.quest_claim = {}
+	end
+	for part, ids in PART_SETTINGS do
+		if Limits.IsPartOff(part) then
+			for _, id in ids do
+				settings[id] = false
+			end
 		end
 	end
 

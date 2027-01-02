@@ -11,6 +11,7 @@ const Bees = require("@s/features/autopilot/bees")
 const Plan = require("@s/features/autopilot/plan")
 const Shop = require("@s/features/autopilot/shop")
 const Health = require("@s/features/autopilot/health")
+const Limits = require("@s/features/autopilot/limits")
 const Report = require("@s/features/autopilot/report")
 const QuestHive = require("@s/features/autopilot/quest_hive")
 const Rates = require("@s/features/autopilot/rates")
@@ -42,7 +43,7 @@ const QUEST_BEES = "quest_bees"
 local next_check = 0
 
 const function get_amount(data: Types.ClientStatCache, item: string): number
-	return data.Eggs[item :: Types.EggTypeName] or 0
+	return Limits.GetEggs(data)[item] or 0
 end
 
 const function use(x: number, y: number, item: string, old: Plan.PlanBee?): boolean

@@ -7,6 +7,7 @@ const Move = require("@s/movement").Move
 const Plan = require("@s/features/autopilot/plan")
 const Shop = require("@s/features/autopilot/shop")
 const Health = require("@s/features/autopilot/health")
+const Limits = require("@s/features/autopilot/limits")
 const Report = require("@s/features/autopilot/report")
 const Stats = require("@s/features/autopilot/stats")
 
@@ -148,7 +149,7 @@ end
 
 --- `tickets` is how many can be spent on finishing crafts
 const function get_next(offers: { Plan.PlanOffer }, tickets: number): Plan.PlanCraft?
-	const owned = Remotes.Cache().Eggs :: { [string]: number? }
+	const owned = Limits.GetEggs(Remotes.Cache())
 	const recipes = GetRecipes()
 
 	--everything that is crafted counts for the quest, so what the goal needs comes first and keeps its ingredients

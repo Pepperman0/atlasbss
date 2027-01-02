@@ -16,6 +16,37 @@ const RunService = require("@s/services").RunService
 const TASK_ERROR_INTERVAL = 1
 const last_task_error: { [string]: number? } = {}
 
+--a main task that breaks every time keeps everything after it from running, farming as well
+const MAX_TASK_ERRORS = 5
+const TASK_ERROR_WINDOW = 600
+--without these nothing would be left to do
+const ALWAYS_RUN: { [string]: boolean? } = { menus = true, quests = true, set_field = true, claim_hive = true }
+const task_errors: { [string]: { Count: number, Since: number }? } = {}
+
+const function stop_broken_task(name: Types.TaskName)
+	if not StateConfig.autopilot or ALWAYS_RUN[name] then
+		return
+	end
+
+	const now = os.clock()
+	const old = task_errors[name]
+	const entry = if old and now - old.Since <= TASK_ERROR_WINDOW then old else { Count = 0, Since = now }
+	task_errors[name] = entry
+	entry.Count += 1
+
+	if entry.Count >= MAX_TASK_ERRORS then
+		task_errors[name] = nil
+		EnabledTasks[name] = nil
+		pcall(function()
+			const notify = assert(State.Notify)
+			notify("Autopilot", `{name} broke {MAX_TASK_ERRORS} times in a row, so it's off until the next start`, {
+				Type = "error",
+				Persistent = true,
+			})
+		end)
+	end
+end
+
 const function should_skip(skip_conditions: { Types.TaskSkipCondition? }): boolean
 	for _, v in skip_conditions do
 		if Context[v] then
@@ -62,6 +93,10 @@ const function run_task(data: Types.Task, fallback: boolean): (boolean | string)
 
 	if ok then
 		return result
+	end
+
+	if not fallback then
+		stop_broken_task(data.Name)
 	end
 
 	const now = os.clock()

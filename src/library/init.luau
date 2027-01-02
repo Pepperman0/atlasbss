@@ -41,6 +41,7 @@ return function(title_text: string): Types.UI
 
 	const initial_size = if desktop then Vector2.new(750, 407) else Vector2.new(450, 280)
 	const tabs: { Types.Tab? } = {}
+	const items: { Types.SearchItem } = {}
 
 	export type UIMainFrame = Frame & {
 		read Bar: Types.BarInstance,
@@ -150,6 +151,8 @@ return function(title_text: string): Types.UI
 		read Main: UIMainFrame,
 		read TabButtons: ScrollingFrame,
 		read Tabs: { Types.Tab? },
+		--every setting that is shown somewhere
+		read Items: { Types.SearchItem },
 		read SetTitle: (string?) -> (),
 		read SetMobileToggle: (boolean) -> (),
 		read Load: (self: UI, schema: Types.Schema) -> (),
@@ -162,6 +165,9 @@ return function(title_text: string): Types.UI
 
 		const search_items = RenderSchema(self, schema)
 		search.SetItems(search_items)
+		for _, item in search_items do
+			table.insert(items, item)
+		end
 	end
 
 	return {
@@ -169,6 +175,7 @@ return function(title_text: string): Types.UI
 		Main = main,
 		TabButtons = tab_buttons,
 		Tabs = tabs,
+		Items = items,
 
 		SetTitle = SetTitle,
 		SetMobileToggle = SetMobileToggle,

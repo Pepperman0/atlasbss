@@ -19,6 +19,7 @@ const GetSettings = require("@s/features/autopilot/settings")
 const Report = require("@s/features/autopilot/report")
 const QuestHive = require("@s/features/autopilot/quest_hive")
 const Health = require("@s/features/autopilot/health")
+const Limits = require("@s/features/autopilot/limits")
 const Rates = require("@s/features/autopilot/rates")
 const Fights = require("@s/features/autopilot/fights")
 const Amulets = require("@s/features/autopilot/amulets")
@@ -31,7 +32,7 @@ const Format = require("@s/utils/format")
 const FormatNum = Format.FormatNum
 const FormatTime = Format.FormatTime
 
-const REFRESH_INTERVAL = 15
+const REFRESH_INTERVAL: { [string]: number } = { Fast = 15, Balanced = 30, Light = 60 }
 const LOG_INTERVAL = 1800
 --a bit less, it's only checked every half hour
 const SUMMARY_INTERVAL = 3500
@@ -100,7 +101,13 @@ const NEVER_DONATE: { [string]: boolean? } = {
 	StarTreat = true,
 	AtomicTreat = true,
 }
-const HONEY_FIELDS = { "Pine Tree Forest", "Bamboo Field", "Blue Flower Field", "Dandelion Field" }
+const HONEY_FIELDS: { [string]: { string } } = {
+	Blue = { "Pine Tree Forest", "Bamboo Field", "Blue Flower Field", "Dandelion Field" },
+	Red = { "Rose Field", "Pepper Patch", "Strawberry Field", "Mushroom Field" },
+	White = { "Pineapple Patch", "Pumpkin Patch", "Spider Field", "Sunflower Field", "Dandelion Field" },
+}
+--a hive farms its own color once it has this many times more bees of it than blue ones
+const COLOR_LEAD = 1.5
 
 export type AutopilotState = {
 	Stage: Types.PlanStage?,
@@ -141,6 +148,10 @@ export type AutopilotState = {
 	Mobs: { [string]: boolean? },
 	--item one planter should grow for
 	PlanterItem: string?,
+	--a red or white target could start now, but isn't allowed to replace blue mythic bees
+	CanSwitch: boolean,
+	--settings in the other tabs that it controls
+	Managed: { [string]: boolean? },
 }
 
 const Autopilot: AutopilotState = {
@@ -160,6 +171,8 @@ const Autopilot: AutopilotState = {
 	Rolling = false,
 	Reserved = {},
 	Mobs = {},
+	CanSwitch = false,
+	Managed = {},
 }
 --purchases that failed, so they don't block the rest
 const skipped: { [string]: number? } = {}
@@ -180,15 +193,46 @@ const function get_level(bees: { Plan.PlanBee }): number
 	return if #bees > 0 then total / #bees else 0
 end
 
+--- The target that is worked on right now, red and white ones start out as a blue hive
 const function GetTarget(): Targets.Target
-	return Targets.Get(StateConfig.autopilot_target)
+	return Targets.GetActive(StateConfig.autopilot_target)
+end
+
+--- True when a red or white target has everything to leave the blue part behind
+const function CanSwitch(data: Types.ClientStatCache, bees: { Plan.PlanBee }): boolean
+	const via = Targets.Get(StateConfig.autopilot_target).Via
+	if not via then
+		return false
+	end
+
+	local count = 0
+	for _, bee in bees do
+		count += if via.Bees[bee.Type] then 1 else 0
+	end
+	if count >= via.Count then
+		return true
+	end
+
+	const item = Shop.Find(via.Gear)
+	return item ~= nil and Shop.Owns(item, data) and get_level(bees) >= via.Level
 end
 
 local planned_target: Targets.Target?
+--fields and boosters follow this
+local main_color = "Blue"
 
 const function update_target()
-	const target = GetTarget()
+	const data = Remotes.Cache()
+	const bees = Bees.Get(data)
+	const ready = CanSwitch(data, bees)
+	const switched = ready and StateConfig.autopilot_convert
+	const target = Targets.SetActive(StateConfig.autopilot_target, switched)
+	Autopilot.CanSwitch = ready and not switched
+	Plan.SetReplaceMythics(switched)
 	if target ~= planned_target then
+		if switched and planned_target and planned_target.Name == target.Name then
+			Rates.ForgetFields()
+		end
 		planned_target = target
 		Plan.SetTarget(target, Model.Gear)
 	end
@@ -265,7 +309,7 @@ const function get_offer(name: string, recipes: { [string]: Plan.PlanRecipe? }):
 	end
 
 	costs[name] = items
-	const needs = Plan.GetNeeds(items, data.Eggs :: { [string]: number? }, recipes)
+	const needs = Plan.GetNeeds(items, Limits.GetEggs(data), recipes)
 	return {
 		Name = name,
 		Honey = honey,
@@ -324,6 +368,10 @@ const function find_gear(recipes: { [string]: Plan.PlanRecipe? }, state: HiveSta
 	const data = Remotes.Cache()
 	const skip: { [string]: boolean? } = {}
 	const offers: { Plan.PlanOffer } = {}
+
+	if Limits.IsPartOff("Gear") then
+		return offers
+	end
 
 	for _, gear in Plan.Gear do
 		const item = Shop.Find(gear.Name)
@@ -392,7 +440,7 @@ end
 
 const function has_free_egg(data: Types.ClientStatCache): boolean
 	for _, egg in FREE_EGGS do
-		if (data.Eggs[egg :: Types.EggTypeName] or 0) > 0 then
+		if (Limits.GetEggs(data)[egg] or 0) > 0 then
 			return true
 		end
 	end
@@ -442,7 +490,7 @@ const function find_levels(state: HiveState): Plan.PlanOffer?
 	end
 
 	const target = lowest + 1
-	if target > 25 or Report.IsDry() then
+	if target > 25 or Report.IsDry() or is_skipped(LEVELS) then
 		return nil
 	end
 
@@ -518,10 +566,10 @@ const function can_add_slot(data: Types.ClientStatCache): boolean
 	return price ~= nil and price < math.max(Rates.GetIncome() or 0, 1) * MAX_SLOT_HOURS + Shop.GetHoney()
 end
 
---- Which bees may be replaced by a mythic. Gifted and event bees only go when there is nothing else left and the
---- target can't be finished without their slot.
+--- Which bees may be replaced by a mythic, the ones that the player keeps never are. Gifted and event bees only go when
+--- there is nothing else left and the target can't be finished without their slot.
 const function GetSpareMode(): Plan.PlanSpareMode
-	if StateConfig.autopilot_replace_all then
+	if StateConfig.autopilot_rule == "Replace Freely" then
 		return "Everything"
 	end
 
@@ -680,7 +728,7 @@ end
 --- Everything in the inventory the current goal doesn't need
 const function GetSpareItems(): { [string]: number? }
 	const spare: { [string]: number? } = {}
-	for name, amount in Remotes.Cache().Eggs :: { [string]: number? } do
+	for name, amount in Limits.GetEggs(Remotes.Cache()) do
 		const left = (amount or 0) - math.max(Autopilot.Reserved[name] or 0, KEEP_ITEMS[name] or 0)
 		if left > 0 then
 			spare[name] = left
@@ -690,7 +738,11 @@ const function GetSpareItems(): { [string]: number? }
 end
 
 --how much a field makes for a blue hive until it was measured
-const COLOR_SHARE: { [string]: number } = { Blue = 1, White = 0.6, Red = 0.5 }
+const COLOR_SHARE: { [string]: { [string]: number } } = {
+	Blue = { Blue = 1, White = 0.6, Red = 0.5 },
+	Red = { Red = 1, White = 0.6, Blue = 0.5 },
+	White = { White = 1, Blue = 0.7, Red = 0.7 },
+}
 --one stack of a field boost adds 100% to a bonus that is already about 200%
 const BOOST_GAIN, WIND_GAIN = 0.45, 0.3
 --a boost has to last long enough to walk there and use it
@@ -704,6 +756,21 @@ const GOO_GUMDROPS = 300
 const MAX_STUCK = 6
 --a new field has to be this much better than the one the bees are already in
 const STAY = 1.1
+
+--- The color a hive earns the most with
+const function get_main_color(bees: { Plan.PlanBee }): string
+	const color = GetTarget().Color
+	if color then
+		return color
+	end
+
+	const counts = Model.CountColors(bees)
+	return if counts.Red >= 5
+			and counts.Red > counts.Blue * COLOR_LEAD
+			and counts.Red > counts.White
+		then "Red"
+		else "Blue"
+end
 
 const function get_color(field: string): string
 	return if table.find(Field.ListBlue(), field)
@@ -732,7 +799,7 @@ const function GetBoostCrafts(): Plan.PlanOffer?
 		return nil
 	end
 
-	const needs = Plan.GetNeeds(wanted, Remotes.Cache().Eggs :: { [string]: number? }, Blender.GetRecipes())
+	const needs = Plan.GetNeeds(wanted, Limits.GetEggs(Remotes.Cache()), Blender.GetRecipes())
 	return { Name = BOOSTS, Honey = 0, Needs = needs, Items = wanted, Total = 0 }
 end
 
@@ -787,7 +854,7 @@ const function update_reserved(
 		end
 	end
 
-	Autopilot.Reserved = Plan.GetReserved(list, data.Eggs :: { [string]: number? }, recipes)
+	Autopilot.Reserved = Plan.GetReserved(list, Limits.GetEggs(data), recipes)
 end
 
 --- Quests decide what the wind shrine gets, spare treats are used when there's no quest
@@ -801,7 +868,7 @@ const function update_donation(bees: { Plan.PlanBee }, recipes: { [string]: Plan
 		return nil
 	end
 
-	const eggs = Remotes.Cache().Eggs :: { [string]: number? }
+	const eggs = Limits.GetEggs(Remotes.Cache())
 	Quests.Refresh()
 
 	for _, quest in Quests.State.Priority do
@@ -889,26 +956,71 @@ const function get_quest_value(quest: Types.QuestData, income: number): number
 	return value
 end
 
-const function get_quests(income: number): ({ Plan.PlanQuest }, { [string]: number? })
+--quests that would take too long right now, and what to tell the player about them
+const long_quests: { [string]: string? } = {}
+--a quest that was started isn't dropped because of a slow hour
+const KEEP_QUEST = 1.3
+local long_seen: { [string]: boolean? } = {}
+
+--- The longest a collect quest may take, nil without a limit
+const function get_quest_limit(): number?
+	return tonumber(string.match(tostring(StateConfig.autopilot_quest_hours or ""), "^%d+"))
+end
+
+--progress of every collect quest at the last look, so its real speed can be measured
+type QuestMark = { Pollen: number, Time: number, Field: string }
+const quest_marks: { [string]: QuestMark? } = {}
+--longer than any pause between two looks, something else happened in between
+const MAX_MARK_SECONDS = 180
+
+const function measure_quest(quest: Types.QuestData, done: number)
+	const field, key = quest.Field, `{quest.Name or quest.Title}/{quest.Description}`
+	if quest.Type ~= "Farm" or not field or quest.Color or quest.Tool then
+		return
+	end
+
+	const task1 = State.Task1
+	const is_farming = State.Active
+		and task1 ~= nil
+		and (task1.Name == "quests" or task1.Name == "set_field")
+		and State.FarmingFieldName == field
+	const pollen, now = (quest.Amount or 0) * done, os.clock()
+	const mark = quest_marks[key]
+
+	if is_farming and mark and mark.Field == field and now - mark.Time < MAX_MARK_SECONDS then
+		if now - mark.Time < 10 then
+			return
+		end
+		Rates.AddPollen(field, (now - mark.Time) / 3600, math.max(0, pollen - mark.Pollen))
+	end
+	quest_marks[key] = if is_farming then { Pollen = pollen, Time = now, Field = field } else nil
+end
+
+const function get_quests(income: number, base: number): ({ Plan.PlanQuest }, { [string]: number? })
 	const list: { Plan.PlanQuest } = {}
 	const hours: { [string]: number? } = {}
+	table.clear(long_quests)
 	if not StateConfig.quest_enabled then
 		return list, hours
 	end
 
 	Quests.Refresh()
+	const titles: { [string]: string } = {}
 	for _, quest in Quests.State.List do
 		const amount, progress = quest.Amount, quest.Progress
 		const id = quest.Name or quest.Title
+		const done = if progress then math.clamp(progress[1] or 0, 0, 1) else 0
 		local left = 0.25
 		const item = if quest.Type == "Item" then quest.Item else nil
 		if quest.Type == "Farm" or quest.Type == "Goo" then
-			const done = if progress then math.clamp(progress[1] or 0, 0, 1) else 0
-			--about as much honey as pollen without big bonuses
-			left = (amount or 0) * (1 - done) / math.max(income, 1)
+			measure_quest(quest, done)
+			const field = quest.Field
+			const color = if field then get_color(field) else quest.Color or main_color
+			const honey = if field then Rates.GetHoney(field) else nil
+			const pollen = Rates.GetPollen(field, honey or base * (COLOR_SHARE[main_color][color] or 1))
+			left = (amount or 0) * (1 - done) / math.max(pollen, 1)
 			left /= if quest.Type == "Goo" then GOO_SHARE else 1
 		elseif item then
-			const done = if progress then math.clamp(progress[1] or 0, 0, 1) else 0
 			left = (amount or 0) * (1 - done) / Plan.GetDefaultDrops(item)
 		end
 
@@ -921,18 +1033,61 @@ const function get_quests(income: number): ({ Plan.PlanQuest }, { [string]: numb
 			Hours = left,
 		})
 		hours[id] = (hours[id] or 0) + left
+		titles[id] = quest.Title
 	end
-	return list, hours
+
+	const limit = get_quest_limit()
+	const seen: { [string]: boolean? } = {}
+	if not limit then
+		return list, hours
+	end
+
+	for id, total in hours do
+		const was_short = long_seen[id] == false
+		const too_long = (total or 0) > limit * (if was_short then KEEP_QUEST else 1)
+		seen[id] = too_long
+		if too_long then
+			long_quests[id] =
+				`{titles[id]}: about {math.round(total or 0)} hours of farming at your speed, skipped until it's under {limit}`
+			if not long_seen[id] then
+				Report.Why(
+					`quest {id}`,
+					`Skipping {titles[id]} for now, it would take about {math.round(total or 0)} hours`
+				)
+			end
+		end
+	end
+	long_seen = seen
+
+	--it still gets done on the side whenever something else is farmed there
+	const short: { Plan.PlanQuest } = {}
+	for _, quest in list do
+		if not long_quests[quest.Id] then
+			table.insert(short, quest)
+		end
+	end
+	return short, hours
+end
+
+--a quest may cost this many hours of honey
+const QUEST_COST_HOURS = 2
+
+--- False when a quest needs more royal jelly than it's worth at this income
+const function CanSpendJelly(amount: number): boolean
+	const income = Rates.GetIncome()
+	return income == nil or amount * get_jelly_price() <= income * QUEST_COST_HOURS
 end
 
 --- Goo needs a source, gumdrops that nothing else waits for are the cheapest one
 const function HasGooGumdrops(): boolean
-	return (GetSpareItems().Gumdrops or 0) >= GOO_GUMDROPS
+	return not Report.IsDry() and (GetSpareItems().Gumdrops or 0) >= GOO_GUMDROPS
 end
 
 --- If farming here helps a quest
 const function IsQuestField(quest: Types.QuestData, field: string): boolean
-	if quest.Field then
+	if long_quests[quest.Name or quest.Title] then
+		return false
+	elseif quest.Field then
 		return quest.Field == field
 	elseif quest.Type == "Item" then
 		const fields = Plan.MaterialFields[quest.Item or ""]
@@ -948,14 +1103,14 @@ end
 local wanted_field: string?, wanted_item: string?
 
 const function get_best_field(income: number): (string?, string?)
-	const quests, hours = get_quests(income)
 	local base = 0
-	for _, field in HONEY_FIELDS do
+	for _, field in HONEY_FIELDS[main_color] do
 		base = math.max(base, Rates.GetHoney(field) or 0)
 	end
 	if base <= 0 then
 		base = income
 	end
+	const quests, hours = get_quests(income, base)
 
 	local best: string?, reason: string?
 	local most = 0
@@ -965,7 +1120,7 @@ const function get_best_field(income: number): (string?, string?)
 		end
 
 		const color = get_color(field)
-		const honey = Rates.GetHoney(field) or base * (COLOR_SHARE[color] or 0.5)
+		const honey = Rates.GetHoney(field) or base * (COLOR_SHARE[main_color][color] or 0.5)
 		const boost = get_boost(field)
 		const with_quests = Plan.GetFieldValue(field, color, honey, quests, hours)
 		const value = with_quests * boost * (if field == Autopilot.Field then STAY else 1)
@@ -984,10 +1139,10 @@ end
 
 const function get_honey_field(): string?
 	if StateConfig.autopilot_learn then
-		return Plan.GetHoneyField(HONEY_FIELDS, last_honey_field, FieldAvailable, Rates.GetHoney)
+		return Plan.GetHoneyField(HONEY_FIELDS[main_color], last_honey_field, FieldAvailable, Rates.GetHoney)
 	end
 
-	for _, field in HONEY_FIELDS do
+	for _, field in HONEY_FIELDS[main_color] do
 		if FieldAvailable(field) then
 			return field
 		end
@@ -1101,6 +1256,16 @@ const function GetStuck(): { string }
 	return lines
 end
 
+--- Quests that wait until the account is faster
+const function GetLongQuests(): { string }
+	const lines: { string } = {}
+	for _, line in long_quests do
+		table.insert(lines, line or "")
+	end
+	table.sort(lines)
+	return lines
+end
+
 const function update_labels(bees: { Plan.PlanBee })
 	const goal = Autopilot.Goal
 	const counts: { [string]: number } = {}
@@ -1150,15 +1315,6 @@ const function update_labels(bees: { Plan.PlanBee })
 			else "Honey: measuring"
 	)
 
-	const off = Health.GetDisabled()
-	set_label(
-		"autopilot_health",
-		if #off > 0 then `Self-check: {table.concat(off, ", ")} turned off` else "Self-check: everything works"
-	)
-
-	const stuck = GetStuck()
-	set_label("autopilot_stuck", `Stuck quests: {if #stuck > 0 then table.concat(stuck, "\n") else "none"}`)
-
 	const gift = Plan.GetGiftOrder(bees)[1]
 	set_label(
 		"autopilot_gifts",
@@ -1175,7 +1331,7 @@ const function update_labels(bees: { Plan.PlanBee })
 	set_label("autopilot_next", `After that: {describe_next()}`)
 	set_label(
 		"autopilot_field",
-		`Field: {Autopilot.Field or "?"}{if Autopilot.FieldFor then ` for {Autopilot.FieldFor}` else ""}`
+		`Farming: {Autopilot.Field or "?"}{if Autopilot.FieldFor then ` for {Autopilot.FieldFor}` else ""}`
 	)
 end
 
@@ -1290,7 +1446,7 @@ const function log_status(bees: { Plan.PlanBee })
 		table.insert(parts, `time {times}`)
 	end
 
-	for _, field in HONEY_FIELDS do
+	for _, field in HONEY_FIELDS[main_color] do
 		const honey = Rates.GetHoney(field)
 		if honey then
 			table.insert(parts, `{field} {FormatNum(honey)}/h`)
@@ -1317,12 +1473,43 @@ const function is_main_here(): boolean
 	return main_seen ~= nil and os.clock() - main_seen < MAIN_GONE
 end
 
+--- Fireflies drop them at night, so they're only chased when something needs a lot of moon charms
+const function WantsMoonCharms(): boolean
+	if not StateConfig.autopilot then
+		return true
+	elseif Autopilot.Stage == "Support" then
+		return false
+	end
+
+	const offers = GetFutures()
+	if Autopilot.Goal then
+		table.insert(offers, Autopilot.Goal)
+	end
+	for _, offer in offers do
+		for _, craft in offer.Needs.Crafts do
+			if craft.Type == "MoonCharm" then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 --- Applies the settings of a stage. Only runs when the stage or level changes,
 --- so a setting changed by hand stays that way until then.
 const function apply_settings(stage: Plan.PlanStage, level: number, bees: number)
 	const main = StateConfig.autopilot_main
 	const learned = Fights.GetLearned()
-	local key = `{stage}_{math.floor(level)}_{main}_{Report.IsDry()}`
+	const speed = StateConfig.autopilot_speed
+	local key = `{stage}_{math.floor(level)}_{main}_{Report.IsDry()}_{speed}_{main_color}`
+	const off: { string } = {}
+	for part, is_off in StateConfig.autopilot_leave do
+		if is_off then
+			table.insert(off, part)
+		end
+	end
+	table.sort(off)
+	key ..= table.concat(off)
 	for id, needed in learned do
 		key ..= `_{id}{needed}`
 	end
@@ -1331,7 +1518,19 @@ const function apply_settings(stage: Plan.PlanStage, level: number, bees: number
 	end
 
 	applied = key
-	for id, value in GetSettings(stage, level, bees, main, StateConfig.autopilot_bosses, learned) do
+	for id, value in GetSettings({
+		Stage = stage,
+		Level = level,
+		Bees = bees,
+		Main = main,
+		Bosses = StateConfig.autopilot_bosses,
+		Learned = learned,
+		Color = main_color,
+		Speed = speed,
+		Dry = Report.IsDry(),
+		WantsMoonCharms = WantsMoonCharms(),
+	}) do
+		Autopilot.Managed[id] = true
 		if Config.Defaults[id] ~= nil or id == "follow" then
 			Config.Set(id, value)
 		end
@@ -1343,22 +1542,35 @@ const ANOMALIES = { "bamboo_shoots", "brambles", "sunflower_beams" }
 
 const function update_anomalies()
 	const wanted: { [string]: boolean? } = {}
-	for _, quest in Quests.State.Extras do
+	const allowed = StateConfig.autopilot_speed == "Fast" and not Report.IsDry()
+	for _, quest in if allowed then Quests.State.Extras else {} do
 		for _, name in if quest.Extra then quest.Extra.Tasks or {} else {} do
 			wanted[name] = true
 		end
 	end
 
 	--activating one counts for a quest by itself, and every other task needs a running one
-	Config.Set("runes", next(wanted) ~= nil and not Report.IsDry())
+	Config.Set("runes", next(wanted) ~= nil)
 	for _, name in ANOMALIES do
-		Config.Set(name, (wanted[name] or wanted.runes) == true and not Report.IsDry())
+		Config.Set(name, (wanted[name] or wanted.runes) == true)
 	end
+end
+
+--- Why something is the best thing to save for
+const function explain_goal(goal: Plan.PlanOffer, target: Targets.Target): string
+	const gain = (goal.Gain or 0) * 100
+	const more = if gain >= 0.5 then `about {math.round(gain)}% more honey` else nil
+	if goal.Name == MYTHIC then
+		return "royal jelly for one more mythic bee"
+	elseif table.find(target.Must, goal.Name) then
+		return `{target.Name} needs it{if more then `, and it makes {more}` else ""}`
+	end
+	return if more then `{more}, the most for its price right now` else "nothing else is worth more right now"
 end
 
 --- Looks at the account and decides what to do next
 const function Refresh(force: boolean?)
-	if not force and os.clock() - last_refresh < REFRESH_INTERVAL then
+	if not force and os.clock() - last_refresh < REFRESH_INTERVAL[StateConfig.autopilot_speed] then
 		return
 	end
 
@@ -1376,6 +1588,7 @@ const function Refresh(force: boolean?)
 		Field.Load()
 	end
 
+	main_color = get_main_color(bees)
 	Autopilot.Stage = stage
 	apply_settings(stage, level, #bees)
 
@@ -1510,6 +1723,9 @@ const function Refresh(force: boolean?)
 
 	Autopilot.Rolling = rolling ~= nil
 	Autopilot.Goal, Autopilot.Side, Autopilot.Offers = goal, side, offers
+	if goal and (not last_goal or last_goal.Name ~= goal.Name) then
+		Report.Why(`goal {goal.Name}`, `Saving for {goal.Name} ({FormatNum(goal.Total)}): {explain_goal(goal, target)}`)
+	end
 	Autopilot.Funds = funds
 	--the mask needs its diamond eggs when it's next
 	Autopilot.EventBee = if goal and goal.Name == MASK
@@ -1547,7 +1763,7 @@ const function Refresh(force: boolean?)
 			table.insert(buying, cost)
 		end
 	end
-	Autopilot.Jelly = Plan.GetReserved(buying, data.Eggs :: { [string]: number? }, recipes).RoyalJelly or 0
+	Autopilot.Jelly = Plan.GetReserved(buying, Limits.GetEggs(data), recipes).RoyalJelly or 0
 
 	const quest_treat = update_donation(bees, recipes)
 
@@ -1603,6 +1819,12 @@ const function Refresh(force: boolean?)
 			end
 		end
 	end
+	if field and field ~= Autopilot.Field then
+		Report.Why(
+			`field {field}`,
+			`Farming {field}: {if reason then `it's for {reason}` else "it makes the most honey here"}`
+		)
+	end
 	Autopilot.Field, Autopilot.FieldFor = field, reason
 
 	local missing: { [string]: number? } = {}
@@ -1632,7 +1854,7 @@ const function Refresh(force: boolean?)
 	else
 		Autopilot.LevelBudget = math.max(0, honey - planned)
 	end
-	Config.Set("hive_lvl_up", not Report.IsDry())
+	Config.Set("hive_lvl_up", not Report.IsDry() and not is_skipped(LEVELS))
 	Config.Set("hive_buy_treats", levels and not Report.IsDry())
 	Config.Set("hive_target_lvl", wanted_level)
 
@@ -1659,28 +1881,6 @@ end
 --- Bug runs are for materials, without gear that needs any the time is better spent on honey
 const function NeedsBugRuns(): boolean
 	return not StateConfig.autopilot or next(Autopilot.Mobs) ~= nil
-end
-
---- Fireflies drop them at night, so they're only chased when something needs a lot of moon charms
-const function WantsMoonCharms(): boolean
-	if not StateConfig.autopilot then
-		return true
-	elseif Autopilot.Stage == "Support" then
-		return false
-	end
-
-	const offers = GetFutures()
-	if Autopilot.Goal then
-		table.insert(offers, Autopilot.Goal)
-	end
-	for _, offer in offers do
-		for _, craft in offer.Needs.Crafts do
-			if craft.Type == "MoonCharm" then
-				return true
-			end
-		end
-	end
-	return false
 end
 
 --- True when farming makes a lot more than chasing small things around the map
@@ -1741,6 +1941,7 @@ return {
 	Refresh = Refresh,
 	GetField = GetField,
 	IsQuestField = IsQuestField,
+	CanSpendJelly = CanSpendJelly,
 	GetTarget = GetTarget,
 	Skip = Skip,
 	Fail = Fail,
@@ -1758,6 +1959,7 @@ return {
 	HasMask = HasMask,
 	HasGooGumdrops = HasGooGumdrops,
 	GetStuck = GetStuck,
+	GetLongQuests = GetLongQuests,
 	GetSpareMode = GetSpareMode,
 	GetSpareItems = GetSpareItems,
 	Reset = Reset,

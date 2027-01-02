@@ -8,6 +8,7 @@ require("@s/startup/5.planters")
 require("@s/startup/8.webhook")
 require("@s/startup/9.settings")
 require("@s/startup/10.config")
+require("@s/startup/12.autopilot")
 
 -- main
 require("@s/tasks/main/vicious")

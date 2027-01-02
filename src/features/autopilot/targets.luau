@@ -6,6 +6,15 @@ export type TargetCombo = {
 	read Slots: { { read Type: string, read Gifted: boolean?, read DX: number, read DH: number } },
 }
 
+export type TargetVia = {
+	read Name: string,
+	read Gear: string,
+	read Level: number,
+	--an account with this many of the mythic bees already skips the blue part
+	read Bees: { [string]: boolean? },
+	read Count: number,
+}
+
 export type Target = {
 	read Name: string,
 	--shown in the tab
@@ -36,6 +45,15 @@ export type Target = {
 	--counts quests of this NPC, gear needs them
 	read QuestPool: string?,
 	read Quests: number?,
+	--fields to farm once its own hive is there
+	read Color: ("Blue" | "Red" | "White")?,
+	--grows into another target first, until it owns this gear at this level. Guides agree that blue earns the most
+	--on its own, a red or white hive only pays off with the most expensive tool there is.
+	read Via: TargetVia?,
+	--most gifted bees of a type, only set while a red or white hive is still blue
+	read GiftLimits: { [string]: number? }?,
+	--nobody has tested this one on a real account yet
+	read Experimental: boolean?,
 	--who gets beesmas presents, the ornament that helps the hive most first
 	read Presents: { string },
 }
@@ -167,6 +185,33 @@ const FUZZY_PRESENTS = {
 	"Riley Bee",
 }
 
+const RED_PRESENTS = {
+	"Riley Bee",
+	"Black Bear",
+	"Spirit Bear",
+	"Mother Bear",
+	"Science Bear",
+	"Brown Bear",
+	"Panda Bear",
+	"Dapper Bear",
+	"Onett",
+	"Polar Bear",
+	"Bucko Bee",
+}
+const WHITE_PRESENTS = {
+	"Polar Bear",
+	"Black Bear",
+	"Spirit Bear",
+	"Mother Bear",
+	"Science Bear",
+	"Brown Bear",
+	"Dapper Bear",
+	"Onett",
+	"Panda Bear",
+	"Riley Bee",
+	"Bucko Bee",
+}
+
 const Targets: { [string]: Target } = {
 	["Tad Alt"] = {
 		Name = "Tad Alt",
@@ -293,14 +338,187 @@ const Targets: { [string]: Target } = {
 		QuestPool = "Bucko Bee",
 		Quests = 250,
 	},
+	["Blue Main"] = {
+		Name = "Blue Main",
+		Info = "A blue hive that earns for itself, the best one to leave running.",
+		--17 to 19 buoyant and 9 to 11 tadpole bees in every 2026 guide, the rest are one of each gifted bonus
+		Final = {
+			Tadpole = 10,
+			Music = 4,
+			Baby = 2,
+			Diamond = 3,
+			Shocked = 1,
+			Bucko = 1,
+			Cool = 1,
+			Bumble = 1,
+			Commander = 1,
+			Looker = 1,
+			Stubborn = 1,
+			Ninja = 1,
+			Basic = 1,
+			Festive = 1,
+		},
+		Filler = "Buoyant",
+		Fillers = 15,
+		Growth = GROWTH,
+		Combos = { COMBOS.HyperPop, COMBOS.EmboldeningSong, COMBOS.FurryFriends },
+		GrowthCombos = GROWTH_COMBOS,
+		Slots = 50,
+		SlotsMax = 50,
+		Level = 15,
+		SupportGear = {},
+		Must = { "Diamond Mask", "Petal Belt", "Coconut Canister", "Gummy Boots" },
+		Skip = { ["Gummy Mask"] = true },
+		Passives = { "Pop Star", "Star Shower", "Guiding Star" },
+		NeedsPassive = true,
+		Supports = false,
+		Presents = BLUE_PRESENTS,
+	},
+	["Red Main"] = {
+		Name = "Red Main",
+		Info = "Grows as a blue hive, then turns red once it has the Dark Scythe and level 18.",
+		--the starter hive of the red guides: about 11 precise, 11 spicy, 9 vector and 3 carpenter
+		Final = {
+			Precise = 11,
+			Vector = 9,
+			Carpenter = 3,
+			Tadpole = 2,
+			Baby = 2,
+			Riley = 2,
+			Music = 2,
+			Crimson = 1,
+			Shocked = 1,
+			Commander = 1,
+			Rage = 1,
+			Shy = 1,
+			Festive = 1,
+		},
+		Filler = "Spicy",
+		Fillers = 9,
+		Growth = GROWTH,
+		Combos = {},
+		GrowthCombos = {},
+		Slots = 50,
+		SlotsMax = 50,
+		Level = 18,
+		SupportGear = {},
+		Must = { "Dark Scythe", "Demon Mask" },
+		Skip = NEVER,
+		Passives = { "Scorching Star", "Star Saw" },
+		NeedsPassive = true,
+		Supports = false,
+		Presents = RED_PRESENTS,
+		Color = "Red",
+		Via = {
+			Name = "Blue Main",
+			Gear = "Dark Scythe",
+			Level = 18,
+			Bees = { Precise = true, Spicy = true },
+			Count = 10,
+		},
+		Experimental = true,
+	},
+	["White Main"] = {
+		Name = "White Main",
+		Info = "Grows as a blue hive, then turns white once it has the Gummyballer and level 20.",
+		--about 18 vector, 7 precise and 4 baby
+		Final = {
+			Precise = 7,
+			Fuzzy = 3,
+			Baby = 4,
+			Carpenter = 3,
+			Music = 3,
+			Tadpole = 2,
+			Shocked = 2,
+			Commander = 1,
+			Honey = 1,
+			Looker = 1,
+			Hasty = 1,
+			Stubborn = 1,
+			Gummy = 1,
+			Festive = 1,
+		},
+		Filler = "Vector",
+		Fillers = 15,
+		Growth = GROWTH,
+		Combos = {},
+		GrowthCombos = {},
+		Slots = 50,
+		SlotsMax = 50,
+		Level = 20,
+		SupportGear = {},
+		Must = { "Gummyballer", "Gummy Mask" },
+		Skip = NEVER_FUZZY,
+		Passives = { "Gummy Star", "Star Saw" },
+		NeedsPassive = true,
+		Supports = false,
+		Presents = WHITE_PRESENTS,
+		Color = "White",
+		Via = {
+			Name = "Blue Main",
+			Gear = "Gummyballer",
+			Level = 20,
+			Bees = { Vector = true, Fuzzy = true },
+			Count = 15,
+		},
+		Experimental = true,
+	},
 }
 
 const DEFAULT = "Tad Alt"
 
+const function Get(name: string?): Target
+	return Targets[name or DEFAULT] or Targets[DEFAULT]
+end
+
+--the mythic bees that a blue hive is full of
+const BLUE_MYTHICS = { "Buoyant", "Tadpole" }
+const blue_parts: { [string]: Target? } = {}
+
+--- What an account works on while it's still on the way: the blue target with the gear it needs to switch
+const function get_blue_part(target: Target, via: TargetVia): Target
+	local part = blue_parts[target.Name]
+	if not part then
+		const blue = table.clone(Get(via.Name) :: any)
+		blue.Name = target.Name
+		blue.Info = target.Info
+		blue.Must = table.clone(blue.Must)
+		table.insert(blue.Must, via.Gear)
+		blue.Level = via.Level
+		blue.Skip = target.Skip
+		blue.Experimental = target.Experimental
+		const limits: { [string]: number? } = {}
+		for _, name in BLUE_MYTHICS do
+			limits[name] = target.Final[name] or 0
+		end
+		blue.GiftLimits = limits
+		part = blue :: Target
+		blue_parts[target.Name] = part
+	end
+	return part :: Target
+end
+
+--the target that is being worked on, it differs from the chosen one while a red or white hive is still blue
+local active: Target?
+
+--- `switched` is true once a red or white target left the blue part behind
+const function SetActive(name: string?, switched: boolean): Target
+	const target = Get(name)
+	const via = target.Via
+	const new = if via and not switched then get_blue_part(target, via) else target
+	active = new
+	return new
+end
+
+const function GetActive(name: string?): Target
+	const target = Get(name)
+	return if active and active.Name == target.Name then active else target
+end
+
 return {
 	DEFAULT = DEFAULT,
-	List = { "Tad Alt", "Fuzzy Alt", "Guiding Alt", "Tide Account" },
-	Get = function(name: string?): Target
-		return Targets[name or DEFAULT] or Targets[DEFAULT]
-	end,
+	List = { "Blue Main", "Tad Alt", "Fuzzy Alt", "Guiding Alt", "Tide Account", "Red Main", "White Main" },
+	Get = Get,
+	SetActive = SetActive,
+	GetActive = GetActive,
 }

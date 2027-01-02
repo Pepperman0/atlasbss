@@ -3,6 +3,7 @@ const State = require("@s/state")
 const StateConfig = require("@s/core/config").State
 const Tasks = require("@s/core/tasks")
 const Stats = require("@s/features/autopilot/stats")
+const Consent = require("@s/features/autopilot/consent")
 const Webhook = require("@s/integrations/webhook")
 const Player = require("@s/services").LocalPlayer
 
@@ -25,6 +26,11 @@ const lines: { string } = {}
 const alerts: { string } = {}
 const errors: { [string]: { Count: number, Since: number }? } = {}
 const dry_seen: { [string]: number? } = {}
+
+const WHY_REPEAT = 900
+const MAX_DECISIONS = 40
+const why_seen: { [string]: number? } = {}
+const decisions: { string } = {}
 
 local started = false
 local log_size = 0
@@ -85,14 +91,42 @@ const function report_error(text: string)
 	end
 end
 
+--- Also true until the player started the plan, and while it's paused
 const function IsDry(): boolean
-	return StateConfig.autopilot and StateConfig.autopilot_dry
+	return StateConfig.autopilot
+		and (StateConfig.autopilot_dry or StateConfig.autopilot_pause or not Consent.IsStarted())
+end
+
+--- Remembers a decision and the reason for it. The same one isn't added again for a while.
+const function Why(key: string, text: string)
+	const now = os.clock()
+	if now < (why_seen[key] or 0) then
+		return
+	end
+	why_seen[key] = now + WHY_REPEAT
+
+	table.insert(decisions, `{os.date("%H:%M")} {strip(text)}`)
+	if #decisions > MAX_DECISIONS then
+		table.remove(decisions, 1)
+	end
+	Write("WHY", text)
+end
+
+--- The latest decisions, newest first
+const function GetDecisions(count: number): { string }
+	const latest: { string } = {}
+	for i = #decisions, math.max(1, #decisions - count + 1), -1 do
+		table.insert(latest, decisions[i])
+	end
+	return latest
 end
 
 --- Returns true in a dry run and logs what would have happened. `key` is the decision, so changing amounts
 --- don't log it again all the time.
 const function Dry(key: string, ...: unknown): boolean
 	if not IsDry() then
+		--everything that changes the account asks here first, so this is also where decisions are written down
+		Why(key, join(...))
 		return false
 	end
 
@@ -212,6 +246,8 @@ return {
 	Event = Event,
 	IsDry = IsDry,
 	Dry = Dry,
+	Why = Why,
+	GetDecisions = GetDecisions,
 	Start = Start,
 	Stop = Stop,
 }

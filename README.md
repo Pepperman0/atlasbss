@@ -2,13 +2,25 @@
   <h1>
     <a href="https://gumtune.net"><img src=".github/assets/windy.png" alt="Atlas BSS" width="64" valign="middle" /></a> Atlas BSS
   </h1>
-this is a auto tad alt built specifically for my alt. it doesn't feature full progression but it's personalised to my alt that already has some progress. i'll probably make one from 0 to alt or tide some day after fine tuning this one 
+  <p>
+    <strong>This fork adds Autopilot: it runs a whole account by itself, from a new one to a finished alt or main.</strong><br />
+    <a href="AUTOPILOT.md">Read the guide first</a>, it's still being tested.
+  </p>
+
   <p>
     <a href="https://github.com/Chris12089/atlasbss"><img src="https://img.shields.io/github/stars/Chris12089/atlasbss?style=flat&amp;label=%E2%98%85&amp;color=08C" alt="GitHub stars" /></a>
      <a href="https://github.com/Chris12089/atlasbss/releases"><img src="https://img.shields.io/github/downloads/Chris12089/atlasbss/total" alt="GitHub total downloads" /></a>
     <a href="https://github.com/Chris12089/atlasbss/LICENSE"> <img src="https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg" alt="License: AGPL-3.0-only" /></a>
     <a href="https://discord.gg/KevBAZ3SE9"><img src="https://img.shields.io/badge/Discord-5865F2?logo=discord&logoColor=white" alt="Join the Discord" /></a>
   </p>
+
+Autopilot (this fork):
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Pepperman0/atlasbss/autopilot/release/autopilot.luau"))()
+```
+
+The original Atlas by Chris12089:
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/Chris12089/atlasbss/main/script.lua"))()

@@ -13,6 +13,7 @@ const WaitWhile = Services.WaitWhile
 
 const Dialogs = require("@s/features/dialog")
 const Dialog = Dialogs.Gui
+const Limits = require("@s/features/autopilot/limits")
 const Report = require("@s/features/autopilot/report")
 const Stats = require("@s/features/autopilot/stats")
 const Targets = require("@s/features/autopilot/targets")
@@ -279,11 +280,11 @@ end
 
 --- Best npc for the target that still takes a present
 const function get_present_npc(data: Types.ClientStatCache): (string?, Types.Npc?)
-	if not StateConfig.autopilot or (data.Eggs.Present or 0) <= 0 or Report.IsDry() then
+	if not StateConfig.autopilot or (data.Eggs.Present or 0) <= 0 or Report.IsDry() or Limits.IsPartOff("Presents") then
 		return nil, nil
 	end
 
-	for _, name in Targets.Get(StateConfig.autopilot_target).Presents do
+	for _, name in Targets.GetActive(StateConfig.autopilot_target).Presents do
 		const npc = Remotes.NPCData[name :: Types.NpcName]
 		if
 			npc

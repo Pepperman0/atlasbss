@@ -1,9 +1,11 @@
+const Boot = require("@s/features/autopilot/boot")
+
 const AUTOPILOT_URL = "https://raw.githubusercontent.com/Pepperman0/atlasbss/autopilot/release/autopilot.luau"
 
 const function GetUrl(subdomain: string, t: string?): string
 	if subdomain == "script.lua" then
 		--the official release doesn't have autopilot, so a rejoin has to load this build again
-		return `local ok, source = pcall(game.HttpGet, game, "{AUTOPILOT_URL}") loadstring(if ok then source else readfile("atlas/autopilot.luau"))()`
+		return Boot.GetLoader(AUTOPILOT_URL)
 	elseif t == "dashboard" then
 		return `https://gumtune.net/{subdomain}`
 	elseif t == "dashboard_api" then

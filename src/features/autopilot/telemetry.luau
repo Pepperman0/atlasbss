@@ -32,6 +32,7 @@ const HttpService = Services.HttpService
 const RunService = Services.RunService
 const ReplicatedStorage = Services.ReplicatedStorage
 
+const REPORT_DECISIONS = 20
 const SAVE_PATH = `atlas/_autopilot_report_{Player.UserId}.json`
 const REPORT_SECONDS = 2 * 3600
 --too little to learn anything from
@@ -169,6 +170,11 @@ const function describe_needs(offer: Plan.PlanOffer): string
 	return `{offer.Name}: {list(needs, 12)}`
 end
 
+--- Reports are made to be passed on, so they only have a name when the player wants that
+const function get_name(): string
+	return if StateConfig.autopilot_data_name then Player.Name else "no name"
+end
+
 const function add_head(lines: { string })
 	const period = Stats.Period
 	const data = Remotes.Cache()
@@ -183,7 +189,7 @@ const function add_head(lines: { string })
 	end
 	for _, line in
 		{
-			`AUTOPILOT DATA {Title}, {Player.Name}`,
+			`AUTOPILOT DATA {Title}, {get_name()}`,
 			string.format(
 				"Time: %.2fh running of %.2fh, %i starts%s",
 				hours,
@@ -409,6 +415,9 @@ const function add_open_quests(lines: { string })
 	for _, line in Autopilot.GetStuck() do
 		table.insert(lines, `Stuck: {line}`)
 	end
+	for _, line in Autopilot.GetLongQuests() do
+		table.insert(lines, `Later: {line}`)
+	end
 end
 
 --- How much of the time a buff was on, and how many stacks it had
@@ -490,12 +499,48 @@ const function add_phone(lines: { string })
 	)
 end
 
+--- Everything the player changed in the Autopilot tab, without names
+const function add_settings(lines: { string })
+	const parts: { string } = {}
+	for id, default in Config.Defaults do
+		if string.sub(id, 1, 9) ~= "autopilot" or id == "autopilot_main" then
+			continue
+		end
+
+		const value = (StateConfig :: any)[id]
+		if type(value) == "table" then
+			const on: { string } = {}
+			for name, is_on in value do
+				if is_on then
+					table.insert(on, name)
+				end
+			end
+			table.sort(on)
+			if #on > 0 and id ~= "autopilot_bosses" then
+				table.insert(parts, `{string.sub(id, 11)} {table.concat(on, "+")}`)
+			end
+		elseif value ~= default then
+			table.insert(parts, `{string.sub(id, 11)} {tostring(value)}`)
+		end
+	end
+	table.sort(parts)
+	table.insert(lines, `Changed settings: {if #parts > 0 then table.concat(parts, ", ") else "none"}`)
+end
+
+const function add_decisions(lines: { string })
+	for _, text in Report.GetDecisions(REPORT_DECISIONS) do
+		table.insert(lines, `Decision: {text}`)
+	end
+end
+
 const sections: { { read Name: string, read Add: ({ string }) -> () } } = {
 	{ Name = "Overview", Add = add_head },
 	{ Name = "Fields", Add = add_fields },
 	{ Name = "Tasks", Add = add_tasks },
 	{ Name = "Quests", Add = add_quests },
 	{ Name = "Open quests", Add = add_open_quests },
+	{ Name = "Settings", Add = add_settings },
+	{ Name = "Decisions", Add = add_decisions },
 	{ Name = "Blender", Add = add_blender },
 	{ Name = "Events", Add = add_events },
 	{ Name = "Buffs", Add = add_buffs },
@@ -559,7 +604,7 @@ const function send(): boolean
 	sending = true
 	const ok, done = pcall(function(): boolean
 		const text = clean(table.concat(get_lines(), "\n"))
-		const name = string.gsub(`report {Player.Name} {os.date("%m-%d %H%M")}`, "[^%w%-]", "_")
+		const name = string.gsub(`report {get_name()} {os.date("%m-%d %H%M")}`, "[^%w%-]", "_")
 		if Webhook.PostText(`{name}.txt`, text, "Autopilot data report") then
 			return true
 		end

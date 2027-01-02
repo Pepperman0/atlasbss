@@ -19,6 +19,9 @@ if _G.loading then return end
 _G.loading = true
 
 local autoload_err: string?
+const Boot = require("@s/features/autopilot/boot")
+Boot.Begin()
+
 const ok, initialized = xpcall(function()
 	if not require("@s/checks/executor_support")() then
 		return false
@@ -77,3 +80,9 @@ require("@s/listeners")
 require("@s/tasks/setup")
 require("@s/integrations/dashboard").Connect()
 require("@s/tasks").Start()
+
+task.delay(Boot.GOOD_AFTER, function()
+	if require("@s/state").Active then
+		Boot.Finish()
+	end
+end)

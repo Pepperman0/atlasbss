@@ -7,6 +7,7 @@ const Move = require("@s/movement").Move
 const Plan = require("@s/features/autopilot/plan")
 const Report = require("@s/features/autopilot/report")
 const Stats = require("@s/features/autopilot/stats")
+const Limits = require("@s/features/autopilot/limits")
 
 const Services = require("@s/services")
 const Player = Services.LocalPlayer
@@ -28,6 +29,9 @@ const BEE_TYPE_SETTING = "RollToBeeType"
 --feeding or rolling thousands at once takes the server a while
 const LONG_USE_TIMEOUT = 900
 const CANCEL_TIMEOUT = 15
+
+const REPLACING_EGGS: { [string]: boolean? } =
+	{ Basic = true, Silver = true, Gold = true, Diamond = true, Mythic = true, Star = true, ["Choose-A-Mythic"] = true }
 
 --the character stands still while the server feeds or rolls
 const Busy = { Active = false }
@@ -67,6 +71,11 @@ end
 
 const function Get(data: Types.ClientStatCache): { Plan.PlanBee }
 	const bees: { Plan.PlanBee } = {}
+	Limits.UpdateOwnSlots(data.Honeycomb, function(bee)
+		return bee.Traits ~= nil and table.find(bee.Traits, "Gifted") ~= nil
+			or next(bee.Mutas or {}) ~= nil
+			or GetRarity(bee.Type or "") == "Event"
+	end)
 
 	for column, slots in data.Honeycomb do
 		for row, bee in slots do
@@ -81,17 +90,24 @@ const function Get(data: Types.ClientStatCache): { Plan.PlanBee }
 				mutations[Remotes.GetMutationGroup(name) or name] = true
 			end
 
+			const rarity = GetRarity(bee_type)
+			const gifted = bee.Traits ~= nil and table.find(bee.Traits, "Gifted") ~= nil
+			const leftover = leftovers[`{x},{y}`] == bee_type
+			--a bee that only came out of a roll without luck was never the player's
+			const special = not leftover and (gifted or rarity == "Event" or next(mutations) ~= nil)
+
 			table.insert(bees, {
 				X = x,
 				Y = y,
 				Type = bee_type,
 				Level = bee.Lvl or 1,
-				Rarity = GetRarity(bee_type),
-				Gifted = bee.Traits ~= nil and table.find(bee.Traits, "Gifted") ~= nil,
+				Rarity = rarity,
+				Gifted = gifted,
+				Locked = Limits.IsLocked(x, y, bee_type, special),
 				Mutations = mutations,
 				Beequip = bee.Equips ~= nil and next(bee.Equips) ~= nil,
 				Favorite = GetFavorite(bee_type),
-				Leftover = leftovers[`{x},{y}`] == bee_type,
+				Leftover = leftover,
 			})
 		end
 	end
@@ -142,9 +158,26 @@ const function disable_auto_jelly(data: Types.ClientStatCache)
 	end
 end
 
+--- The last check before something is used on a slot. Treats never replace a bee, everything else does.
+const function is_allowed(x: number, y: number, item: string): boolean
+	if not Limits.CanUse(item) then
+		return false
+	end
+
+	const replaces = string.find(item, "Jelly", 1, true) ~= nil
+		or string.find(item, "Bee$") ~= nil
+		or REPLACING_EGGS[string.gsub(item, "^Gifted", "")] == true
+	const bee = if replaces then get_bee(Remotes.Cache(), x, y) else nil
+	if bee and (bee.Locked or bee.Rarity == "Mythic" and not Plan.CanReplaceMythics()) then
+		Report.Write("WARN", `Left the {bee.Type} Bee on {x},{y} alone, it's protected`)
+		return false
+	end
+	return true
+end
+
 --- Uses one egg or jelly on a slot and returns the bee that came out
 const function Use(x: number, y: number, item: string): Plan.PlanBee?
-	if not GoToHive() then
+	if not is_allowed(x, y, item) or not GoToHive() then
 		return nil
 	end
 
@@ -189,7 +222,7 @@ const function UseUntil(
 	amount: number,
 	until_found: boolean | "Mutation"
 ): Plan.PlanBee?
-	if not GoToHive() then
+	if not is_allowed(x, y, item) or not GoToHive() then
 		return nil
 	end
 
@@ -376,6 +409,8 @@ const function Swap(swap: Plan.PlanSwap): boolean
 		Remotes.Cache().Honeycomb = honeycomb
 	end
 
+	Limits.OnSwap(swap.FromX, swap.FromY, swap.ToX, swap.ToY)
+
 	--the bees in both slots are different now
 	leftovers[`{swap.FromX},{swap.FromY}`] = nil
 	leftovers[`{swap.ToX},{swap.ToY}`] = nil
@@ -390,6 +425,7 @@ return {
 	Busy = Busy,
 
 	Get = Get,
+	GetRarity = GetRarity,
 	GetPlannedRarities = GetPlannedRarities,
 	GoToHive = GoToHive,
 	Use = Use,

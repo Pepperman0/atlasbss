@@ -54,6 +54,8 @@ export type SchemaSpace = {
 }
 
 export type LabelOptions = {
+	--uses as many lines as the text needs
+	read Wrap: boolean?,
 	read Indent: boolean?,
 	read ShowIf: ShowIf?,
 }

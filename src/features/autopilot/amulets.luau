@@ -70,7 +70,7 @@ const function GetPassive(data: Types.ClientStatCache): string?
 		end
 	end
 
-	for _, name in Targets.Get(StateConfig.autopilot_target).Passives do
+	for _, name in Targets.GetActive(StateConfig.autopilot_target).Passives do
 		if found[name] then
 			return name
 		end

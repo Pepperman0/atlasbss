@@ -45,9 +45,12 @@ Plan.SLOTS_MAX = 50
 export type PlanGear = {
 	read Name: string,
 	read Line: string?,
+	read Special: boolean?,
 }
 
 local gear: { PlanGear } = {}
+--gear the target has to own in the end
+const must: { [string]: boolean? } = {}
 Plan.Gear = gear
 Plan.SupportGear = {} :: { string }
 
@@ -74,7 +77,10 @@ function Plan.GetGearCandidates(owned: { [string]: boolean? }, skip: { [string]:
 	const candidates: { PlanGear } = {}
 	for i, item in gear do
 		const rank = if item.Line then best_rank[item.Line] else nil
-		if not owned[item.Name] and not (skip and skip[item.Name]) and (not rank or rank < i) then
+		const wanted = not item.Special or must[item.Name]
+		--gear that the target needs is bought even when something else of its kind counts as better
+		const is_better = not rank or rank < i or must[item.Name]
+		if wanted and is_better and not owned[item.Name] and not (skip and skip[item.Name]) then
 			table.insert(candidates, item)
 		end
 	end
@@ -711,6 +717,8 @@ export type PlanBee = {
 	--mutation groups
 	Mutations: { [string]: boolean? },
 	Beequip: boolean,
+	--the player wants to keep it
+	Locked: boolean?,
 	--treat with a chance to gift it, event bees don't have one
 	Favorite: string?,
 	--came out of a roll that ran out of jelly, so it was never meant to stay
@@ -722,6 +730,7 @@ const RARITY_RANK: { [string]: number? } = { Common = 1, Rare = 2, Epic = 3, Leg
 export type PlanPhase = "Growth" | "Final"
 
 export type PlanTarget = {
+	read GiftLimits: { [string]: number? }?,
 	read Final: { [string]: number? },
 	read Filler: string?,
 	read Fillers: number,
@@ -733,6 +742,7 @@ export type PlanTarget = {
 	read Level: number,
 	read SupportGear: { string },
 	read Skip: { [string]: boolean? },
+	read Must: { string },
 	read Supports: boolean,
 }
 
@@ -759,15 +769,24 @@ const function load_phase(wanted: PlanPhase)
 end
 
 --- Everything after this plans for another account. Bees that are already there stay as long as they're useful.
+--gifted bees can't be replaced, so a hive that changes its color later only gifts what it keeps
+local gift_limits: { [string]: number? }?
+
 function Plan.SetTarget(new: PlanTarget, all_gear: { read [number]: PlanGear })
 	target = new
 	filler = new.Filler
+	gift_limits = new.GiftLimits
 	out_of_spares = false
 	Plan.SLOTS_BEFORE_GEAR = new.Slots
 	Plan.SLOTS_MAX = new.SlotsMax
 	Plan.SUPPORT_LEVEL = new.Level
 	Plan.FILLERS = new.Fillers
 	Plan.SupportGear = new.SupportGear
+
+	table.clear(must)
+	for _, name in new.Must do
+		must[name] = true
+	end
 
 	table.clear(gear)
 	for _, item in all_gear do
@@ -856,6 +875,17 @@ function Plan.GetMissingGifted(bees: { PlanBee }, types: { [string]: string? }):
 	return missing
 end
 
+--a blue hive that turns red has to give up its blue mythic bees, only when the player allowed it
+local replace_mythics = false
+
+function Plan.SetReplaceMythics(allowed: boolean)
+	replace_mythics = allowed
+end
+
+function Plan.CanReplaceMythics(): boolean
+	return replace_mythics
+end
+
 const function is_special(bee: PlanBee): boolean
 	return bee.Gifted or bee.Beequip or next(bee.Mutations) ~= nil
 end
@@ -865,7 +895,7 @@ const function is_changed(bee: PlanBee): boolean
 end
 
 const function is_protected(bee: PlanBee): boolean
-	return is_changed(bee) or (RARITY_RANK[bee.Rarity] or 6) >= 5
+	return bee.Locked == true or is_changed(bee) or (RARITY_RANK[bee.Rarity] or 6) >= 5
 end
 
 --"Duplicates" keeps one bee of every type, "Mythic" only keeps bees of the plan,
@@ -897,7 +927,7 @@ function Plan.GetSpareBees(bees: { PlanBee }, mode: PlanSpareMode?, borrowed: bo
 	const function take(least: number, allowed: (PlanBee) -> boolean)
 		for _, bee in sorted do
 			const keep = math.max(quotas[bee.Type] or 0, quest_bees[bee.Type] or 0, least)
-			if not taken[bee] and counts[bee.Type] > keep and allowed(bee) then
+			if not taken[bee] and not bee.Locked and counts[bee.Type] > keep and allowed(bee) then
 				counts[bee.Type] -= 1
 				taken[bee] = true
 				table.insert(spare, bee)
@@ -940,6 +970,13 @@ function Plan.GetSpareBees(bees: { PlanBee }, mode: PlanSpareMode?, borrowed: bo
 		--more than the hive has a place for, even when they're gifted
 		take(0, function(bee)
 			return bee.Rarity ~= "Mythic" and quotas[bee.Type] ~= nil
+		end)
+	end
+
+	--always the last ones, so a slot that already gave one up is rolled until it's done
+	if replace_mythics and (mode == "Mythic" or mode == "Everything") then
+		take(0, function(bee)
+			return bee.Rarity == "Mythic" and bee.Type ~= filler and not is_special(bee)
 		end)
 	end
 
@@ -1197,6 +1234,7 @@ function Plan.GetDiscoverySlot(bees: { PlanBee }): PlanBee?
 			then counts[bee.Type] * 100 - bee.Level
 			elseif
 				bee.Gifted
+				and not bee.Locked
 				and gifted[bee.Type] > 1
 				and not bee.Beequip
 				and next(bee.Mutations) == nil
@@ -1251,7 +1289,9 @@ function Plan.GetGiftOrder(bees: { PlanBee }): { PlanBee }
 		const count = (counts[bee.Type] or 0) + 1
 		const quota = quotas[bee.Type]
 		--more of a helper than planned gets replaced later
-		if quota and count > quota then
+		const limits = gift_limits
+		const limit = if limits then limits[bee.Type] else nil
+		if quota and count > quota or limit and count > limit then
 			continue
 		end
 		counts[bee.Type] = count

@@ -59,7 +59,7 @@ end
 --- Autopilot knows which passives and colors its target needs
 const function score(info: string): number
 	if StateConfig.autopilot then
-		return Plan.ScoreAmulet(info, Targets.Get(StateConfig.autopilot_target).Passives)
+		return Plan.ScoreAmulet(info, Targets.GetActive(StateConfig.autopilot_target).Passives)
 	end
 	return get_score(info)
 end
@@ -73,7 +73,7 @@ const function is_better(name: string, old_info: string, new_info: string): bool
 		const old = if amulet then amulet.Type else nil
 		if old and get_group(old) == get_group(name) and get_tier(old) ~= get_tier(name) then
 			--a better tier without the passive that the target needs would be a step back
-			const target = if StateConfig.autopilot then Targets.Get(StateConfig.autopilot_target) else nil
+			const target = if StateConfig.autopilot then Targets.GetActive(StateConfig.autopilot_target) else nil
 			const passive = if target and target.NeedsPassive then target.Passives[1] else nil
 			if passive and string.find(old_info, passive, 1, true) and not string.find(new_info, passive, 1, true) then
 				return false
