@@ -21,7 +21,7 @@ local function read_sources(node)
 	local path = if node.className == "ModuleScript" and node.filePaths then node.filePaths[1] else nil
 	if path then
 		--the old names of methods still work in Roblox
-		sources[path] = string.gsub(fs.readFile(path), ":inverse%(", ":Inverse(")
+		sources[path] = string.gsub(string.gsub(fs.readFile(path), ":inverse%(", ":Inverse("), ":lerp%(", ":Lerp(")
 	end
 	for _, child in node.children or {} do
 		read_sources(child)
@@ -36,6 +36,8 @@ export type Options = {
 	Starter: string?,
 	Level: number,
 	Honey: number,
+	--answers for the game's remotes, by name. Without one only the account data can be read.
+	Server: { [string]: (...any) -> ...any }?,
 }
 
 return function(options: Options)
@@ -258,9 +260,20 @@ return function(options: Options)
 			return Instances.New("AnimationTrack")
 		end,
 	})
-	Instances.Methods("RemoteEvent", { FireServer = function() end })
+	Instances.Methods("RemoteEvent", {
+		FireServer = function(self, ...)
+			local handler = if options.Server then options.Server[self.Name] else nil
+			if handler then
+				handler(...)
+			end
+		end,
+	})
 	Instances.Methods("RemoteFunction", {
-		InvokeServer = function(self, path)
+		InvokeServer = function(self, path, ...)
+			local handler = if options.Server then options.Server[self.Name] else nil
+			if handler then
+				return handler(path, ...)
+			end
 			if self.Name == "RetrievePlayerStats" then
 				return account
 			elseif self.Name == "RetrievePlayerStat" then
@@ -692,6 +705,10 @@ return function(options: Options)
 
 	return {
 		Files = files,
+		Account = account,
+		--what every script in the game can see
+		Env = env,
+		Load = load_source,
 		--everything the script showed somewhere, and everything it printed
 		Texts = texts,
 		Output = output,

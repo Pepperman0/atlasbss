@@ -71,6 +71,11 @@ function Scheduler.Clock(): number
 	return now
 end
 
+--- Jumps ahead without playing what happens in between
+function Scheduler.Skip(seconds: number)
+	now += seconds
+end
+
 function Scheduler.OnError(handler)
 	on_error = handler
 end
