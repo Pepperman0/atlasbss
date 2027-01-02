@@ -404,8 +404,11 @@ const function describe_limits(): string
 	elseif typed ~= "" and typed ~= "0" then
 		table.insert(parts, `"{typed}" isn't a number, so no honey is kept. Write it like 500m or 2b.`)
 	end
+	const typed_tickets = tostring(StateConfig.autopilot_keep_tickets or "")
 	if tickets > 0 then
 		table.insert(parts, `Always keeps {FormatNum(tickets)} tickets.`)
+	elseif typed_tickets ~= "" and typed_tickets ~= "0" then
+		table.insert(parts, `"{typed_tickets}" isn't a number, so no tickets are kept. Write it like 500.`)
 	end
 	return if #parts > 0 then table.concat(parts, " ") else "No honey or tickets are kept back."
 end

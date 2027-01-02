@@ -59,6 +59,39 @@ test("amounts can be written out", function(world)
 	same(Limits.ParseNumber("1.5bn"), 1.5e9)
 	same(Limits.ParseNumber("1e9"), 1e9)
 	same(Limits.ParseNumber("abc"), 0)
+	same(Limits.ParseNumber("1,5b"), 1.5e9, "a decimal comma")
+	same(Limits.ParseNumber("1,500"), 1500, "a thousands comma")
+	same(Limits.ParseNumber("1,500,000"), 1.5e6, "two thousands commas")
+end)
+
+test("an item that has to stay isn't bought", function(world)
+	local config = new_config({ autopilot_keep_items = { ["Royal Jelly"] = true } })
+	local Limits = world.Load("features/autopilot/limits", { ["@s/core/config"] = config })
+	local Autopilot = world.Load("features/autopilot", {
+		["@s/core/config"] = config,
+		["@s/features/autopilot/limits"] = Limits,
+	})
+	same(Autopilot.IsSkipped("RoyalJelly"), true, "royal jelly")
+	same(Autopilot.IsSkipped("Mythic"), false, "mythic eggs")
+end)
+
+test("a webhook that discord refuses wasn't sent", function(world)
+	local code
+	local Webhook = world.Load("integrations/webhook", {
+		["@s/core/config"] = new_config({ webhook_url = "url" }),
+		["@s/integrations"] = {
+			GetUrl = function() end,
+			Req = function()
+				return nil, code
+			end,
+		},
+	})
+	for answer, sent in { [200] = true, [204] = true, [404] = false, [429] = false } do
+		code = answer
+		same(Webhook.Post(nil, nil, "text"), sent, `sent with {answer}`)
+	end
+	code = nil
+	same(Webhook.Post(nil, nil, "text"), false, "sent without an answer")
 end)
 
 test("Spirit Bear's memory match is played", function(world)
@@ -322,7 +355,8 @@ local function new_progression(world, account)
 	local state = {
 		Printer = account.Printer,
 		Claimer = account.Claimer,
-		Jelly = 0,
+		Jelly = account.Jelly or 0,
+		Rolling = account.Rolling,
 		Offers = {},
 		Funds = {},
 		Goal = account.Goal,
@@ -479,9 +513,17 @@ test("tickets that the goal saves for aren't spent on later gear", function(worl
 	same(bought.Gumdrops, nil, "gumdrops")
 end)
 
+test("jelly for gear doesn't keep the next rolls from being bought", function(world)
+	local account = { Honey = 1e10, Eggs = { RoyalJelly = 1500 }, Rolling = true }
+	same(new_progression(world, account).RoyalJelly, nil, "jelly with enough to roll")
+	account.Jelly = 1000
+	assert((new_progression(world, account).RoyalJelly or 0) > 0, "nothing was bought")
+end)
+
 local function new_hive(world, account)
 	local Manager = new_manager()
 	local rolled
+	local fails = 0
 	local bee = { Type = "Rad", Rarity = "Rare", Level = 1, X = 1, Y = 1, Mutations = {} }
 	local function nothing() end
 	world.Load("tasks/main/autopilot_hive", {
@@ -494,7 +536,9 @@ local function new_hive(world, account)
 			end,
 			RefreshCache = nothing,
 			StatTools = { GetDiscoveredGiftedTypesCount = nothing },
-			GetBeeRarities = nothing,
+			GetBeeRarities = function()
+				return {}
+			end,
 		},
 		["@s/features/autopilot"] = {
 			State = { Jelly = account.Bought, Rolling = account.Rolling, Discover = {} },
@@ -504,7 +548,9 @@ local function new_hive(world, account)
 			HasMask = nothing,
 			GetSpareMode = nothing,
 			Refresh = nothing,
-			Fail = nothing,
+			Fail = function()
+				fails += 1
+			end,
 			GetSpareItems = function()
 				return { RoyalJelly = account.Jelly }
 			end,
@@ -542,6 +588,9 @@ local function new_hive(world, account)
 			GetDiscoverySlot = nothing,
 			GetMutationTarget = nothing,
 			GetComboSwap = nothing,
+			GetJelly = function()
+				return 100
+			end,
 		},
 		["@s/features/autopilot/bees"] = {
 			Get = function()
@@ -550,6 +599,7 @@ local function new_hive(world, account)
 			GetPlannedRarities = nothing,
 			RollToTypes = function(_, _, amount)
 				rolled = amount
+				account.Jelly -= amount
 			end,
 		},
 		["@s/features/autopilot/shop"] = {
@@ -559,10 +609,16 @@ local function new_hive(world, account)
 			end,
 		},
 		["@s/features/autopilot/report"] = { Dry = nothing, Event = nothing },
-		["@s/features/autopilot/quest_hive"] = { Next = nothing },
+		["@s/features/autopilot/quest_hive"] = {
+			Next = function()
+				return if account.Quest
+					then { Step = { Bee = bee, Type = "Cool" }, Name = "Cool Bee", Title = "Q" }
+					else nil
+			end,
+		},
 	})
 	Manager.Tasks.autopilot_hive({})
-	return rolled
+	return rolled, fails
 end
 
 test("mythic rolls leave the jelly for gear", function(world)
@@ -570,6 +626,12 @@ test("mythic rolls leave the jelly for gear", function(world)
 end)
 test("gifted rolls leave the jelly for gear", function(world)
 	same(new_hive(world, { Jelly = 5000, Bought = 3000, Gift = true }), 2000, "rolled jelly")
+end)
+
+test("a quest roll that missed isn't a failed one", function(world)
+	local rolled, fails = new_hive(world, { Jelly = 5000, Bought = 3000, Quest = true })
+	same(rolled, 400, "rolled jelly")
+	same(fails, 0, "fails")
 end)
 
 test("jelly for a quest stops at a bee the plan wants", function(world)

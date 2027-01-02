@@ -107,7 +107,10 @@ const function ParseNumber(text: unknown): number
 		return 0
 	end
 
-	const clean = string.lower((string.gsub(text, "[%s,_]", "")))
+	local clean = string.lower((string.gsub(text, "[%s_]", "")))
+	--1,5b is one and a half, 1,500 is a thousand and a half
+	clean = string.gsub(clean, "^(%d*),(%d%d?)(%a*)$", "%1.%2%3")
+	clean = string.gsub(clean, ",", "")
 	const plain = tonumber(clean)
 	if plain and plain == plain then
 		return math.max(0, plain)

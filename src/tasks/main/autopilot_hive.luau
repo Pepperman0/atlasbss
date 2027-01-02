@@ -225,7 +225,10 @@ const function hatch_mythics(
 
 	--only a better star amulet can have the passive this account is made for, so nothing else gets tickets until then
 	const needs_types = Autopilot.NeedsTypes(data)
-	const can_gift = Config.autopilot_gift and get_amount(data, "StarTreat") == 0 and Plan.GetGiftOrder(bees)[1] ~= nil
+	const can_gift = Config.autopilot_gift
+		and get_amount(data, "StarTreat") == 0
+		and Plan.GetGiftOrder(bees)[1] ~= nil
+		and Limits.CanUse("StarTreat")
 	if needs_types and can_gift and Autopilot.NeedsPassive(data) then
 		return buy_with_tickets("StarTreat", data)
 	end
@@ -588,7 +591,8 @@ const function serve_quests(bees: { Plan.PlanBee }, data: Types.ClientStatCache)
 
 	const average = math.ceil(Plan.GetJelly(rarities[bee_type]) or 0)
 	--the rest was bought for gear
-	const jelly = get_amount(data, "RoyalJelly") - Autopilot.State.Jelly
+	const owned = get_amount(data, "RoyalJelly")
+	const jelly = owned - Autopilot.State.Jelly
 	if average <= 0 then
 		return false
 	elseif jelly < average then
@@ -604,7 +608,7 @@ const function serve_quests(bees: { Plan.PlanBee }, data: Types.ClientStatCache)
 	if result and result.Type == bee_type then
 		Health.Succeed(QUEST_BEES)
 		console.Log("Got a", bee_type, "Bee for", name)
-	elseif not Context.Cancelled and get_amount(Remotes.Cache(), "RoyalJelly") >= jelly then
+	elseif not Context.Cancelled and get_amount(Remotes.Cache(), "RoyalJelly") >= owned then
 		console.Error("Auto-Jelly didn't start")
 		Autopilot.Fail(QUEST_BEES)
 	end
@@ -622,7 +626,7 @@ const function build_combo(bees: { Plan.PlanBee }, data: Types.ClientStatCache):
 	end
 
 	if get_amount(data, Bees.SWAPPER) <= 0 then
-		const item = Shop.Find(Bees.SWAPPER)
+		const item = if Autopilot.IsSkipped(Bees.SWAPPER) then nil else Shop.Find(Bees.SWAPPER)
 
 		--never delays the plan for a combo
 		const affordable = if item then is_cheap(item, data) else false
