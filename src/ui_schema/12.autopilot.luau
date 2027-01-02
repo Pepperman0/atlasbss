@@ -70,9 +70,6 @@ return UI.Tab("Autopilot", "rbxassetid://10723407389", {
 			UI.Button("Start", "autopilot_start", {
 				Confirm = "This spends honey, tickets and items by the plan, and replaces the bees it lists. Press again to confirm.",
 			}),
-			UI.Switch("Only Show What It Would Do", "autopilot_dry", false, {
-				Tooltip = "Keeps farming, but only writes down what it would buy, craft, hatch, feed, roll or donate.",
-			}),
 		}, { Right = true, Enabled = true }),
 	}),
 
@@ -174,6 +171,9 @@ return UI.Tab("Autopilot", "rbxassetid://10723407389", {
 		UI.Folder("Atlas", {
 			UI.Switch("Show All Atlas Tabs", "autopilot_all_tabs", false, {
 				Tooltip = "While autopilot is on, the tabs it manages are hidden. Settings marked with (autopilot) can be changed back by it.",
+			}),
+			UI.Switch("Only Show What It Would Do", "autopilot_dry", false, {
+				Tooltip = "Keeps farming, but only writes down what it would buy, craft, hatch, feed, roll or donate.",
 			}),
 			UI.Dropdown("Mode", "autopilot_mode", { "Auto", "Grow", "Support" }, "Auto", {
 				Width = 200,

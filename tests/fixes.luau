@@ -1237,6 +1237,48 @@ test("the log says to press Start before it was pressed", function(world)
 	same(said[2], "Dry run: would buy a rake")
 end)
 
+test("turning autopilot on before Start says what to do next", function(world)
+	local said = {}
+	local started = false
+	local subscribed = {}
+	local values = { autopilot = false }
+	local config = new_config(values)
+	config.Subscribe = function(id, fn)
+		subscribed[id] = fn
+	end
+	local nothing = function() end
+	world.Load("startup/12.autopilot", {
+		["@s/core/config"] = config,
+		["@s/state"] = {
+			Notify = function(_, text)
+				table.insert(said, text)
+			end,
+		},
+		["@s/core/tasks"] = { Add = nothing, Cancel = nothing },
+		["@s/features/autopilot"] = { State = { Managed = {} }, Reset = nothing },
+		["@s/features/autopilot/consent"] = {
+			IsStarted = function()
+				return started
+			end,
+		},
+		["@s/library/managed"] = nothing,
+		["@s/features/autopilot/limits"] = {},
+		["@s/features/autopilot/overview"] = { UpdateInfo = nothing, UpdatePlan = nothing, Update = nothing },
+		["@s/features/autopilot/report"] = {},
+	}, {
+		getgenv = function()
+			return {}
+		end,
+		task = { defer = nothing, wait = nothing },
+	})
+	same(#said, 0, "messages while autopilot is off")
+	values.autopilot = true
+	subscribed.autopilot(true)
+	subscribed.autopilot(true)
+	same(#said, 1, "messages before Start")
+	same(said[1], "It only farms for now. Open Autopilot > Setup, check the plan and press Start.")
+end)
+
 if failed > 0 then
 	print(`{failed} failed`)
 	process.exit(1)

@@ -36,7 +36,24 @@ const function update_marks()
 	end
 end
 
+local told_to_start = false
+
+--- Turning it on looks like enough, so say once that it isn't
+const function tell_to_start()
+	const notify = State.Notify
+	if told_to_start or not notify or not StateConfig.autopilot or Consent.IsStarted() then
+		return
+	end
+	told_to_start = true
+	notify(
+		"Autopilot",
+		"It only farms for now. Open Autopilot > Setup, check the plan and press Start.",
+		{ Type = "warning", Persistent = true }
+	)
+end
+
 const function update_loop()
+	tell_to_start()
 	Tasks.Cancel("autopilot_overview")
 	update_marks()
 	Overview.UpdateInfo()
