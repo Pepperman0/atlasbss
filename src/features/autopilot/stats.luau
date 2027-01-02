@@ -20,7 +20,7 @@ export type Period = {
 }
 
 --the same error with a number in it could make a new entry every time
-const MAX_KEYS = 40
+const MAX_KEYS = 60
 const MAX_NOTES = 12
 const MAX_KEY_LENGTH = 90
 
@@ -164,6 +164,9 @@ function Stats.Sample(
 	const period = Stats.Period
 	period.Active += seconds
 	period.Honey += honey
+	if honey > 0 then
+		Stats.Count("Sources", task_name, honey)
+	end
 	period.Tasks[task_name] = (period.Tasks[task_name] or 0) + seconds
 	add_all(period.Got, got)
 	add_all(period.Used, used)

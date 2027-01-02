@@ -83,6 +83,15 @@ const function GetBuffTile(name: string): Types.BuffTile?
 	return buffs[name]
 end
 
+--- Every buff with a timer and every permanent one, by name
+const function GetAllBuffs(): { [string]: Types.BuffTile }
+	const all: { [string]: Types.BuffTile } = table.clone(buffs_permanent)
+	for name, tile in buffs do
+		all[name] = tile
+	end
+	return all
+end
+
 const function IsPlayerFrozen(): boolean
 	return CameraTools.PlayerFrozen
 end
@@ -240,6 +249,7 @@ return {
 
 	GetBuffInfo = GetBuffInfo,
 	GetBuffTile = GetBuffTile,
+	GetAllBuffs = GetAllBuffs,
 
 	RefreshCache = RefreshCache,
 	CallPackage = CallPackage,

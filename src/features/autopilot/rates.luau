@@ -254,6 +254,11 @@ const function Start()
 				Add(farmed, (now - last_time) / 3600, gained, items)
 			end
 			Stats.Sample(now - last_time, task_name, farmed, gained, items, used)
+			const step = State.Task2
+			if step then
+				--converting is a step of farming, so the task alone doesn't show it
+				Stats.Count("Steps", step.Name)
+			end
 
 			last_field, last_honey, last_time = field, honey, now
 			last_items = table.clone(eggs)
