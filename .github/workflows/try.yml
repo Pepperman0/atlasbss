@@ -1,0 +1,27 @@
+# Checks that ./dev.sh works on every system
+name: Try the tools
+
+on:
+  push:
+    branches: [tools]
+    paths: [SHA256SUMS, .github/workflows/try.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: autopilot
+      - run: ./dev.sh setup
+      - run: ./dev.sh all
