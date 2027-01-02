@@ -57629,46 +57629,47 @@ local Q
 local R = 0
 local S = 0
 local T
+const U= {}
 
-const function U(V)
-local W = 0
-	for X, Y in V do
-		W += Y.Level
+const function V(W)
+local X = 0
+	for Y, Z in W do
+		X += Z.Level
 	end
-	return if #V > 0 then W / #V else 0
+	return if #W > 0 then X / #W else 0
 end
 
-const function V()
+const function W()
 return am.Get(ae.autopilot_target)
 end
 
-local W
+local X
 
-const function X()
-	const Y = V()
-	if Y ~= W then
-		W = Y
-		ak.SetTarget(Y, al.Gear)
+const function Y()
+	const Z = W()
+	if Z ~= X then
+		X = Z
+		ak.SetTarget(Z, al.Gear)
 	end
 end
 
-const function Y(Z)
-return al.GetStarBonus(av.GetStarTier(Z), av.GetPassive(Z))
+const function Z(_)
+return al.GetStarBonus(av.GetStarTier(_), av.GetPassive(_))
 end
 
-const function Z(_, aB)
-const aC = af.LevelBonds[aB]
-	local aD = 0
+const function _(aB, aC)
+const aD = af.LevelBonds[aC]
+	local aE = 0
 
-for aE, aF in _.Honeycomb do
-		for aG, aH in aF do
-			if aH.Type and aH.Lvl < aB then
-				aD += math.max(0, aC - (aH.Bond or 0))
+for aF, aG in aB.Honeycomb do
+		for aH, aI in aG do
+			if aI.Type and aI.Lvl < aC then
+				aE += math.max(0, aD - (aI.Bond or 0))
 			end
 		end
 	end
 
-return aD / p * q
+return aE / p * q
 end
 
 const function aB()
@@ -57686,19 +57687,19 @@ const aG = ao.Find(aE)
 	end
 
 const aH = af.Cache()
-	const _, aI = ao.GetCost(aG, aH)
-	if not _ then
+	const aI, aJ = ao.GetCost(aG, aH)
+	if not aI then
 		return nil
 	end
 
-aC[aE] = aI
-	const aJ = ak.GetNeeds(aI, aH.Eggs , aF)
+aC[aE] = aJ
+	const aK = ak.GetNeeds(aJ, aH.Eggs , aF)
 	return {
 		Name = aE,
-		Honey = _,
-		Needs = aJ,
-		Items = aI,
-		Total = _ + (aJ.Raw.RoyalJelly or 0) * aB(),
+		Honey = aI,
+		Needs = aK,
+		Items = aJ,
+		Total = aI + (aK.Raw.RoyalJelly or 0) * aB(),
 	}
 end
 
@@ -57719,1130 +57720,1146 @@ const aH = { 5, 10, 15, 20, 25, 30, 35 }
 const aI = 0.25
 
 const aJ= {}
-local _ = 0
+local aK = 0
 
-const function aK(aL, aM)
-if _ ~= aM.Rate then
-		_ = aM.Rate
+const function aL(aM, aN)
+if aK ~= aN.Rate then
+		aK = aN.Rate
 		table.clear(aJ)
 	end
 
-const aN = aJ[aL]
-	if aN then
-		return aN
+const aO = aJ[aM]
+	if aO then
+		return aO
 	end
-	const aO = al.GetGearGain(aL, aM.Bees, aM.Owned, aM.Bonus, aM.Rate)
-	aJ[aL] = aO
-	return aO
+	const aP = al.GetGearGain(aM, aN.Bees, aN.Owned, aN.Bonus, aN.Rate)
+	aJ[aM] = aP
+	return aP
 end
 
-const function aL(aM, aN)
-const aO = af.Cache()
-	const aP= {}
+const function aM(aN, aO)
+const aP = af.Cache()
 	const aQ= {}
+	const aR= {}
 
-for aR, aS in ak.Gear do
-		const aT = ao.Find(aS.Name)
-		if not aT or aE(aS.Name) or not ao.CanBuy(aT, aO) or not ao.CanReach(aT, aO) then
-			aP[aS.Name] = true
+for aS, aT in ak.Gear do
+		const aU = ao.Find(aT.Name)
+		if not aU or aE(aT.Name) or not ao.CanBuy(aU, aP) or not ao.CanReach(aU, aP) then
+			aQ[aT.Name] = true
 		end
 	end
 
-for aR, aS in ak.GetGearCandidates(aN.Owned, aP) do
-		const aT = aD(aS.Name, aM)
-		if aT then
-			aT.Gain = at.Correct(aS.Name, aK(aS.Name, aN))
-			table.insert(aQ, aT)
+for aS, aT in ak.GetGearCandidates(aO.Owned, aQ) do
+		const aU = aD(aT.Name, aN)
+		if aU then
+			aU.Gain = at.Correct(aT.Name, aL(aT.Name, aO))
+			table.insert(aR, aU)
 		end
 	end
 
-return aQ
-end
-
-const function aM(aN)
-const aO = af.StatTools.GetDiscoveredGiftedTypesCount(aN) or 0
-	return aO >= F and aO < B
+return aR
 end
 
 const function aN(aO)
-const aP = V()
-	return aP.NeedsPassive == true and aP.Supports and av.GetPassive(aO) ~= aP.Passives[1]
+const aP = af.StatTools.GetDiscoveredGiftedTypesCount(aO) or 0
+	return aP >= F and aP < B
 end
 
 const function aO(aP)
-const aQ = af.Cache()
-	const aR = if aE(aP) then nil else ao.Find(aP)
-	if not aR or ao.Owns(aR, aQ) or not ao.CanBuy(aR, aQ) then
-		return nil
-	end
-	return aD(aP, ap.GetRecipes())
+const aQ = W()
+	return aQ.NeedsPassive == true and aQ.Supports and av.GetPassive(aP) ~= aQ.Passives[1]
 end
 
-const function aP()
-const aQ = af.Cache()
-	const aR= {}
-	if (aQ.UnlockedCells or 25) < z then
-		return aR
+const function aP(aQ)
+const aR = af.Cache()
+	const aS = if aE(aQ) then nil else ao.Find(aQ)
+	if not aS or ao.Owns(aS, aR) or not ao.CanBuy(aS, aR) then
+		return nil
 	end
-
-for aS, aT in V().Must do
-		const aU = if aE(aT) then nil else ao.Find(aT)
-		const aV = if aU and not ao.Owns(aU, aQ) then aD(aT, ap.GetRecipes()) else nil
-		if aV and not ak.HasMaterials(aV) then
-			table.insert(aR, aV)
-		end
-	end
-	return aR
+	return aD(aQ, ap.GetRecipes())
 end
 
 const function aQ()
-const aR = ao.Find(i)
-	const aS = if aR then ao.GetCost(aR, af.Cache(), 1) else nil
-	return aS or 0
+const aR = af.Cache()
+	const aS= {}
+	if (aR.UnlockedCells or 25) < z then
+		return aS
+	end
+
+for aT, aU in W().Must do
+		const aV = if aE(aU) then nil else ao.Find(aU)
+		const aW = if aV and not ao.Owns(aV, aR) then aD(aU, ap.GetRecipes()) else nil
+		if aW and not ak.HasMaterials(aW) then
+			table.insert(aS, aW)
+		end
+	end
+	return aS
 end
 
-const function aR(aS)
-for aT, aU in m do
-		if (aS.Eggs[aU ] or 0) > 0 then
+const function aR()
+const aS = ao.Find(i)
+	const aT = if aS then ao.GetCost(aS, af.Cache(), 1) else nil
+	return aT or 0
+end
+
+const function aS(aT)
+for aU, aV in m do
+		if (aT.Eggs[aV ] or 0) > 0 then
 			return true
 		end
 	end
 	return false
 end
 
-const function aS(aT, aU)
-const aV = af.Cache()
-	const aW = aV.UnlockedCells or 25
-	const aX = #aU.Levels
+const function aT(aU, aV)
+const aW = af.Cache()
+	const aX = aW.UnlockedCells or 25
+	const aY = #aV.Levels
 
-local aY
-if aX < aW then
+local aZ
+if aY < aX then
 
-if not aE(i) and not aR(aV) and aX > 0 then
-			aY = aD(i, aT)
+if not aE(i) and not aS(aW) and aY > 0 then
+			aZ = aD(i, aU)
 		end
-	elseif aW < ak.SLOTS_MAX and not aE(h) then
-		const aZ = ao.Find(h)
-		aY = if aZ and ao.CanBuy(aZ, aV) then aD(h, aT) else nil
-		if aY and not aR(aV) then
-			aY.Total += aQ()
+	elseif aX < ak.SLOTS_MAX and not aE(h) then
+		const a_ = ao.Find(h)
+		aZ = if a_ and ao.CanBuy(a_, aW) then aD(h, aU) else nil
+		if aZ and not aS(aW) then
+			aZ.Total += aR()
 		end
 	end
 
-if aY then
-		aY.Gain = al.GetBeeGain("Bubble", aU.Bees, aU.Owned, aU.Bonus, aU.Rate)
-			+ (if table.find(aH, aX + 1) then aI else 0)
+if aZ then
+		aZ.Gain = al.GetBeeGain("Bubble", aV.Bees, aV.Owned, aV.Bonus, aV.Rate)
+			+ (if table.find(aH, aY + 1) then aI else 0)
 	end
-	return aY
-end
-
-const function aT(aU)
-const aV = ak.SLOTS_BEFORE_GEAR - (aU.UnlockedCells or 25)
-	const aW = if aV > 0 then ao.Find(h) else nil
-	return if aW then ao.GetCost(aW, aU, aV) or 0 else 0
+	return aZ
 end
 
 const function aU(aV)
-local aW = math.huge
-	for aX, aY in aV.Levels do
-		aW = math.min(aW, aY)
-	end
-
-const aX = aW + 1
-	if aX > 25 or ar.IsDry() then
-		return nil
-	end
-
-const aY = Z(af.Cache(), aX)
-	return {
-		Name = l,
-		Honey = aY,
-		Total = aY,
-		Needs = { Crafts = {}, Raw = {} },
-		Gain = al.GetLevelGain(aX, aV.Bees, aV.Owned, aV.Bonus, aV.Rate),
-	}
+const aW = ak.SLOTS_BEFORE_GEAR - (aV.UnlockedCells or 25)
+	const aX = if aW > 0 then ao.Find(h) else nil
+	return if aX then ao.GetCost(aX, aV, aW) or 0 else 0
 end
 
 const function aV(aW)
-const aX= {}
-	for aY, aZ in aW do
-		table.insert(aX, aZ.Level)
+local aX = math.huge
+	for aY, aZ in aW.Levels do
+		aX = math.min(aX, aZ)
 	end
 
-const aY = af.Cache()
-	const aZ= {}
-	for a_, a0 in ak.Gear do
-		const a1 = ao.Find(a0.Name)
-		if a1 and ao.Owns(a1, aY) then
-			aZ[a0.Name] = true
-		end
+const aY = aX + 1
+	if aY > 25 or ar.IsDry() then
+		return nil
 	end
 
-const a_ = Y(aY)
-	const a0 = al.GetRate(aW, aZ, a_)
+const aZ = _(af.Cache(), aY)
 	return {
-		Honey = ao.GetHoney(),
-		Income = at.GetIncome() or al.GuessIncome(a0),
-		Levels = aX,
-		Owned = aZ,
-		Bees = aW,
-		Bonus = a_,
-		Rate = a0,
+		Name = l,
+		Honey = aZ,
+		Total = aZ,
+		Needs = { Crafts = {}, Raw = {} },
+		Gain = al.GetLevelGain(aY, aW.Bees, aW.Owned, aW.Bonus, aW.Rate),
 	}
 end
 
-const aW= {}
-
-const function aX(aY)
-local aZ = aW[aY]
-	if aZ == nil then
-		const a_ = ao.Find(aY)
-		if a_ then
-			const a0, a1 = ao.GetCost(a_, af.Cache(), 1)
-			aZ = a0 ~= nil and a0 > 0 and #a1 == 0
-		else
-			aZ = false
-		end
-		aW[aY] = aZ
+const function aW(aX)
+const aY= {}
+	for aZ, a_ in aX do
+		table.insert(aY, a_.Level)
 	end
-	return aZ == true
+
+const aZ = af.Cache()
+	const a_= {}
+	for a0, a1 in ak.Gear do
+		const a2 = ao.Find(a1.Name)
+		if a2 and ao.Owns(a2, aZ) then
+			a_[a1.Name] = true
+		end
+	end
+
+const a0 = Z(aZ)
+	const a1 = al.GetRate(aX, a_, a0)
+	return {
+		Honey = ao.GetHoney(),
+		Income = at.GetIncome() or al.GuessIncome(a1),
+		Levels = aY,
+		Owned = a_,
+		Bees = aX,
+		Bonus = a0,
+		Rate = a1,
+	}
 end
 
-const function aY(aZ, a_)
+const aX= {}
+
+const function aY(aZ)
+local a_ = aX[aZ]
+	if a_ == nil then
+		const a0 = ao.Find(aZ)
+		if a0 then
+			const a1, a2 = ao.GetCost(a0, af.Cache(), 1)
+			a_ = a1 ~= nil and a1 > 0 and #a2 == 0
+		else
+			a_ = false
+		end
+		aX[aZ] = a_
+	end
+	return a_ == true
+end
+
+const function aZ(a_, a0)
 return ak.GetPhase() == "Final"
-		and #a_ >= (aZ.UnlockedCells or 25)
-		and ak.GetMissingMythics(a_, an.GetPlannedRarities()) > 0
-		and #ak.GetSpareBees(a_, "Mythic") == 0
+		and #a0 >= (a_.UnlockedCells or 25)
+		and ak.GetMissingMythics(a0, an.GetPlannedRarities()) > 0
+		and #ak.GetSpareBees(a0, "Mythic") == 0
 end
 
-const function aZ(a_)
-const a0 = if (a_.UnlockedCells or 25) < ak.SLOTS_MAX then ao.Find(h) else nil
-	const a1 = if a0 then ao.GetCost(a0, a_) else nil
-	return a1 ~= nil and a1 < math.max(at.GetIncome() or 0, 1) * x + ao.GetHoney()
+const function a_(a0)
+const a1 = if (a0.UnlockedCells or 25) < ak.SLOTS_MAX then ao.Find(h) else nil
+	const a2 = if a1 then ao.GetCost(a1, a0) else nil
+	return a2 ~= nil and a2 < math.max(at.GetIncome() or 0, 1) * x + ao.GetHoney()
 end
 
-const function a_()
+const function a0()
 if ae.autopilot_replace_all then
 		return "Everything"
 	end
 
-const a0 = af.Cache()
-	const a1 = an.Get(a0)
-	return if aY(a0, a1) and not aZ(a0) then "Everything" else "Mythic"
+const a1 = af.Cache()
+	const a2 = an.Get(a1)
+	return if aZ(a1, a2) and not a_(a1) then "Everything" else "Mythic"
 end
 
-const function a0(a1, a2)
-const a3 = a1.Bees
-	const a4 = an.GetPlannedRarities()
-	const a5, a6 = ak.GetMissingMythics(a3, a4)
+const function a1(a2, a3)
+const a4 = a2.Bees
+	const a5 = an.GetPlannedRarities()
+	const a6, a7 = ak.GetMissingMythics(a4, a5)
 	if
 		not ae.autopilot_jelly
 		or aE(r)
 		or aE"roll_mythic"
-or a6 <= 0
-		or #a3 < math.min(a2, ak.SLOTS_BEFORE_GEAR)
+or a7 <= 0
+		or #a4 < math.min(a3, ak.SLOTS_BEFORE_GEAR)
 	then
 		return nil
 	end
 
-const a7 = ak.GetSpareBees(a3, a_())[1]
-	const a8 = ak.GetFiller()
-	if not a7 or not a8 then
+const a8 = ak.GetSpareBees(a4, a0())[1]
+	const a9 = ak.GetFiller()
+	if not a8 or not a9 then
 		return nil
 	end
 
-const a9= {}
-	for ba, bb in a3 do
-		table.insert(a9, if bb == a7 then { Type = a8, Level = bb.Level, Gifted = false } else bb)
+const ba= {}
+	for bb, bc in a4 do
+		table.insert(ba, if bc == a8 then { Type = a9, Level = bc.Level, Gifted = false } else bc)
 	end
 
-const ba = ak.GetMythicJelly(#ak.GetMythicTargets(a3, a4))
-	const bb = ba * aB()
+const bb = ak.GetMythicJelly(#ak.GetMythicTargets(a4, a5))
+	const bc = bb * aB()
 	return {
 		Name = t,
-		Honey = bb,
-		Total = bb,
+		Honey = bc,
+		Total = bc,
 		Needs = { Crafts = {}, Raw = {} },
-		Gain = math.max(0, al.GetRate(a9, a1.Owned, a1.Bonus) / a1.Rate - 1)
+		Gain = math.max(0, al.GetRate(ba, a2.Owned, a2.Bonus) / a2.Rate - 1)
 
-+ (if a5 > 0 then 0.02 else 0),
++ (if a6 > 0 then 0.02 else 0),
 	}
 end
 
-const function a1(a2, a3)
-const a4 = af.Cache()
-	const a5 = V()
-	const a6, a7 = av.GetStarTier(a4), av.GetPassive(a4)
+const function a2(a3, a4)
+const a5 = af.Cache()
+	const a6 = W()
+	const a7, a8 = av.GetStarTier(a5), av.GetPassive(a5)
 
-const function a8(a9, ba)
-return al.GetRate(a2.Bees, a2.Owned, al.GetStarBonus(a9, ba)) / a2.Rate - 1
+const function a9(ba, bb)
+return al.GetRate(a3.Bees, a3.Owned, al.GetStarBonus(ba, bb)) / a3.Rate - 1
 	end
 
-for a9, ba in av.GetOffers(a4, a2.Honey) do
-		if not aE(ba.Name) then
-			ba.Gain =
-				math.max(a8(av.GetTier(ba.Name), nil), if aN(a4) then w else 0)
-			table.insert(a3, ba)
+for ba, bb in av.GetOffers(a5, a3.Honey) do
+		if not aE(bb.Name) then
+			bb.Gain =
+				math.max(a9(av.GetTier(bb.Name), nil), if aO(a5) then w else 0)
+			table.insert(a4, bb)
 		end
 	end
 
-const a9 = a5.Passives[1]
-	const ba = if a6 >= 4 and a7 ~= a9 then av.GetReroll(a4, a2.Honey) else nil
-	if ba and not aE(ba.Name) then
-		const bb = if a6 == 5 then v else D
-		if a6 == 5 or a5.NeedsPassive and a9 == "Guiding Star" then
-			ba.Total = ba.Honey * bb
-			ba.Gain = math.max(a8(a6, a9), if aN(a4) then w else 0.01)
-			table.insert(a3, ba)
+const ba = a6.Passives[1]
+	const bb = if a7 >= 4 and a8 ~= ba then av.GetReroll(a5, a3.Honey) else nil
+	if bb and not aE(bb.Name) then
+		const bc = if a7 == 5 then v else D
+		if a7 == 5 or a6.NeedsPassive and ba == "Guiding Star" then
+			bb.Total = bb.Honey * bc
+			bb.Gain = math.max(a9(a7, ba), if aO(a5) then w else 0.01)
+			table.insert(a4, bb)
 		end
 	end
 
-const bb, bc, bd = av.GetNextTier(a4)
-	const be = af.StatTools.GetDiscoveredGiftedTypesCount(a4) or 0
+const bc, bd, be = av.GetNextTier(a5)
+	const bf = af.StatTools.GetDiscoveredGiftedTypesCount(a5) or 0
 	M.Discover = {}
 	if
-		not bb
-		or be >= bd
+		not bc
+		or bf >= be
 		or not ae.autopilot_jelly
 		or aE(E)
-		or not ak.GetDiscoverySlot(a2.Bees)
+		or not ak.GetDiscoverySlot(a3.Bees)
 	then
 		ak.SetTreatTypes{}
 return nil
 	end
 
-const bf = af.StatTools.GetDiscoveredGiftedTypesMap(a4) or {}
-	const bg= {}
-	for bh, bi in a2.Bees do
-		if not bf[bi.Type] and (bi.Rarity == "Mythic" or bi.Rarity == "Event") and be >= F then
-			bg[bi.Type] = true
+const bg = af.StatTools.GetDiscoveredGiftedTypesMap(a5) or {}
+	const bh= {}
+	for bi, bj in a3.Bees do
+		if not bg[bj.Type] and (bj.Rarity == "Mythic" or bj.Rarity == "Event") and bf >= F then
+			bh[bj.Type] = true
 		end
 	end
-	ak.SetTreatTypes(bg)
-	const bh, bi = ak.GetDiscovery(bf, be, bd, af.GetBeeRarities())
-	if #bh == 0 then
+	ak.SetTreatTypes(bh)
+	const bi, bj = ak.GetDiscovery(bg, bf, be, af.GetBeeRarities())
+	if #bi == 0 then
 		return nil
 	end
 
-const bj= {
+const bk= {
 		Name = E,
-		Honey = bi * aB(),
-		Total = bi * aB() + bc,
+		Honey = bj * aB(),
+		Total = bj * aB() + bd,
 		Needs = { Crafts = {}, Raw = {} },
 
-Gain = math.max(a8(bb, nil) * 2, if aN(a4) then w else 0),
+Gain = math.max(a9(bc, nil) * 2, if aO(a5) then w else 0),
 	}
-	M.Discover = bh
-	table.insert(a3, bj)
-	return bj
+	M.Discover = bi
+	table.insert(a4, bk)
+	return bk
 end
 
-const function a2(a3, a4, a5)
-const a6 = af.Cache()
-	const a7 = a4.Bees
-	const a8, a9 = ak.GetMissingMythics(a7, an.GetPlannedRarities())
+const function a3(a4, a5, a6)
+const a7 = af.Cache()
+	const a8 = a5.Bees
+	const a9, ba = ak.GetMissingMythics(a8, an.GetPlannedRarities())
 
-const ba = ak.GetMythicJelly(2) * aB()
+const bb = ak.GetMythicJelly(2) * aB()
 
-local bb = a8 * ba + aT(a6) + Z(a6, a3.Level)
-	for bc, bd in a5 do
-		if table.find(a3.Must, bd.Name) then
-			bb += bd.Total
+local bc = a9 * bb + aU(a7) + _(a7, a4.Level)
+	for bd, be in a6 do
+		if table.find(a4.Must, be.Name) then
+			bc += be.Total
 		end
 	end
-	if a3.NeedsPassive and av.GetPassive(a6) ~= a3.Passives[1] then
-		bb += v * G
+	if a4.NeedsPassive and av.GetPassive(a7) ~= a4.Passives[1] then
+		bc += v * G
 	end
 
-if bb <= 0 then
-		return a9 * ba, true
+if bc <= 0 then
+		return ba * bb, true
 	end
-	return bb, false
-end
-
-const function a3(a4)
-const a5 = ao.Find(s)
-	return a5 ~= nil and ao.Owns(a5, a4)
+	return bc, false
 end
 
 const function a4(a5)
+const a6 = ao.Find(s)
+	return a6 ~= nil and ao.Owns(a6, a5)
+end
+
+const function a5(a6)
 if not ae.autopilot_gift then
 		return false
 	end
-	const a6 = ak.GetGiftedTargets(a5, an.GetPlannedRarities())
-	return #a6 > 0 and ak.GetGiftedSlot(a5, a6, a_()) ~= nil
+	const a7 = ak.GetGiftedTargets(a6, an.GetPlannedRarities())
+	return #a7 > 0 and ak.GetGiftedSlot(a6, a7, a0()) ~= nil
 end
 
-const function a5()
-const a6= {}
-	for a7, a8 in af.Cache().Eggs do
-		const a9 = (a8 or 0) - math.max(M.Reserved[a7] or 0, H[a7] or 0)
-		if a9 > 0 then
-			a6[a7] = a9
+const function a6()
+const a7= {}
+	for a8, a9 in af.Cache().Eggs do
+		const ba = (a9 or 0) - math.max(M.Reserved[a8] or 0, H[a8] or 0)
+		if ba > 0 then
+			a7[a8] = ba
 		end
 	end
-	return a6
+	return a7
 end
 
-const a6= { Blue = 1, White = 0.6, Red = 0.5 }
+const a7= { Blue = 1, White = 0.6, Red = 0.5 }
 
-const a7, a8 = 0.45, 0.3
+const a8, a9 = 0.45, 0.3
 
-const a9 = 90
+const ba = 90
 
-const ba = 0.5
+const bb = 0.5
 
-const bb = 0.03
+const bc = 0.03
 
-const bc = 1.1
+const bd = 1.1
 
-const function bd(be)
-return if table.find(ag.ListBlue(), be)
+const function be(bf)
+return if table.find(ag.ListBlue(), bf)
 		then "Blue"
-		elseif table.find(ag.ListRed(), be) then "Red"
+		elseif table.find(ag.ListRed(), bf) then "Red"
 		else "White"
 end
 
-const function be(bf)
-local bg = 1
-	for bh, bi in { "Boost", "Winds" } do
-		const bj = af.GetBuffTile(`{bf} {bi}`)
-		const bk = if bj then bj.TimerDur - (workspace:GetServerTimeNow() - bj.TimerStart) else 0
-		if bj and bk > a9 then
-			bg += if bi == "Boost" then a7 * bj.Combo else a8
+const function bf(bg)
+local bh = 1
+	for bi, bj in { "Boost", "Winds" } do
+		const bk = af.GetBuffTile(`{bg} {bj}`)
+		const bl = if bk then bk.TimerDur - (workspace:GetServerTimeNow() - bk.TimerStart) else 0
+		if bk and bl > ba then
+			bh += if bj == "Boost" then a8 * bk.Combo else a9
 		end
 	end
-	return bg
-end
-
-const function bf()
-const bg = ak.GetBoostCrafts(at.GetIncome() or 0)
-	if not bg or not M.Supplied then
-		return nil
-	end
-
-const bh = ak.GetNeeds(bg, af.Cache().Eggs , ap.GetRecipes())
-	return { Name = k, Honey = 0, Needs = bh, Items = bg, Total = 0 }
+	return bh
 end
 
 const function bg()
+const bh = ak.GetBoostCrafts(at.GetIncome() or 0)
+	if not bh or not M.Supplied then
+		return nil
+	end
+
+const bi = ak.GetNeeds(bh, af.Cache().Eggs , ap.GetRecipes())
+	return { Name = k, Honey = 0, Needs = bi, Items = bh, Total = 0 }
+end
+
+const function bh()
 if not ae.autopilot_boost or M.Stage == "Support" or aE(k) then
 		return false
 	end
 
-const bh = a5()
-	for bi, bj in M.Needed do
-		bh[bi] = math.max(0, (bh[bi] or 0) - bj)
+const bi = a6()
+	for bj, bk in M.Needed do
+		bi[bj] = math.max(0, (bi[bj] or 0) - bk)
 	end
-	const bi = M.Field
-	const bj = bi ~= nil and be(bi) >= 1 + a7
-	return aw.Use(bi, bj, bh, at.GetIncome() or 0)
+	const bj = M.Field
+	const bk = bj ~= nil and bf(bj) >= 1 + a8
+	return aw.Use(bj, bk, bi, at.GetIncome() or 0)
 end
 
-const function bh(
-	bi,
+const function bi(
 	bj,
 	bk,
-	bl
+	bl,
+	bm
 )
-	const bm = af.Cache()
-	const bn= {}
+	const bn = af.Cache()
 	const bo= {}
+	const bp= {}
 
-const function bp(bq)
-		const br = if bq then aC[bq.Name] else nil
-		if bq and br and not bo[bq.Name] then
-			bo[bq.Name] = true
-			table.insert(bn, br)
+const function bq(br)
+		const bs = if br then aC[br.Name] else nil
+		if br and bs and not bp[br.Name] then
+			bp[br.Name] = true
+			table.insert(bo, bs)
 		end
 	end
 
-bp(bi)
-	bp(bj)
+bq(bj)
+	bq(bk)
 
-for bq, br in bk do
-		bp(br)
+for br, bs in bl do
+		bq(bs)
 	end
 
-if not a3(bm) then
-		for bq, br in M.Offers do
-			if br.Total <= o then
-				bp(br)
+if not a4(bn) then
+		for br, bs in M.Offers do
+			if bs.Total <= o then
+				bq(bs)
 			end
 		end
 	end
 
-M.Reserved = ak.GetReserved(bn, bm.Eggs , bl)
+M.Reserved = ak.GetReserved(bo, bn.Eggs , bm)
 end
 
-const function bi(bj, bk)
-local bl
-const bm = aj.Planned
-	bm.Active = true
-	bm.Donation = nil
+const function bj(bk, bl)
+local bm
+const bn = aj.Planned
+	bn.Active = true
+	bn.Donation = nil
 	if as.IsDisabled"shrine"then
 		return nil
 	end
 
-const bn = af.Cache().Eggs
+const bo = af.Cache().Eggs
 ai.Refresh()
 
-for bo, bp in ai.State.Priority do
-		const bq, br, bs = bp.Item, bp.Amount, bp.Progress
-		if bp.Type ~= "Donate" or not bq or not br or K[bq] then
+for bp, bq in ai.State.Priority do
+		const br, bs, bt = bq.Item, bq.Amount, bq.Progress
+		if bq.Type ~= "Donate" or not br or not bs or K[br] then
 			continue
 		end
 
-const bt = if bs then math.clamp(bs[1] or 0, 0, 1) else 0
-		const bu = math.ceil(br * (1 - bt) - 1e-6)
-		const bv = bu - (bn[bq] or 0)
-		if bu <= 0 then
+const bu = if bt then math.clamp(bt[1] or 0, 0, 1) else 0
+		const bv = math.ceil(bs * (1 - bu) - 1e-6)
+		const bw = bv - (bo[br] or 0)
+		if bv <= 0 then
 			continue
-		elseif bv <= 0 then
-			bm.Donation = { Item = bq, Amount = bu }
+		elseif bw <= 0 then
+			bn.Donation = { Item = br, Amount = bv }
 			return nil
 		end
 
-const bw = bk[bq]
-		const bx = af.Cache().BlenderState
-		if ak.MaterialFields[bq] then
-			bl = bl or bq
-		elseif bw and not bw.Locked and not (bx and bx.Recipe == bq) then
-			ap.Request(bq, bv)
+const bx = bl[br]
+		const by = af.Cache().BlenderState
+		if ak.MaterialFields[br] then
+			bm = bm or br
+		elseif bx and not bx.Locked and not (by and by.Recipe == br) then
+			ap.Request(br, bw)
 		end
 	end
 
-const bo, bp = ak.GetDonation(bj, a5())
-	if bo and bp > 0 then
-		bm.Donation = { Item = bo, Amount = bp }
+const bp, bq = ak.GetDonation(bk, a6())
+	if bp and bq > 0 then
+		bn.Donation = { Item = bp, Amount = bq }
 	end
-	return bl
+	return bm
 end
 
-const function bj(bk, bl)
+const function bk(bl, bm)
 if os.time() % I >= J then
 		return nil, nil
 	end
 
-const bm = bl or ak.GetWantedTreat(bk)
-	for bn, bo in if bm then ak.MaterialFields[bm] or {} else {} do
-		if ah(bo) then
-			return bo, bm
+const bn = bm or ak.GetWantedTreat(bl)
+	for bo, bp in if bn then ak.MaterialFields[bn] or {} else {} do
+		if ah(bp) then
+			return bp, bn
 		end
 	end
 	return nil, nil
 end
 
-const function bk(bl, bm)
-const bn = bl.Name
-	const bo = if bn then af.QuestData[bn] else nil
-	const bp = af.Cache().Totals.QuestPoolCounts or {}
-	const bq = if bl.Repeatable and bl.NPC then bp[bl.NPC] else nil
-	local br = 0
+const function bl(bm, bn)
+const bo = bm.Name
+	const bp = if bo then af.QuestData[bo] else nil
+	const bq = af.Cache().Totals.QuestPoolCounts or {}
+	const br = if bm.Repeatable and bm.NPC then bq[bm.NPC] else nil
+	local bs = 0
 
-if bl.NPC == "Bucko Bee" or bl.NPC == "Riley Bee" then
-		br = ak.GetPoolHoney(bq or 0) + ak.GetRewardValue("BlueExtract", 1, bm)
-	elseif bo and type(bo.Rewards) == "table" then
-		for bs, bt in (bo.Rewards ) do
-			const bu = if type(bt.Amount) == "number" then bt.Amount else 1
-			const bv = if type(bt.Chance) == "number" then math.min(bt.Chance, 1) else 1
-			const bw = if bt.Category == "Honey" then "Honey" else bt.Type
-			if bw then
-				br += ak.GetRewardValue(bw, bu, bm) * bv
+if bm.NPC == "Bucko Bee" or bm.NPC == "Riley Bee" then
+		bs = ak.GetPoolHoney(br or 0) + ak.GetRewardValue("BlueExtract", 1, bn)
+	elseif bp and type(bp.Rewards) == "table" then
+		for bt, bu in (bp.Rewards ) do
+			const bv = if type(bu.Amount) == "number" then bu.Amount else 1
+			const bw = if type(bu.Chance) == "number" then math.min(bu.Chance, 1) else 1
+			const bx = if bu.Category == "Honey" then "Honey" else bu.Type
+			if bx then
+				bs += ak.GetRewardValue(bx, bv, bn) * bw
 			end
 		end
 	else
-		br = bm * 0.25
+		bs = bn * 0.25
 	end
 
-if not bl.Repeatable then
-		br += bm * ba
+if not bm.Repeatable then
+		bs += bn * bb
 	end
 
-const bs = V()
-	if bl.NPC and bl.NPC == bs.QuestPool then
+const bt = W()
+	if bm.NPC and bm.NPC == bt.QuestPool then
 
-const bt = math.max(0, (bs.Quests or 0) - (bq or 0))
-		const bu = math.max(M.Left / math.max(bm, 1), 1)
-		br += bm * (if bt > 0 then math.clamp(bt * 1.5 / bu, 0.25, 3) else 0)
+const bu = math.max(0, (bt.Quests or 0) - (br or 0))
+		const bv = math.max(M.Left / math.max(bn, 1), 1)
+		bs += bn * (if bu > 0 then math.clamp(bu * 1.5 / bv, 0.25, 3) else 0)
 	end
-	return br
+	return bs
 end
 
-const function bl(bm)
-const bn= {}
-	const bo= {}
+const function bm(bn)
+const bo= {}
+	const bp= {}
 	if not ae.quest_enabled then
-		return bn, bo
+		return bo, bp
 	end
 
 ai.Refresh()
-	for bp, bq in ai.State.List do
-		const br, bs = bq.Amount, bq.Progress
-		const bt = bq.Name or bq.Title
-		local bu = 0.25
-		if bq.Type == "Farm" or bq.Type == "Goo" then
-			const bv = if bs then math.clamp(bs[1] or 0, 0, 1) else 0
+	for bq, br in ai.State.List do
+		const bs, bt = br.Amount, br.Progress
+		const bu = br.Name or br.Title
+		local bv = 0.25
+		if br.Type == "Farm" or br.Type == "Goo" then
+			const bw = if bt then math.clamp(bt[1] or 0, 0, 1) else 0
 
-bu = (br or 0) * (1 - bv) / math.max(bm, 1)
-			bu /= if bq.Type == "Goo" then bb else 1
+bv = (bs or 0) * (1 - bw) / math.max(bn, 1)
+			bv /= if br.Type == "Goo" then bc else 1
 		end
 
-table.insert(bn, {
-			Id = bt,
-			Value = bk(bq, bm),
-			Field = bq.Field,
-			Color = bq.Color,
-			Hours = bu,
+table.insert(bo, {
+			Id = bu,
+			Value = bl(br, bn),
+			Field = br.Field,
+			Color = br.Color,
+			Hours = bv,
 		})
-		bo[bt] = (bo[bt] or 0) + bu
+		bp[bu] = (bp[bu] or 0) + bv
 	end
-	return bn, bo
+	return bo, bp
 end
 
-const function bm(bn, bo)
-if bn.Field then
-		return bn.Field == bo
+const function bn(bo, bp)
+if bo.Field then
+		return bo.Field == bp
 	end
-	return bn.Color ~= nil and (bn.Color == "Any" or bn.Color == bd(bo))
+	return bo.Color ~= nil and (bo.Color == "Any" or bo.Color == be(bp))
 end
 
-local bn, bo
+local bo, bp
 
-const function bp(bq)
-const br, bs = bl(bq)
-	local bt = 0
-	for bu, bv in L do
-		bt = math.max(bt, at.GetHoney(bv) or 0)
+const function bq(br)
+const bs, bt = bm(br)
+	local bu = 0
+	for bv, bw in L do
+		bu = math.max(bu, at.GetHoney(bw) or 0)
 	end
-	if bt <= 0 then
-		bt = bq
+	if bu <= 0 then
+		bu = br
 	end
 
-local bu, bv
-local bw = 0
-	for bx in ag.FieldNames do
-		if not ah(bx) then
+local bv, bw
+local bx = 0
+	for by in ag.FieldNames do
+		if not ah(by) then
 			continue
 		end
 
-const by = bd(bx)
-		const bz = at.GetHoney(bx) or bt * (a6[by] or 0.5)
-		const bA = be(bx)
-		const bB = ak.GetFieldValue(bx, by, bz, br, bs)
-		const bC = bB * bA * (if bx == M.Field then bc else 1)
-			+ (if bx == bn then bt * A else 0)
-		if bC > bw then
-			bu, bw = bx, bC
-			bv = if bx == bn
-				then bo
-				elseif bB > bz * 1.05 then "quests"
-				elseif bA > 1 then "a boost"
+const bz = be(by)
+		const bA = at.GetHoney(by) or bu * (a7[bz] or 0.5)
+		const bB = bf(by)
+		const bC = ak.GetFieldValue(by, bz, bA, bs, bt)
+		const bD = bC * bB * (if by == M.Field then bd else 1)
+			+ (if by == bo then bu * A else 0)
+		if bD > bx then
+			bv, bx = by, bD
+			bw = if by == bo
+				then bp
+				elseif bC > bA * 1.05 then "quests"
+				elseif bB > 1 then "a boost"
 				else nil
 		end
 	end
-	return bu, bv
+	return bv, bw
 end
 
-const function bq()
+const function br()
 if ae.autopilot_learn then
 		return ak.GetHoneyField(L, Q, ah, at.GetHoney)
 	end
 
-for br, bs in L do
-		if ah(bs) then
-			return bs
+for bs, bt in L do
+		if ah(bt) then
+			return bt
 		end
 	end
 	return nil
 end
 
-const function br(bs, bt)
-	const bu = ad.GetUpdateEvent(bs)
-	if bu then
-		bu(bt)
+const function bs(bt, bu)
+	const bv = ad.GetUpdateEvent(bt)
+	if bv then
+		bv(bu)
 	end
-end
-
-const function bs(bt)
-const bu= {}
-	for bv, bw in bt.Needs.Raw do
-		table.insert(bu, `{b(bw)} {bv}`)
-	end
-	table.sort(bu)
-
-if #bu > 3 then
-		const bv = #bu - 3
-		return `{table.concat(bu, ", ", 1, 3)} +{bv} more`
-	end
-	return if #bu > 0 then table.concat(bu, ", ") else "nothing"
 end
 
 const function bt(bu)
-	const bv = M.Goal
-	const bw= {}
-	local bx, by = 0, 0
-	for bz, bA in bu do
-		bw[bA.Type] = (bw[bA.Type] or 0) + 1
-		bx += if bA.Gifted then 1 else 0
-		by += if next(bA.Mutations) then 1 else 0
+const bv= {}
+	for bw, bx in bu.Needs.Raw do
+		table.insert(bv, `{b(bx)} {bw}`)
+	end
+	table.sort(bv)
+
+if #bv > 3 then
+		const bw = #bv - 3
+		return `{table.concat(bv, ", ", 1, 3)} +{bw} more`
+	end
+	return if #bv > 0 then table.concat(bv, ", ") else "nothing"
+end
+
+const function bu(bv)
+	const bw = M.Goal
+	const bx= {}
+	local by, bz = 0, 0
+	for bA, bB in bv do
+		bx[bB.Type] = (bx[bB.Type] or 0) + 1
+		by += if bB.Gifted then 1 else 0
+		bz += if next(bB.Mutations) then 1 else 0
 	end
 
-local bz, bA = 0, 0
-	for bB, bC in ak.Quotas do
-		bz += math.min(bw[bB] or 0, bC or 0)
-		bA += bC or 0
+local bA, bB = 0, 0
+	for bC, bD in ak.Quotas do
+		bA += math.min(bx[bC] or 0, bD or 0)
+		bB += bD or 0
 	end
 
-br(
+bs(
 		"autopilot_stage",
 		`Stage: {M.Stage or "?"}, {ak.GetPhase()} hive{if M.Ready then ", target reached" else ""}`
 	)
-	br(
+	bs(
 		"autopilot_goal",
-		if M.Rolling and not bv
+		if M.Rolling and not bw
 			then `Saving for: royal jelly to roll {table.concat(
-				ak.GetMythicTargets(bu, an.GetPlannedRarities()),
+				ak.GetMythicTargets(bv, an.GetPlannedRarities()),
 				", "
 			)}`
-			elseif bv then `Saving for: {if bv.Name == i then "Basic Egg" else bv.Name} ({b(
-				bv.Honey
+			elseif bw then `Saving for: {if bw.Name == i then "Basic Egg" else bw.Name} ({b(
+				bw.Honey
 			)})`
 			else "Saving for: nothing left to buy"
 	)
-	br("autopilot_needs", `Missing: {if bv then bs(bv) else "nothing"}`)
-	br(
+	bs("autopilot_needs", `Missing: {if bw then bt(bw) else "nothing"}`)
+	bs(
 		"autopilot_hive",
-		`Hive: {#bu} bees, level {math.floor(U(bu))}, {bw[ak.GetFiller() or ""] or 0} {ak.GetFiller() or "mythic"}s, {bz}/{bA} helpers`
+		`Hive: {#bv} bees, level {math.floor(V(bv))}, {bx[ak.GetFiller() or ""] or 0} {ak.GetFiller() or "mythic"}s, {bA}/{bB} helpers`
 	)
 
-const bB = at.GetRecent()
-	const bC = if bv then bv.Total - ao.GetHoney() else 0
-	br(
+const bC = at.GetRecent()
+	const bD = if bw then bw.Total - ao.GetHoney() else 0
+	bs(
 		"autopilot_rate",
-		if bB and bB > 0
-			then `Honey: {b(bB)}/h{if bC > 0
-				then `, enough in {c(bC / bB * 3600)}`
+		if bC and bC > 0
+			then `Honey: {b(bC)}/h{if bD > 0
+				then `, enough in {c(bD / bC * 3600)}`
 				else ""}`
 			else "Honey: measuring"
 	)
 
-const bD = as.GetDisabled()
-	br(
+const bE = as.GetDisabled()
+	bs(
 		"autopilot_health",
-		if #bD > 0 then `Self-check: {table.concat(bD, ", ")} turned off` else "Self-check: everything works"
+		if #bE > 0 then `Self-check: {table.concat(bE, ", ")} turned off` else "Self-check: everything works"
 	)
 
-const bE = ak.GetGiftOrder(bu)[1]
-	br(
+const bF = ak.GetGiftOrder(bv)[1]
+	bs(
 		"autopilot_gifts",
-		`Gifted: {bx}, mutated: {by}, next gift: {if bE then `{bE.Type} Bee` else "none"}`
+		`Gifted: {by}, mutated: {bz}, next gift: {if bF then `{bF.Type} Bee` else "none"}`
 	)
 
-const bF = aj.Planned.Donation
-	br(
+const bG = aj.Planned.Donation
+	bs(
 		"autopilot_shrine",
-		`Wind Shrine: {if bF then `{b(bF.Amount)} {bF.Item}` else "nothing to donate"}`
+		`Wind Shrine: {if bG then `{b(bG.Amount)} {bG.Item}` else "nothing to donate"}`
 	)
 
-const bG = ap.GetTimeLeft()
-	const bH = af.Cache().BlenderState
-	br(
+const bH = ap.GetTimeLeft()
+	const bI = af.Cache().BlenderState
+	bs(
 		"autopilot_blender",
-		if bH and bG then `Blender: {bH.Count} {bH.Recipe}, {c(bG)}` else "Blender: empty"
+		if bI and bH then `Blender: {bI.Count} {bI.Recipe}, {c(bH)}` else "Blender: empty"
 	)
-	br(
+	bs(
 		"autopilot_field",
 		`Field: {M.Field or "?"}{if M.FieldFor then ` for {M.FieldFor}` else ""}`
 	)
 end
 
-const function bu(bv)
+const function bv()
+	const bw = ad.Defaults.autopilot_bosses
+for bx, by in { ai.State.List, ai.State.Priority } do
+		for bz, bA in by do
+			const bB = bA.MonsterType
+			if bB and bw[bB] and not ae.autopilot_bosses[bB] and not U[bB] then
+				U[bB] = true
+				ar.Event(
+					`{bA.NPC or "A quest"} needs {bB}, but it's turned off in Bosses To Fight. The quests after it can't start until then.`
+				)
+			end
+		end
+	end
+end
+
+const function bw(bx)
 	if os.clock() - R < e then
 		return
 	end
 	R = os.clock()
+	bv()
 
-const bw = M.Goal
-	const bx = at.GetRecent() or 0
-	const by = math.max(0, M.Left - ao.GetHoney())
-	const bz = {
-		`target {V().Name}{if M.Ready
+const by = M.Goal
+	const bz = at.GetRecent() or 0
+	const bA = math.max(0, M.Left - ao.GetHoney())
+	const bB = {
+		`target {W().Name}{if M.Ready
 			then " reached"
-			else `, about {b(by)} honey left{if bx > 0
-				then ` ({c(by / bx * 3600)} at this rate)`
+			else `, about {b(bA)} honey left{if bz > 0
+				then ` ({c(bA / bz * 3600)} at this rate)`
 				else ""}`}`,
 		`stage {M.Stage or "?"}`,
 		`honey {b(ao.GetHoney())}`,
 		`{b(at.GetRecent() or 0)}/h`,
-		`goal {if bw then `{bw.Name}, missing {bs(bw)}` else "none"}`,
+		`goal {if by then `{by.Name}, missing {bt(by)}` else "none"}`,
 		`field {M.Field or "?"}{if M.FieldFor then ` for {M.FieldFor}` else ""}`,
-		`{#bv} bees, level {string.format("%.1f", U(bv))}, {ak.GetPhase()} hive`,
+		`{#bx} bees, level {string.format("%.1f", V(bx))}, {ak.GetPhase()} hive`,
 		`planter {M.PlanterItem or "nectar"}`,
 	}
 
-const bA = at.GetTimes()
-	if bA ~= "" then
-		table.insert(bz, `time {bA}`)
+const bC = at.GetTimes()
+	if bC ~= "" then
+		table.insert(bB, `time {bC}`)
 	end
 
-for bB, bC in L do
-		const bD = at.GetHoney(bC)
-		if bD then
-			table.insert(bz, `{bC} {b(bD)}/h`)
+for bD, bE in L do
+		const bF = at.GetHoney(bE)
+		if bF then
+			table.insert(bB, `{bE} {b(bF)}/h`)
 		end
 	end
-	const bB = table.concat(bz, " | ")
-	ar.Write("STATUS", bB)
+	const bD = table.concat(bB, " | ")
+	ar.Write("STATUS", bD)
 
 if os.clock() - S >= f then
 		S = os.clock()
-		ar.Alert((string.gsub(bB, " | ", "\n")))
+		ar.Alert((string.gsub(bD, " | ", "\n")))
 	end
 end
 
-const function bv()
-const bw = ae.autopilot_main
-	if bw == "" then
+const function bx()
+const by = ae.autopilot_main
+	if by == "" then
 		return false
-	elseif az.Players:FindFirstChild(bw) then
+	elseif az.Players:FindFirstChild(by) then
 		T = os.clock()
 	end
 	return T ~= nil and os.clock() - T < g
 end
 
-const function bw(bx, by, bz)
-	const bA = ae.autopilot_main
-	const bB = au.GetLearned()
-	local bC = `{bx}_{math.floor(by)}_{bA}_{ar.IsDry()}`
-	for bD, bE in bB do
-		bC ..= `_{bD}{bE}`
+const function by(bz, bA, bB)
+	const bC = ae.autopilot_main
+	const bD = au.GetLearned()
+	local bE = `{bz}_{math.floor(bA)}_{bC}_{ar.IsDry()}`
+	for bF, bG in bD do
+		bE ..= `_{bF}{bG}`
 	end
-	if P == bC then
+	if P == bE then
 		return
 	end
 
-P = bC
-	for bD, bE in aq(bx, by, bz, bA, ae.autopilot_bosses, bB) do
-		if ad.Defaults[bD] ~= nil or bD == "follow" then
-			ad.Set(bD, bE)
+P = bE
+	for bF, bG in aq(bz, bA, bB, bC, ae.autopilot_bosses, bD) do
+		if ad.Defaults[bF] ~= nil or bF == "follow" then
+			ad.Set(bF, bG)
 		end
 	end
 end
 
-const function bx(by)
-	if not by and os.clock() - O < d then
+const function bz(bA)
+	if not bA and os.clock() - O < d then
 		return
 	end
 
-const bz = af.Cache()
-	const bA = an.Get(bz)
-	const bB = U(bA)
-	X()
-	ak.SetPhase(bA)
-	au.SetLevel(bB)
-	const bC = bv() and (ae.autopilot_mode == "Support" or not aN(bz))
-	const bD = ak.GetStage(bA, ae.autopilot_mode, bC)
+const bB = af.Cache()
+	const bC = an.Get(bB)
+	const bD = V(bC)
+	Y()
+	ak.SetPhase(bC)
+	au.SetLevel(bD)
+	const bE = bx() and (ae.autopilot_mode == "Support" or not aO(bB))
+	const bF = ak.GetStage(bC, ae.autopilot_mode, bE)
 
-if ac.Bees ~= #bA then
+if ac.Bees ~= #bC then
 
 ag.Load()
 	end
 
-M.Stage = bD
-	bw(bD, bB, #bA)
+M.Stage = bF
+	by(bF, bD, #bC)
 
-const bE = ap.GetRecipes()
-	const bF = aV(bA)
-	const bG = V()
-	const bH = bF.Honey
-	const bI = bz.UnlockedCells or 25
+const bG = ap.GetRecipes()
+	const bH = aW(bC)
+	const bI = W()
+	const bJ = bH.Honey
+	const bK = bB.UnlockedCells or 25
 
-local bJ = aL(bE, bF)
-	const bK = a1(bF, bJ)
-	const bL = aS(bE, bF)
-	if bL then
-		table.insert(bJ, bL)
-	end
-	const bM = aU(bF)
-	if bM then
-		table.insert(bJ, bM)
-	end
-
-const bN = a0(bF, bI)
+local bL = aM(bG, bH)
+	const bM = a2(bH, bL)
+	const bN = aT(bG, bH)
 	if bN then
-		table.insert(bJ, bN)
+		table.insert(bL, bN)
+	end
+	const bO = aV(bH)
+	if bO then
+		table.insert(bL, bO)
 	end
 
-const bO = M.Goal
-	const bP, bQ = a2(bG, bF, bJ)
-	M.Left, M.Ready = bP, bQ
+const bP = a1(bH, bK)
+	if bP then
+		table.insert(bL, bP)
+	end
 
-const bR = aP()
-	if #bR > 0 then
-		for bS = #bJ, 1, -1 do
-			const bT = bJ[bS]
+const bQ = M.Goal
+	const bR, bS = a3(bI, bH, bL)
+	M.Left, M.Ready = bR, bS
+
+const bT = aQ()
+	if #bT > 0 then
+		for bU = #bL, 1, -1 do
+			const bV = bL[bU]
 			if
-				not table.find(bG.Must, bT.Name)
-				and not ak.HasMaterials(bT)
-				and ak.GetCraftHours(bT) > C
+				not table.find(bI.Must, bV.Name)
+				and not ak.HasMaterials(bV)
+				and ak.GetCraftHours(bV) > C
 			then
-				table.remove(bJ, bS)
+				table.remove(bL, bU)
 			end
 		end
 	end
 
-bJ = ak.KeepWorth(bJ, bP, function(bS)
-		return bS.Name == i
-			or bS.Name == t
-			or bS.Name == h and (bI < ak.SLOTS_BEFORE_GEAR or aY(bz, bA))
-			or bS.Name == l and bB < bG.Level
-			or table.find(bG.Must, bS.Name) ~= nil
+bL = ak.KeepWorth(bL, bR, function(bU)
+		return bU.Name == i
+			or bU.Name == t
+			or bU.Name == h and (bK < ak.SLOTS_BEFORE_GEAR or aZ(bB, bC))
+			or bU.Name == l and bD < bI.Level
+			or table.find(bI.Must, bU.Name) ~= nil
 
-or bS.Total < bF.Income * 0.25
+or bU.Total < bH.Income * 0.25
 
-or bS.Total < (bH - bP) * y
-			or bG.NeedsPassive and (bS == bK or av.IsGenerator(bS.Name)) and av.GetPassive(
-				bz
-			) ~= bG.Passives[1]
-			or bQ and table.find(bG.SupportGear, bS.Name) ~= nil
+or bU.Total < (bJ - bR) * y
+			or bI.NeedsPassive and (bU == bM or av.IsGenerator(bU.Name)) and av.GetPassive(
+				bB
+			) ~= bI.Passives[1]
+			or bS and table.find(bI.SupportGear, bU.Name) ~= nil
 	end)
-	bJ = ak.RankOffers(bJ, bF, if bO then bO.Name else nil, aX, ah)
-	local bS, bT, bU = ak.ChoosePurchase(bJ, bH)
-	M.Focus = if bS and (bS == bN or bS == bM or bS == bL) then "Hive" else "Gear"
+	bL = ak.RankOffers(bL, bH, if bQ then bQ.Name else nil, aY, ah)
+	local bU, bV, bW = ak.ChoosePurchase(bL, bJ)
+	M.Focus = if bU and (bU == bP or bU == bO or bU == bN) then "Hive" else "Gear"
 
-const bV= {}
-	for bW, bX in bJ do
+const bX= {}
+	for bY, bZ in bL do
 		if
-			bX ~= bN
-			and aC[bX.Name]
-			and bX.Name ~= i
-			and bX.Name ~= h
-			and #bV < n
+			bZ ~= bP
+			and aC[bZ.Name]
+			and bZ.Name ~= i
+			and bZ.Name ~= h
+			and #bX < n
 		then
-			table.insert(bV, bX)
+			table.insert(bX, bZ)
 		end
 	end
 
-local bW = 0
-	for bX, bY in bV do
-		bW += bY.Total
+local bY = 0
+	for bZ, b_ in bX do
+		bY += b_.Total
 	end
-	if bS and bS ~= bL and not table.find(bV, bS) then
-		bW += bS.Total
-	end
-
-if bL and (bL == bS or bI < ak.SLOTS_BEFORE_GEAR) then
-		bW += bL.Total
-	end
-	M.Spare = math.max(0, bH - bW)
-
-local bX = 0
-	for bY, bZ in bV do
-		bX += if bZ.Total <= o then bZ.Total else 0
-	end
-	if bS and (not table.find(bV, bS) or bS.Total > o) then
-		bX += bS.Total
+	if bU and bU ~= bN and not table.find(bX, bU) then
+		bY += bU.Total
 	end
 
-local bY
-if bN and bS == bN then
-		bY = "Focus"
-		bS, bT = nil, nil
+if bN and (bN == bU or bK < ak.SLOTS_BEFORE_GEAR) then
+		bY += bN.Total
+	end
+	M.Spare = math.max(0, bJ - bY)
+
+local bZ = 0
+	for b_, b0 in bX do
+		bZ += if b0.Total <= o then b0.Total else 0
+	end
+	if bU and (not table.find(bX, bU) or bU.Total > o) then
+		bZ += bU.Total
+	end
+
+local b_
+if bP and bU == bP then
+		b_ = "Focus"
+		bU, bV = nil, nil
 	elseif
-		(bN or bI >= ak.SLOTS_BEFORE_GEAR and a4(bA))
+		(bP or bK >= ak.SLOTS_BEFORE_GEAR and a5(bC))
 		and ae.autopilot_jelly
 		and not aE(r)
-		and bH - bX >= u
+		and bJ - bZ >= u
 	then
-		bY = "Idle"
+		b_ = "Idle"
 	end
-	if bT == bN or bT == bK then
-		bT = nil
+	if bV == bP or bV == bM then
+		bV = nil
 	end
 
-M.Discovering = bS ~= nil and bS == bK
+M.Discovering = bU ~= nil and bU == bM
 	if M.Discovering then
-		bS, bT = nil, nil
-	elseif bK and bY ~= "Focus" and bH - bX >= bK.Total then
+		bU, bV = nil, nil
+	elseif bM and b_ ~= "Focus" and bJ - bZ >= bM.Total then
 
 M.Discovering = true
-		bY = nil
+		b_ = nil
 	end
 
-M.Rolling = bY ~= nil
-	M.Goal, M.Side, M.Offers = bS, bT, bV
-	M.Funds = bU
+M.Rolling = b_ ~= nil
+	M.Goal, M.Side, M.Offers = bU, bV, bX
+	M.Funds = bW
 
-M.EventBee = if bS and bS.Name == s
+M.EventBee = if bU and bU.Name == s
 		then nil
-		else ak.GetFirstEvent(bA, function(bZ)
-			const b_ = if aE(`{bZ}Bee`) then nil else ao.Find(`{bZ}Bee`)
-			return b_ ~= nil and ao.CanBuy(b_, bz) and ao.GetTicketPrice(b_, bz) ~= nil
+		else ak.GetFirstEvent(bC, function(b0)
+			const b1 = if aE(`{b0}Bee`) then nil else ao.Find(`{b0}Bee`)
+			return b1 ~= nil and ao.CanBuy(b1, bB) and ao.GetTicketPrice(b1, bB) ~= nil
 		end)
 
-const bZ = aP()
-	const b_ = if bI >= ak.SLOTS_BEFORE_GEAR then bZ[1] else nil
-	bh(bS, bT, bZ, bE)
+const b0 = aQ()
+	const b1 = if bK >= ak.SLOTS_BEFORE_GEAR then b0[1] else nil
+	bi(bU, bV, b0, bG)
 
-const b0= {}
-	local b1 = #bZ == 0
-	for b2, b3 in bV do
-		b1 = b1 and ak.HasMaterials(b3)
-		for b4, b5 in b3.Items or {} do
-			b0[b5.Type] = (b0[b5.Type] or 0) + b5.Amount
+const b2= {}
+	local b3 = #b0 == 0
+	for b4, b5 in bX do
+		b3 = b3 and ak.HasMaterials(b5)
+		for b6, b7 in b5.Items or {} do
+			b2[b7.Type] = (b2[b7.Type] or 0) + b7.Amount
 		end
-		for b4, b5 in b3.Needs.Crafts do
-			const b6 = bE[b5.Type]
-			for b7, b8 in if b6 then b6.Ingredients else {} do
-				b0[b8.Type] = (b0[b8.Type] or 0) + b8.Amount * b5.Amount
+		for b6, b7 in b5.Needs.Crafts do
+			const b8 = bG[b7.Type]
+			for b9, ca in if b8 then b8.Ingredients else {} do
+				b2[ca.Type] = (b2[ca.Type] or 0) + ca.Amount * b7.Amount
 			end
 		end
 	end
-	M.Needed, M.Supplied = b0, b1
+	M.Needed, M.Supplied = b2, b3
 
-const b2= {}
-	for b3, b4 in bV do
-		const b5 = if bU[b4.Name] then aC[b4.Name] else nil
-		if b5 then
-			table.insert(b2, b5)
+const b4= {}
+	for b5, b6 in bX do
+		const b7 = if bW[b6.Name] then aC[b6.Name] else nil
+		if b7 then
+			table.insert(b4, b7)
 		end
 	end
-	M.Jelly = ak.GetReserved(b2, bz.Eggs , bE).RoyalJelly or 0
+	M.Jelly = ak.GetReserved(b4, bB.Eggs , bG).RoyalJelly or 0
 
-const b3 = bi(bA, bE)
+const b5 = bj(bC, bG)
 
-const b4 = aj.Planned.Donation
+const b6 = aj.Planned.Donation
 	aj.Planned.Dry = ar.IsDry()
-	if b4 then
-		ar.Dry(`donate {b4.Item}`, "donate", b4.Amount, b4.Item, "to the Wind Shrine")
+	if b6 then
+		ar.Dry(`donate {b6.Item}`, "donate", b6.Amount, b6.Item, "to the Wind Shrine")
 	end
 
-local b5 = 0
-	for b6, b7 in bZ do
-		b5 += ak.GetFarmHours(b7, aX)
+local b7 = 0
+	for b8, b9 in b0 do
+		b7 += ak.GetFarmHours(b9, aY)
 	end
-	const b6 = math.max(0, bP - bH) / math.max(bF.Income, 1)
-	bn, bo = nil, nil
-	if b_ and b5 > b6 then
-		bn, bo = ak.GetMaterialField(
-			b_,
+	const b8 = math.max(0, bR - bJ) / math.max(bH.Income, 1)
+	bo, bp = nil, nil
+	if b1 and b7 > b8 then
+		bo, bp = ak.GetMaterialField(
+			b1,
 			math.huge,
 			ah,
 			if ae.autopilot_learn then at.GetItem else nil
 		)
 	end
 
-const b7 = if bS and next(bS.Needs.Raw) ~= nil
-		then bS
-		elseif b_ and bH >= b_.Total then b_
-		else bS
+const b9 = if bU and next(bU.Needs.Raw) ~= nil
+		then bU
+		elseif b1 and bJ >= b1.Total then b1
+		else bU
 
-local b8, b9
-	if b7 then
-		b8, b9 = ak.GetMaterialField(
-			b7,
-			bH,
+local ca, cb
+	if b9 then
+		ca, cb = ak.GetMaterialField(
+			b9,
+			bJ,
 			ah,
 			if ae.autopilot_learn then at.GetItem else nil
 		)
 	end
-	if not b8 then
-		b8, b9 = bj(bA, b3)
+	if not ca then
+		ca, cb = bk(bC, b5)
 	end
-	if not b8 then
+	if not ca then
 
-Q = bq()
-		b8 = Q
-		if not b8 or at.GetHoney(b8) or not ae.autopilot_learn then
-			const ca, cb = bp(bF.Income)
-			if ca then
-				b8, b9 = ca, cb
+Q = br()
+		ca = Q
+		if not ca or at.GetHoney(ca) or not ae.autopilot_learn then
+			const cc, cd = bq(bH.Income)
+			if cc then
+				ca, cb = cc, cd
 			end
 		end
 	end
-	M.Field, M.FieldFor = b8, b9
+	M.Field, M.FieldFor = ca, cb
 
-local ca= {}
-	if bS then
-		ca = ak.GetMissing(bS)
+local cc= {}
+	if bU then
+		cc = ak.GetMissing(bU)
 	end
-	M.Mobs = ak.GetWantedMobs(ca)
+	M.Mobs = ak.GetWantedMobs(cc)
 
-for cb, cc in bZ do
-		for cd, ce in ak.GetMissing(cc) do
-			ca[cd] = (ca[cd] or 0) + (ce or 0)
+for cd, ce in b0 do
+		for cf, cg in ak.GetMissing(ce) do
+			cc[cf] = (cc[cf] or 0) + (cg or 0)
 		end
 	end
-	M.PlanterItem = ax.GetItem(ca, ah)
+	M.PlanterItem = ax.GetItem(cc, ah)
 		or ak.GetPlanterItem(
-			ca,
-			a5(),
-			ae.autopilot_mutate and ak.GetMutationTarget(bA) ~= nil
+			cc,
+			a6(),
+			ae.autopilot_mutate and ak.GetMutationTarget(bC) ~= nil
 		)
 
-local cb = math.clamp(math.floor(bB) + 1, 2, 25)
-	local cc = bD ~= "Early" and not bY and bH - bW >= Z(bz, cb)
-	if bM and (bM == bS or bM == bT) then
-		cb, cc = math.min(table.unpack(bF.Levels)) + 1, bH >= bM.Honey
+local cd = math.clamp(math.floor(bD) + 1, 2, 25)
+	local ce = bF ~= "Early" and not b_ and bJ - bY >= _(bB, cd)
+	if bO and (bO == bU or bO == bV) then
+		cd, ce = math.min(table.unpack(bH.Levels)) + 1, bJ >= bO.Honey
 	end
 	ad.Set("hive_lvl_up", not ar.IsDry())
-	ad.Set("hive_buy_treats", cc and not ar.IsDry())
-	ad.Set("hive_target_lvl", cb)
+	ad.Set("hive_buy_treats", ce and not ar.IsDry())
+	ad.Set("hive_target_lvl", cd)
 
-bt(bA)
-	bu(bA)
+bu(bC)
+	bw(bC)
 	O = os.clock()
-end
-
-const function by(bz)
-if not ae.autopilot then
-		return true
-	end
-
-ai.Refresh()
-	local bA = false
-	for bB, bC in ai.State.Priority do
-		bA = bA or bC.Type == "Ant"
-	end
-	return ak.ShouldDoAnts(U(an.Get(af.Cache())), bz, bA)
-end
-
-const function bz()
-return not ae.autopilot or next(M.Mobs) ~= nil
 end
 
 const function bA(bB)
 if not ae.autopilot then
 		return true
 	end
-	const bC = an.Get(af.Cache())
-	return ak.CanFight(bB, U(bC), #bC, au.GetLearned())
+
+ai.Refresh()
+	local bC = false
+	for bD, bE in ai.State.Priority do
+		bC = bC or bE.Type == "Ant"
+	end
+	return ak.ShouldDoAnts(V(an.Get(af.Cache())), bB, bC)
 end
 
 const function bB()
-const bC = M.PlanterItem
-	if not ae.autopilot or not bC or not ay[bC] then
-		return nil
-	end
-	return { Title = "Autopilot", Description = `Grow {bC}`, Type = "Planter Items", Item = bC }
+return not ae.autopilot or next(M.Mobs) ~= nil
 end
 
-const function bC()
+const function bC(bD)
+if not ae.autopilot then
+		return true
+	end
+	const bE = an.Get(af.Cache())
+	return ak.CanFight(bD, V(bE), #bE, au.GetLearned())
+end
+
+const function bD()
+const bE = M.PlanterItem
+	if not ae.autopilot or not bE or not ay[bE] then
+		return nil
+	end
+	return { Title = "Autopilot", Description = `Grow {bE}`, Type = "Planter Items", Item = bE }
+end
+
+const function bE()
 if not ae.autopilot then
 		return nil
 	end
 	return M.Field
 end
 
-const function bD()
-	X()
+const function bF()
+	Y()
 	O = 0
 	P = nil
 	table.clear(N)
 
-const bE = aj.Planned
-	bE.Active, bE.Donation = ae.autopilot, nil
+const bG = aj.Planned
+	bG.Active, bG.Donation = ae.autopilot, nil
 end
 
 return {
@@ -58850,28 +58867,28 @@ return {
 	SLOT = h,
 	LEVELS = l,
 	DISCOVER = E,
-	GetFutures = aP,
-	GetBoostCrafts = bf,
-	UseBoost = bg,
+	GetFutures = aQ,
+	GetBoostCrafts = bg,
+	UseBoost = bh,
 
-Refresh = bx,
-	GetField = bC,
-	IsQuestField = bm,
-	GetTarget = V,
+Refresh = bz,
+	GetField = bE,
+	IsQuestField = bn,
+	GetTarget = W,
 	Skip = aF,
 	Fail = aG,
-	GetPlanterQuest = bB,
-	NeedsTypes = aM,
-	NeedsPassive = aN,
-	GetOffer = aO,
-	CanDoAnts = by,
-	CanFightMob = bA,
-	NeedsBugRuns = bz,
+	GetPlanterQuest = bD,
+	NeedsTypes = aN,
+	NeedsPassive = aO,
+	GetOffer = aP,
+	CanDoAnts = bA,
+	CanFightMob = bC,
+	NeedsBugRuns = bB,
 	IsSkipped = aE,
-	HasMask = a3,
-	GetSpareMode = a_,
-	GetSpareItems = a5,
-	Reset = bD,
+	HasMask = a4,
+	GetSpareMode = a0,
+	GetSpareItems = a6,
+	Reset = bF,
 }
 end a.cQ=function()local ab=a.cache.cQ if not ab then ab={c=aa()}a.cache.cQ=ab end return ab.c end end do local function aa()a.b()
 

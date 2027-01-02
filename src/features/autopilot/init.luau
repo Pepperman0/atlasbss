@@ -156,6 +156,7 @@ local last_honey_field: string?
 local last_logged = 0
 local last_summary = 0
 local main_seen: number?
+const warned_bosses: { [string]: boolean? } = {}
 
 const function get_level(bees: { Plan.PlanBee }): number
 	local total = 0
@@ -1031,12 +1032,29 @@ const function update_labels(bees: { Plan.PlanBee })
 	)
 end
 
+--- Whole quest chains wait for one boss sometimes. When that boss is turned off only the player can fix it.
+const function warn_about_bosses()
+	const bosses = Config.Defaults.autopilot_bosses :: { [string]: boolean? }
+	for _, list in { Quests.State.List, Quests.State.Priority } do
+		for _, quest in list do
+			const boss = quest.MonsterType
+			if boss and bosses[boss] and not StateConfig.autopilot_bosses[boss] and not warned_bosses[boss] then
+				warned_bosses[boss] = true
+				Report.Event(
+					`{quest.NPC or "A quest"} needs {boss}, but it's turned off in Bosses To Fight. The quests after it can't start until then.`
+				)
+			end
+		end
+	end
+end
+
 --- A line every half hour, so the log shows what happened over a day
 const function log_status(bees: { Plan.PlanBee })
 	if os.clock() - last_logged < LOG_INTERVAL then
 		return
 	end
 	last_logged = os.clock()
+	warn_about_bosses()
 
 	const goal = Autopilot.Goal
 	const recent = Rates.GetRecent() or 0
