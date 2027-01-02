@@ -4,3 +4,4 @@ dist/
 
 priv/
 .gitmodules
+.tools/
