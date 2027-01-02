@@ -2026,6 +2026,69 @@ test("red gear isn't saved for behind the closed Red HQ gate", function(world)
 	same(Shop.CanReach(item, {}), true, "with four")
 end)
 
+test("a memory match leaves the honey that has to stay", function(world)
+	local honey, kept = 1.02e9, 1e9
+	local config = new_config({ autopilot = true })
+	local function toy(category, amount)
+		local values = {
+			Cooldown = 3600,
+			CostCategory = category,
+			CostAmount = amount,
+		}
+		return {
+			FindFirstChild = function(_, name)
+				return if values[name]
+					then {
+						Value = values[name],
+						IsA = function()
+							return true
+						end,
+					}
+					else nil
+			end,
+		}
+	end
+	local Toys = world.Load("features/toys", {
+		["@s/services"] = setmetatable({
+			LocalPlayer = { CoreStats = { Honey = { Value = honey } } },
+			Lighting = { ClockTime = 12 },
+			WaitWhile = world.WaitWhile,
+			RunService = world.Services.RunService,
+		}, { __index = world.Services }),
+		["@s/core/config"] = config,
+		["@s/state"] = { Context = {}, Bees = 50, Humanoid = { WalkSpeed = 40 } },
+		["@s/features/autopilot/limits"] = {
+			GetKeptHoney = function()
+				return kept
+			end,
+		},
+		["@s/remotes"] = {
+			IsMobReady = function()
+				return false
+			end,
+			IsGateOpen = function()
+				return true
+			end,
+			--the button only looks at all honey
+			Button = function()
+				return "Spend honey", nil, false
+			end,
+		},
+	}, {
+		workspace = {
+			GetServerTimeNow = function()
+				return 1e9
+			end,
+		},
+	})
+	local data = { Eggs = {}, ToyTimes = {} }
+	same(Toys.GetCooldown("Extreme Memory Match", toy("Honey", 25e6), data) > 0, true, "25m of 20m left alone")
+	same(Toys.GetCooldown("Mega Memory Match", toy("Honey", 5e5), data), 0, "500k of 20m")
+	same(Toys.GetCooldown("Winter Memory Match", toy("Eggs", 1e8), data), 0, "one that costs something else")
+	config.State.autopilot = false
+	same(Toys.GetCooldown("Extreme Memory Match", toy("Honey", 25e6), data), 0, "without autopilot")
+end)
+
 if failed > 0 then
 	print(`{failed} failed`)
 	process.exit(1)
