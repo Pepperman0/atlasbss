@@ -1,0 +1,36 @@
+name: Problem
+description: Something broke, or autopilot made a wrong decision
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Never post your webhook link, cookie or password.
+  - type: input
+    id: release
+    attributes:
+      label: Release number
+      placeholder: "#20"
+    validations:
+      required: true
+  - type: dropdown
+    id: target
+    attributes:
+      label: Target
+      options: [Blue Main, Tad Alt, Fuzzy Alt, Guiding Alt, Tide Account, Red Main, White Main]
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and executor
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report file or screenshot
+      description: Advanced, Data Reports, Send Report Now. Look through the file before you share it.

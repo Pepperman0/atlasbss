@@ -1,0 +1,15 @@
+name: Idea
+description: Something autopilot should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should it do?
+    validations:
+      required: true
+  - type: textarea
+    id: helps
+    attributes:
+      label: Which accounts does it help, and how do you know?
+      description: A guide, the game files, your own test or a guess are all fine, just say which.
