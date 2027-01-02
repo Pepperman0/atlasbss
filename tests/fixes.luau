@@ -1127,8 +1127,9 @@ test("a new account walks around a jump that's too high for it", function(world)
 	same(jumps_to(path, points[to]), false, "jumping with 55")
 	same(points[to].Y - points[from].Y, 16, "height of the jump")
 
-	local Strong = new_map(world, { Types = 0, Bees = 5, JumpPower = 90 })
-	same(jumps_to(Strong.GetPath(from, to, false, true), points[to]), true, "jumping with 90")
+	--Gummy Boots have the most, so nobody who has them walks further than before
+	local Strong = new_map(world, { Types = 0, Bees = 5, JumpPower = 77 })
+	same(jumps_to(Strong.GetPath(from, to, false, true), points[to]), true, "jumping with 77")
 end)
 
 test("a jump that keeps failing is left alone until the jump power goes up", function(world)

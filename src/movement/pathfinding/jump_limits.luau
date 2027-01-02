@@ -6,13 +6,14 @@ const Waypoints: Types.Waypoints = require("@s/movement/pathfinding/mesh_data/wa
 const Connections = require("@s/movement/pathfinding/mesh_data/connections") :: Types.Connections
 const JumpLinks = require("@s/movement/pathfinding/mesh_data/jumplinks") :: Types.Connections
 
---a point counts as reached from this far away, the same as in walk.luau
-const REACHED = 4
+--Points aren't exactly on the floor and a ledge only has to be reached with the feet, so a jump that's a bit too high is
+--still tried. Two failed tries stop it.
+const MARGIN = 5
 --a jump that failed twice is left alone for a while, or until the jump power goes up
 const MAX_FAILS = 2
 const FAILED_SECONDS = 1800
 
-type Jump = { read From: number, read To: number, read Rise: number, read Distance: number, read Optional: boolean }
+type Jump = { read From: number, read To: number, read Rise: number, read Optional: boolean }
 type Failure = { Count: number, Power: number, Until: number }
 
 local jumps: { Jump }?
@@ -29,7 +30,6 @@ const function get_jumps(): { Jump }
 			for to, label in edges do
 				const start, target = Waypoints[from], Waypoints[to]
 				if start and target and (label == "Jump" or label == "Jump1") then
-					const flat = Vector3.new(target.X - start.X, 0, target.Z - start.Z)
 					const optional = JumpLinks[from] ~= nil and JumpLinks[from][to] ~= nil
 					--the shortcuts can be in both, depending on the setting
 					if mesh == JumpLinks or not optional then
@@ -37,7 +37,6 @@ const function get_jumps(): { Jump }
 							From = from,
 							To = to,
 							Rise = target.Y - start.Y,
-							Distance = flat.Magnitude,
 							Optional = optional,
 						})
 					end
@@ -61,12 +60,6 @@ const function get_power(): number?
 	return if type(power) == "number" then power else nil
 end
 
---- If a jump gets high enough, and lands far enough on the way down
-const function can_reach(rise: number, distance: number, power: number, gravity: number, speed: number): boolean
-	const left = power * power - 2 * gravity * rise
-	return left >= 0 and (power + math.sqrt(left)) / gravity * speed + REACHED >= distance
-end
-
 --- Jumps to leave out of a search. Without `all` only the shortcuts, for when there's no way around another one.
 const function GetBlocked(all: boolean): { { read From: number, read To: number } }
 	const list: { { read From: number, read To: number } } = {}
@@ -75,14 +68,14 @@ const function GetBlocked(all: boolean): { { read From: number, read To: number 
 		return list
 	end
 
-	const speed, now = State.Humanoid.WalkSpeed, os.clock()
+	const highest, now = power * power / (2 * gravity) + MARGIN, os.clock()
 	for _, jump in get_jumps() do
 		if not jump.Optional and not all then
 			continue
 		end
 		const failure = failures[Waypoints[jump.To]]
 		const failed = failure ~= nil and failure.Count >= MAX_FAILS and now < failure.Until and power <= failure.Power
-		if failed or not can_reach(jump.Rise, jump.Distance, power, gravity, speed) then
+		if failed or jump.Rise > highest then
 			table.insert(list, jump)
 		end
 	end
