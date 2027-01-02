@@ -1784,6 +1784,70 @@ test("a red hive stays red when it gets a new slot", function(world)
 	same(Autopilot.GetTarget().Color, "Red", "color after the first egg in a new slot")
 end)
 
+test("treats for levels leave the honey that has to stay", function(world)
+	local bought = 0
+	local manager = new_manager()
+	local config = new_config({
+		autopilot = true,
+		hive_buy_treats = true,
+		hive_lvl_up = true,
+		hive_target_lvl = 10,
+	})
+	local services = setmetatable({
+		LocalPlayer = {
+			CoreStats = { Honey = { Value = 101e9 } },
+			SpawnPos = { Value = { Position = 0 } },
+		},
+		WaitWhile = world.WaitWhile,
+	}, { __index = world.Services })
+	world.Load("tasks/main/hive", {
+		["@s/services"] = services,
+		["@s/core/manager"] = manager,
+		["@s/core/config"] = config,
+		["@s/state"] = { Context = {}, Console = console },
+		["@s/movement"] = {
+			Move = function()
+				return true
+			end,
+		},
+		--1b has to stay, and nothing else is planned
+		["@s/features/autopilot"] = { State = { LevelBudget = 100e9 } },
+		["@s/features/autopilot/shop"] = {
+			GetHoney = function()
+				return 100e9
+			end,
+		},
+		["@s/features/hive"] = {
+			TREAT_PRICE = 10000,
+			Refresh = function()
+				return { Eggs = { Treat = bought } }
+			end,
+			GetBees = function()
+				return if bought > 0 then {} else { { X = 1, Y = 1, Level = 9, Bond = 0 } }
+			end,
+			GetTreats = function()
+				return 1000
+			end,
+			GetTotalTreats = function()
+				return 1e9
+			end,
+			UpdateMultiplier = function() end,
+			UpdateLabel = function() end,
+		},
+		["@s/remotes"] = {
+			Event = {
+				ItemPackageEvent = function(_, pack)
+					bought = pack.Amount
+					return true
+				end,
+			},
+		},
+	})
+	manager.Tasks.hive({})
+	same(bought > 0, true, "bought any")
+	same(bought * 10000 <= 100e9, true, `{bought * 10000 / 1e9}b spent of 100b`)
+end)
+
 if failed > 0 then
 	print(`{failed} failed`)
 	process.exit(1)
