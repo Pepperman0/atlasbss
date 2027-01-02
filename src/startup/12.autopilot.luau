@@ -14,6 +14,7 @@ const UPDATE_INTERVAL = 5
 --changing one of these gives another plan
 const PLAN_SETTINGS = {
 	"autopilot_target",
+	"autopilot_star_field",
 	"autopilot_rule",
 	"autopilot_lock_types",
 	"autopilot_lock_slots",

@@ -1,6 +1,7 @@
 const Types = require("@s/types")
 const UI = require("@s/ui_schema/builder")
 const Choices = require("@s/utils/constants/autopilot_choices")
+const AllFields = require("@s/movement/field").AllFields
 
 const WRAP: Types.LabelOptions = { Wrap = true }
 
@@ -36,6 +37,11 @@ return UI.Tab("Autopilot", "rbxassetid://10723407389", {
 		UI.Folder("1. What Should It Become", {
 			UI.Dropdown("Target", "autopilot_target", Choices.Targets, "Tad Alt", { Width = 200 }),
 			UI.Label("", "autopilot_target_info", WRAP),
+			UI.Dropdown("Field For The Guiding Star", "autopilot_star_field", AllFields, "Pine Tree Forest", {
+				Width = 200,
+				ShowIf = { Id = "autopilot_target", Value = "Guiding Alt" },
+				Tooltip = "Where your main farms. A star only lands in one of the five fields this account collected the least in, so it never farms here.",
+			}),
 			UI.Dropdown("Speed", "autopilot_speed", Choices.Speeds, "Fast", { Width = 200 }),
 			UI.Label("", "autopilot_speed_info", WRAP),
 			UI.Dropdown("Bees You Already Have", "autopilot_rule", Choices.Rules, "Keep Gifted And Event Bees", {

@@ -33,14 +33,15 @@ const function Refresh(): Types.ClientStatCache
 	return data
 end
 
-const function GetBees(data: Types.ClientStatCache, target: number): { HiveBee }
+--- Bees below a level, `only` leaves out every other type
+const function GetBees(data: Types.ClientStatCache, target: number, only: string?): { HiveBee }
 	const bees: { HiveBee } = {}
 
 	for x, column in data.Honeycomb do
 		for y, bee in column do
 			const pos_x, pos_y = tonumber(string.sub(x, 2)), tonumber(string.sub(y, 2))
 
-			if pos_x and pos_y and bee.Type and bee.Lvl < target then
+			if pos_x and pos_y and bee.Type and bee.Lvl < target and (not only or bee.Type == only) then
 				table.insert(bees, { X = pos_x, Y = pos_y, Level = bee.Lvl, Bond = bee.Bond or 0 })
 			end
 		end

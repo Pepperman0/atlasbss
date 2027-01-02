@@ -25,12 +25,12 @@ If something in the plan looks wrong, go to **Limits** before you press Start.
 | Blue Main | A blue hive that earns for itself. Pick this one if you aren't sure. |
 | Tad Alt | Supports a blue main with frogs, bubbles and pollination. |
 | Fuzzy Alt | Pollinates fields for another account. |
-| Guiding Alt | A star amulet with Guiding Star, boosts fields for another account. |
+| Guiding Alt | A star amulet with Guiding Star, boosts fields for another account. Pick the field your main uses, the alt stays out of it so the star can land there. |
 | Tide Account | A blue hive that gets Tide Popper. |
 | Red Main (experimental) | Grows blue first, turns red with the Dark Scythe at level 18. |
-| White Main (experimental) | Grows blue first, turns white with the Gummyballer at level 20. |
+| White Main (experimental) | Grows blue first, turns white with the Gummyballer and Coconut Belt at level 20. |
 
-Any account can start, from a new one to a late one. Red and white accounts grow as a blue hive first, because blue earns the most while nobody is playing. Blue mythic bees only get replaced at the switch if you allow it in Limits.
+Any account can start, from a new one to a late one. Red and white accounts grow as a blue hive first, because blue earns the most while nobody is playing. Guides say that a red or white hive earns little when you don't play it yourself, so pick Blue Main if it should run alone. Blue mythic bees only get replaced at the switch if you allow it in Limits.
 
 ## Bees you already have
 

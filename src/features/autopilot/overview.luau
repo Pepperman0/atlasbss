@@ -22,6 +22,8 @@ const Report = require("@s/features/autopilot/report")
 
 const BAR_LENGTH = 12
 const MAX_DECISIONS = 8
+--a guiding star lands in one of this many fields
+const STAR_FIELDS = 5
 const MAX_PURCHASES = 5
 const MAX_REPLACED = 8
 --a few numbers that come from simulated accounts, see GetTime
@@ -100,7 +102,7 @@ const function GetProgress(bees: { Plan.PlanBee }): { string }
 		bar("Level", level, target.Level, `{string.format("%.1f", level)}/{target.Level}`),
 	}
 
-	const filler = target.Filler
+	const filler = target.Core or target.Filler
 	if filler and target.Fillers > 0 then
 		local count = 0
 		for _, bee in bees do
@@ -195,13 +197,16 @@ const function GetPlan(): string
 	table.insert(
 		lines,
 		`{target.Slots} bees at level {target.Level}{if target.Filler
-			then `, at least {target.Fillers} {target.Filler} Bees`
+			then `, at least {target.Fillers} {target.Core or target.Filler} Bees`
 			else ""}{if #target.Must > 0 then `, {table.concat(target.Must, ", ")}` else ""}`
 	)
 	if chosen.Via then
 		table.insert(
 			lines,
-			`It grows as a blue hive first and switches with the {chosen.Via.Gear} at level {chosen.Via.Level}.`
+			`It grows as a blue hive first and switches with the {table.concat(
+				{ chosen.Via.Gear, table.unpack(chosen.Via.Also or {}) },
+				" and "
+			)} at level {chosen.Via.Level}.`
 		)
 	end
 
@@ -243,6 +248,19 @@ const function GetPlan(): string
 	const notes: { string } = {}
 	if chosen.Experimental then
 		table.insert(notes, "Turning red or white hasn't been tested on a real account yet, only the blue part.")
+		table.insert(
+			notes,
+			"Guides say that these hives earn little when nobody plays, and take months to get. Pick Blue Main if it should run by itself."
+		)
+	end
+	const star_field, star_rank = Autopilot.GetStarField(), Autopilot.GetStarRank()
+	if star_field then
+		table.insert(
+			notes,
+			if star_rank and star_rank >= STAR_FIELDS
+				then `The star can't land in {star_field} yet: {star_rank} fields have less pollen, it has to be one of the lowest {STAR_FIELDS}.`
+				else `The star can land in {star_field}, or in one of the other fields with the least pollen.`
+		)
 	end
 	if chosen.Supports and StateConfig.autopilot_main == "" then
 		table.insert(notes, "No main account is set, so it only works on itself.")

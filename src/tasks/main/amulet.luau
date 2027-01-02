@@ -59,7 +59,8 @@ end
 --- Autopilot knows which passives and colors its target needs
 const function score(info: string): number
 	if StateConfig.autopilot then
-		return Plan.ScoreAmulet(info, Targets.GetActive(StateConfig.autopilot_target).Passives)
+		const target = Targets.GetActive(StateConfig.autopilot_target)
+		return Plan.ScoreAmulet(info, target.Passives, target.Color)
 	end
 	return get_score(info)
 end

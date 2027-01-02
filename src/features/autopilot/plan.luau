@@ -748,6 +748,8 @@ export type PlanTarget = {
 	read Slots: number,
 	read SlotsMax: number,
 	read Level: number,
+	read TopLevels: { [string]: number? }?,
+	read Core: string?,
 	read SupportGear: { string },
 	read Skip: { [string]: boolean? },
 	read Must: { string },
@@ -757,6 +759,8 @@ export type PlanTarget = {
 local target: PlanTarget?
 --the bee that fills every slot nothing else needs
 local filler: string? = nil
+--the bee that makes the account useful, the filler for most targets
+local core: string? = nil
 --the growth hive had nothing left to replace, a new helper must not turn the final one back
 local out_of_spares = false
 --the hive of the current phase, other files keep a reference to this table
@@ -783,6 +787,7 @@ local gift_limits: { [string]: number? }?
 function Plan.SetTarget(new: PlanTarget, all_gear: { read [number]: PlanGear })
 	target = new
 	filler = new.Filler
+	core = new.Core or new.Filler
 	gift_limits = new.GiftLimits
 	out_of_spares = false
 	Plan.SLOTS_BEFORE_GEAR = new.Slots
@@ -807,6 +812,17 @@ end
 
 function Plan.GetFiller(): string?
 	return filler
+end
+
+--- Level that one type should still get while the others already have enough, nil when there is none
+function Plan.GetTopLevel(levels: { [string]: number }): (string?, number?)
+	const top: { [string]: number? } = (if target then target.TopLevels else nil) or {}
+	for name, level in top do
+		if (levels[name] or math.huge) < (level or 0) then
+			return name, level
+		end
+	end
+	return nil, nil
 end
 
 function Plan.GetPhase(): PlanPhase
@@ -1088,11 +1104,8 @@ function Plan.GetDiscovery(
 	return targets, math.ceil(jelly)
 end
 
---what one percent of a stat is worth next to one percent of blue pollen
+--what one percent of a stat is worth next to one percent of pollen in the color of the hive
 const STAT_WEIGHTS: { { read Text: string, read Weight: number } } = {
-	{ Text = "Blue Pollen", Weight = 1 },
-	{ Text = "Red Pollen", Weight = 0 },
-	{ Text = "White Pollen", Weight = 0.15 },
 	{ Text = "Ability Rate", Weight = 4 },
 	{ Text = "Critical Chance", Weight = 2 },
 	{ Text = "Critical Power", Weight = 0.3 },
@@ -1103,6 +1116,12 @@ const STAT_WEIGHTS: { { read Text: string, read Weight: number } } = {
 	{ Text = "Attack", Weight = 0.2 },
 	{ Text = "Loot Luck", Weight = 0.3 },
 }
+--white bees are in every hive, red and blue ones don't help each other
+const COLOR_WEIGHTS: { [string]: { [string]: number } } = {
+	Blue = { Blue = 1, Red = 0, White = 0.15 },
+	Red = { Red = 1, Blue = 0, White = 0.15 },
+	White = { White = 1, Blue = 0.1, Red = 0.1 },
+}
 const ANY_POLLEN = 1.3
 const OTHER_STAT = 0.25
 --a wanted passive is worth more than any set of stats, the second one a lot less
@@ -1110,7 +1129,8 @@ const PASSIVE_SCORES = { 1000, 120, 60 }
 const OTHER_PASSIVE = 15
 
 --- How good an amulet is for the target. `info` is the text the game shows for it.
-function Plan.ScoreAmulet(info: string, passives: { string }): number
+function Plan.ScoreAmulet(info: string, passives: { string }, main_color: string?): number
+	const colors = COLOR_WEIGHTS[main_color or "Blue"]
 	local score = 0
 	for line in string.gmatch(info, "[^\n]+") do
 		const passive = string.match(line, "Passive: ([^%(]+)")
@@ -1130,12 +1150,19 @@ function Plan.ScoreAmulet(info: string, passives: { string }): number
 			elseif string.find(line, "Pollen", 1, true) then ANY_POLLEN
 			else OTHER_STAT
 		if weight ~= OTHER_STAT or not string.find(line, "Pollen", 1, true) then
-			for _, stat in STAT_WEIGHTS do
+			local color: number?
+			for name, color_weight in colors do
+				if string.find(line, `{name} Pollen`, 1, true) then
+					color = color_weight
+				end
+			end
+			for _, stat in if color then {} else STAT_WEIGHTS do
 				if string.find(line, stat.Text, 1, true) then
 					weight = stat.Weight
 					break
 				end
 			end
+			weight = color or weight
 		end
 		score += value * weight
 	end
@@ -1184,9 +1211,9 @@ function Plan.GetMissingMythics(bees: { PlanBee }, rarities: { [string]: string?
 		end
 	end
 
-	const wanted = math.max(current.Fillers, current.Slots - others)
-	const owned = counts[main] or 0
-	return math.max(0, current.Fillers - owned), all + math.max(0, wanted - owned)
+	const least = if core == main then current.Fillers else 0
+	const wanted = math.max(least, current.Slots - others)
+	return math.max(0, current.Fillers - (counts[core or main] or 0)), all + math.max(0, wanted - (counts[main] or 0))
 end
 
 --a few of them are enough to start with the helpers
@@ -1400,6 +1427,9 @@ const ANY_EVENT = { "Ability Rate", "Energy" }
 const wanted_mutations: { [string]: { string }? } = {
 	Tadpole = { "Movespeed", "Ability Rate", "Energy" },
 	Fuzzy = { "Movespeed", "Ability Rate", "Energy" },
+	--red and white guides want them to reach their marks faster
+	Vector = { "Movespeed", "Ability Rate" },
+	Precise = { "Movespeed", "Ability Rate" },
 	Hasty = { "Movespeed", "Ability Rate" },
 	Rage = { "Movespeed", "Ability Rate" },
 	Ninja = { "Movespeed", "Ability Rate" },
@@ -2021,7 +2051,7 @@ function Plan.GetStage(bees: { PlanBee }, mode: string, has_main: boolean): Plan
 
 	const average = if count > 0 then levels / count else 0
 	const supports = target ~= nil and target.Supports
-	const fillers = counts[filler or ""] or 0
+	const fillers = counts[core or ""] or 0
 	const ready = count >= Plan.SLOTS_BEFORE_GEAR and average >= Plan.SUPPORT_LEVEL and fillers >= Plan.FILLERS
 
 	if supports and has_main and (mode == "Support" or mode == "Auto" and ready) then

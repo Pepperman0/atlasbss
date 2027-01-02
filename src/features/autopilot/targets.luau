@@ -10,6 +10,8 @@ export type TargetVia = {
 	read Name: string,
 	read Gear: string,
 	read Level: number,
+	--also has to be owned before the switch
+	read Also: { string }?,
 	--an account with this many of the mythic bees already skips the blue part
 	read Bees: { [string]: boolean? },
 	read Count: number,
@@ -24,6 +26,8 @@ export type Target = {
 	read Filler: string?,
 	--how many fillers it takes before the account is useful
 	read Fillers: number,
+	--counted instead of the filler when another bee is what makes the account useful
+	read Core: string?,
 	--hive that earns the honey until then
 	read Growth: { [string]: number? },
 	read Combos: { TargetCombo },
@@ -31,6 +35,8 @@ export type Target = {
 	read Slots: number,
 	read SlotsMax: number,
 	read Level: number,
+	--only these bees go on to this level once all others have `Level`
+	read TopLevels: { [string]: number? }?,
 	--worn while supporting, nothing for an account that doesn't support anyone
 	read SupportGear: { string },
 	--has to be owned in the end, no matter if it pays for itself
@@ -150,6 +156,8 @@ const GROWTH_COMBOS =
 
 --red gear and planters that only pay off for other hives
 const NEVER: { [string]: boolean? } = { ["Coconut Belt"] = true, ["Tide Popper"] = true, ["Gummy Mask"] = true }
+--a white hive lives from honey tokens, guides don't switch to it without the belt
+const NEVER_WHITE: { [string]: boolean? } = { ["Tide Popper"] = true }
 const NEVER_FUZZY: { [string]: boolean? } = { ["Coconut Belt"] = true, ["Tide Popper"] = true }
 
 --Every ornament has 25% convert rate and 25% capacity in the field of the NPC, the rest is from the game files. The
@@ -261,15 +269,21 @@ const Targets: { [string]: Target } = {
 			Bomber = 1,
 			Festive = 1,
 			Buoyant = 2,
+			--players with one say 8 to 15 are enough, more of them slow the server down
+			Fuzzy = 12,
 		},
-		Filler = "Fuzzy",
+		--frogs move around and pollinate as well
+		Filler = "Tadpole",
+		Core = "Fuzzy",
 		Fillers = 10,
 		Growth = GROWTH,
 		Combos = {},
 		GrowthCombos = GROWTH_COMBOS,
 		Slots = 45,
 		SlotsMax = 50,
-		Level = 12,
+		--fuzz bombs only get better every 5 levels, and level 15 for the whole hive costs over a trillion
+		Level = 10,
+		TopLevels = { Fuzzy = 15 },
 		--more goo with the gummy mask, guides give a fuzzy alt the same two guards
 		SupportGear = { "Bubble Wand", "Gummy Mask", "Hasty Guard", "Looker Guard" },
 		Must = { "Gummy Mask" },
@@ -325,11 +339,12 @@ const Targets: { [string]: Target } = {
 		Growth = GROWTH,
 		Combos = { COMBOS.HyperPop, COMBOS.EmboldeningSong, COMBOS.FurryFriends },
 		GrowthCombos = GROWTH_COMBOS,
-		Slots = 50,
+		--47 slots cost 200B altogether and 50 cost 3.4T, the last ones come when they pay off
+		Slots = 47,
 		SlotsMax = 50,
 		Level = 15,
 		SupportGear = {},
-		Must = { "Diamond Mask", "Petal Belt", "Coconut Canister", "Gummy Boots", "Tide Popper" },
+		Must = { "Diamond Mask", "Petal Belt", "Coconut Canister", "Tide Popper" },
 		Skip = { ["Gummy Mask"] = true },
 		Passives = { "Pop Star", "Star Shower", "Guiding Star" },
 		NeedsPassive = true,
@@ -363,11 +378,12 @@ const Targets: { [string]: Target } = {
 		Growth = GROWTH,
 		Combos = { COMBOS.HyperPop, COMBOS.EmboldeningSong, COMBOS.FurryFriends },
 		GrowthCombos = GROWTH_COMBOS,
-		Slots = 50,
+		--47 slots cost 200B altogether and 50 cost 3.4T, the last ones come when they pay off
+		Slots = 47,
 		SlotsMax = 50,
 		Level = 15,
 		SupportGear = {},
-		Must = { "Diamond Mask", "Petal Belt", "Coconut Canister", "Gummy Boots" },
+		Must = { "Diamond Mask", "Petal Belt", "Coconut Canister" },
 		Skip = { ["Gummy Mask"] = true },
 		Passives = { "Pop Star", "Star Shower", "Guiding Star" },
 		NeedsPassive = true,
@@ -408,6 +424,9 @@ const Targets: { [string]: Target } = {
 		NeedsPassive = true,
 		Supports = false,
 		Presents = RED_PRESENTS,
+		--the scythe isn't sold before that
+		QuestPool = "Riley Bee",
+		Quests = 250,
 		Color = "Red",
 		Via = {
 			Name = "Blue Main",
@@ -447,8 +466,8 @@ const Targets: { [string]: Target } = {
 		SlotsMax = 50,
 		Level = 20,
 		SupportGear = {},
-		Must = { "Gummyballer", "Gummy Mask" },
-		Skip = NEVER_FUZZY,
+		Must = { "Gummyballer", "Gummy Mask", "Coconut Belt" },
+		Skip = NEVER_WHITE,
 		Passives = { "Gummy Star", "Star Saw" },
 		NeedsPassive = true,
 		Supports = false,
@@ -458,6 +477,7 @@ const Targets: { [string]: Target } = {
 			Name = "Blue Main",
 			Gear = "Gummyballer",
 			Level = 20,
+			Also = { "Coconut Belt" },
 			Bees = { Vector = true, Fuzzy = true },
 			Count = 15,
 		},
@@ -484,6 +504,10 @@ const function get_blue_part(target: Target, via: TargetVia): Target
 		blue.Info = target.Info
 		blue.Must = table.clone(blue.Must)
 		table.insert(blue.Must, via.Gear)
+		for _, name in via.Also or {} do
+			table.insert(blue.Must, name)
+		end
+		blue.QuestPool, blue.Quests = target.QuestPool, target.Quests
 		blue.Level = via.Level
 		blue.Skip = target.Skip
 		blue.Experimental = target.Experimental

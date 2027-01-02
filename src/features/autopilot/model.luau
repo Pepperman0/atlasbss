@@ -590,17 +590,19 @@ function Model.GetBeeGain(
 	return Model.GetRate(with, owned, bonus) / math.max(now or Model.GetRate(hive, owned, bonus), 1e-9) - 1
 end
 
---- How much more honey it makes when every bee has at least `target`
+--- How much more honey it makes when every bee has at least `target`, or every bee of one type
 function Model.GetLevelGain(
 	target: number,
 	hive: ModelHive,
 	owned: { [string]: boolean? },
 	bonus: ModelBonus?,
-	now: number?
+	now: number?,
+	only: string?
 ): number
 	const with: { ModelBee } = {}
 	for _, bee in hive do
-		table.insert(with, { Type = bee.Type, Level = math.max(bee.Level, target), Gifted = bee.Gifted })
+		const level = if only and bee.Type ~= only then bee.Level else math.max(bee.Level, target)
+		table.insert(with, { Type = bee.Type, Level = level, Gifted = bee.Gifted })
 	end
 	return Model.GetRate(with, owned, bonus) / math.max(now or Model.GetRate(hive, owned, bonus), 1e-9) - 1
 end

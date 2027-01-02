@@ -5,7 +5,7 @@ const StateConfig = Config.State
 
 const Remotes = require("@s/remotes")
 const Field = require("@s/movement/field")
-const FieldAvailable = require("@s/features/field_available")
+const IsFieldOpen = require("@s/features/field_available")
 const Quests = require("@s/features/quests")
 const WindShrine = require("@s/features/wind_shrine")
 
@@ -142,6 +142,8 @@ export type AutopilotState = {
 	Supplied: boolean,
 	--honey that may go into treats right now
 	LevelBudget: number,
+	--only this type gets treats right now, the others already have enough
+	LevelOnly: string?,
 	--everything worth buying, best first
 	Queue: { Types.PlanOffer },
 	--ids of mobs that drop something the goal needs
@@ -213,8 +215,42 @@ const function CanSwitch(data: Types.ClientStatCache, bees: { Plan.PlanBee }): b
 		return true
 	end
 
-	const item = Shop.Find(via.Gear)
-	return item ~= nil and Shop.Owns(item, data) and get_level(bees) >= via.Level
+	const names = table.clone(via.Also or {})
+	table.insert(names, via.Gear)
+	for _, name in names do
+		const item = Shop.Find(name)
+		if not item or not Shop.Owns(item, data) then
+			return false
+		end
+	end
+	return get_level(bees) >= via.Level
+end
+
+--- Field where the guiding star has to land, nil for every other target. It only lands in one of the five fields this
+--- account collected the least pollen in, so it stays out of that one.
+const function GetStarField(): string?
+	return if GetTarget().Passives[1] == "Guiding Star" then StateConfig.autopilot_star_field else nil
+end
+
+const function FieldAvailable(field: string): boolean
+	return field ~= GetStarField() and IsFieldOpen(field)
+end
+
+--- How many fields have less pollen than the one for the star. Below 5 it can land there.
+const function GetStarRank(): number?
+	const star_field = GetStarField()
+	const totals = (Remotes.Cache().Totals :: any).Pollen
+	const zones: { [string]: number? }? = if type(totals) == "table" then totals.Zones else nil
+	if not star_field or type(zones) ~= "table" then
+		return nil
+	end
+
+	const own = zones[star_field] or 0
+	local less = 0
+	for field in Field.FieldNames do
+		less += if field ~= star_field and (zones[field] or 0) < own then 1 else 0
+	end
+	return less
 end
 
 local planned_target: Targets.Target?
@@ -246,12 +282,17 @@ end
 --- Honey for the treats that bring every bee to `target`
 --- Treats for the next bees on the way to a level, the closest ones first, as far as the honey goes. Returns what they
 --- cost and how many of all bees below that level they are.
-const function get_level_batch(data: Types.ClientStatCache, target: number, honey: number): (number, number)
+const function get_level_batch(
+	data: Types.ClientStatCache,
+	target: number,
+	honey: number,
+	only: string?
+): (number, number)
 	const goal = Remotes.LevelBonds[target]
 	const missing: { number } = {}
 	for _, slots in data.Honeycomb do
 		for _, bee in slots do
-			if bee.Type and bee.Lvl < target then
+			if bee.Type and bee.Lvl < target and (not only or bee.Type == only) then
 				table.insert(missing, math.max(0, goal - (bee.Bond or 0)))
 			end
 		end
@@ -273,13 +314,13 @@ const function get_level_batch(data: Types.ClientStatCache, target: number, hone
 	return cost, count / #missing
 end
 
-const function get_level_cost(data: Types.ClientStatCache, target: number): number
+const function get_level_cost(data: Types.ClientStatCache, target: number, only: string?): number
 	const goal = Remotes.LevelBonds[target]
 	local bond = 0
 
 	for _, slots in data.Honeycomb do
 		for _, bee in slots do
-			if bee.Type and bee.Lvl < target then
+			if bee.Type and bee.Lvl < target and (not only or bee.Type == only) then
 				bond += math.max(0, goal - (bee.Bond or 0))
 			end
 		end
@@ -487,26 +528,37 @@ end
 
 --- Treats for the next level that every bee should have. A few bees at a time, so the first ones already earn more
 --- while the rest is saved for.
-const function find_levels(state: HiveState): Plan.PlanOffer?
+const function find_levels(state: HiveState): (Plan.PlanOffer?, number)
 	local lowest = math.huge
-	for _, level in state.Levels do
-		lowest = math.min(lowest, level)
+	const by_type: { [string]: number } = {}
+	for _, bee in state.Bees do
+		lowest = math.min(lowest, bee.Level)
+		by_type[bee.Type] = math.min(by_type[bee.Type] or math.huge, bee.Level)
 	end
+
+	--some bees need more than the rest, all others can wait until they have it
+	local only: string?
+	if lowest >= Plan.SUPPORT_LEVEL then
+		only = Plan.GetTopLevel(by_type)
+		lowest = if only then by_type[only] else lowest
+	end
+	Autopilot.LevelOnly = only
 
 	const target = lowest + 1
 	if target > 25 or Report.IsDry() or is_skipped(LEVELS) then
-		return nil
+		return nil, target
 	end
 
 	const cost, share =
-		get_level_batch(Remotes.Cache(), target, math.max(state.Honey, state.Income * LEVEL_BATCH_HOURS))
+		get_level_batch(Remotes.Cache(), target, math.max(state.Honey, state.Income * LEVEL_BATCH_HOURS), only)
 	return {
 		Name = LEVELS,
 		Honey = cost,
 		Total = cost,
 		Needs = { Crafts = {}, Raw = {} },
-		Gain = Model.GetLevelGain(target, state.Bees, state.Owned, state.Bonus, state.Rate) * share,
-	}
+		Gain = Model.GetLevelGain(target, state.Bees, state.Owned, state.Bonus, state.Rate, only) * share,
+	},
+		target
 end
 
 const function get_state(bees: { Plan.PlanBee }): HiveState
@@ -1368,10 +1420,11 @@ const function get_summary(bees: { Plan.PlanBee }): string
 	}
 	if target.Filler then
 		local fillers = 0
+		const core = target.Core or target.Filler
 		for _, bee in bees do
-			fillers += if bee.Type == target.Filler then 1 else 0
+			fillers += if bee.Type == core then 1 else 0
 		end
-		table.insert(progress, `{fillers}/{target.Fillers} {target.Filler}`)
+		table.insert(progress, `{fillers}/{target.Fillers} {core}`)
 	end
 	for _, name in target.Must do
 		const item = Shop.Find(name)
@@ -1505,7 +1558,8 @@ const function apply_settings(stage: Plan.PlanStage, level: number, bees: number
 	const main = StateConfig.autopilot_main
 	const learned = Fights.GetLearned()
 	const speed = StateConfig.autopilot_speed
-	local key = `{stage}_{math.floor(level)}_{main}_{Report.IsDry()}_{speed}_{main_color}`
+	const star_field = GetStarField()
+	local key = `{stage}_{math.floor(level)}_{main}_{Report.IsDry()}_{speed}_{main_color}_{star_field}`
 	const off: { string } = {}
 	for part, is_off in StateConfig.autopilot_leave do
 		if is_off then
@@ -1533,6 +1587,7 @@ const function apply_settings(stage: Plan.PlanStage, level: number, bees: number
 		Speed = speed,
 		Dry = Report.IsDry(),
 		WantsMoonCharms = WantsMoonCharms(),
+		StarField = star_field,
 	}) do
 		Autopilot.Managed[id] = true
 		if Config.Defaults[id] ~= nil or id == "follow" then
@@ -1608,7 +1663,7 @@ const function Refresh(force: boolean?)
 	if bee then
 		table.insert(ranked, bee)
 	end
-	const levels_offer = find_levels(income)
+	const levels_offer, next_level = find_levels(income)
 	if levels_offer then
 		table.insert(ranked, levels_offer)
 	end
@@ -1850,10 +1905,11 @@ const function Refresh(force: boolean?)
 		)
 
 	--cheap levels are bought like everything else, higher ones only get what the plan doesn't need
-	local wanted_level = math.clamp(math.floor(level) + 1, 2, 25)
-	local levels = stage ~= "Early" and not rolling and honey - planned >= get_level_cost(data, wanted_level)
+	const only = Autopilot.LevelOnly
+	local wanted_level = if only then next_level else math.clamp(math.floor(level) + 1, 2, 25)
+	local levels = stage ~= "Early" and not rolling and honey - planned >= get_level_cost(data, wanted_level, only)
 	if levels_offer and (levels_offer == goal or levels_offer == side) then
-		wanted_level, levels = math.min(table.unpack(income.Levels)) + 1, honey >= levels_offer.Honey
+		wanted_level, levels = next_level, honey >= levels_offer.Honey
 		Autopilot.LevelBudget = levels_offer.Honey
 	else
 		Autopilot.LevelBudget = math.max(0, honey - planned)
@@ -1947,6 +2003,8 @@ return {
 	IsQuestField = IsQuestField,
 	CanSpendJelly = CanSpendJelly,
 	GetTarget = GetTarget,
+	GetStarField = GetStarField,
+	GetStarRank = GetStarRank,
 	Skip = Skip,
 	Fail = Fail,
 	GetPlanterQuest = GetPlanterQuest,

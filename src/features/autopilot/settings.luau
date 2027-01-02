@@ -1,4 +1,6 @@
 const Types = require("@s/types")
+const Services = require("@s/services")
+const StateConfig = require("@s/core/config").Values
 const Plan = require("@s/features/autopilot/plan")
 const Limits = require("@s/features/autopilot/limits")
 
@@ -230,6 +232,14 @@ const PART_SETTINGS: { [string]: { string } } = {
 --gives something away or uses something up, so it waits until the plan was started
 const SPENDS = { "stacker", "ant", "dispenser_glue", "quest_windshrine", "windshrine" }
 
+--field that was blocked in a setting, so only that one is opened again
+local star_blocked: { [string]: string? } = {}
+const STAR_PATH = `atlas/_autopilot_star_{Services.LocalPlayer.UserId}.json`
+pcall(function()
+	const saved = if isfile(STAR_PATH) then Services.HttpService:JSONDecode(readfile(STAR_PATH)) else nil
+	star_blocked = if type(saved) == "table" then saved else {}
+end)
+
 --hidden by the light mode, and shown again after it
 local light_was_on = false
 
@@ -245,6 +255,8 @@ export type SettingsInput = {
 	read Speed: string,
 	read Dry: boolean,
 	read WantsMoonCharms: boolean,
+	--a guiding star alt keeps its pollen low in this one
+	read StarField: string?,
 }
 
 --- Every setting autopilot controls right now
@@ -296,6 +308,25 @@ return function(input: SettingsInput): { [string]: Types.ConfigValue }
 	end
 
 	settings.follow = "None"
+
+	--empty for every other target, otherwise the fields would stay blocked after a change
+	const star_field = input.StarField
+	for _, id in { "follow_fields_bl", "sprouts_fields_bl", "puffs_fields_bl", "guidingfieldsbl" } do
+		const blocked: { [string]: boolean? } = table.clone((StateConfig[id] :: any) or {})
+		const old = star_blocked[id]
+		if old and old ~= star_field then
+			blocked[old] = nil
+			star_blocked[id] = nil
+		end
+		if star_field and not blocked[star_field] then
+			blocked[star_field] = true
+			star_blocked[id] = star_field
+		end
+		settings[id] = blocked
+	end
+	if star_field or isfile(STAR_PATH) then
+		pcall(writefile, STAR_PATH, Services.HttpService:JSONEncode(star_blocked))
+	end
 
 	if stage == "Support" then
 		--stay with the main, quests and trips would leave it without frogs

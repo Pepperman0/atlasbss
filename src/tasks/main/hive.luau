@@ -84,7 +84,7 @@ Manager.Add("hive", function(context): boolean
 
 	while not context.Cancelled do
 		const target = StateConfig.hive_target_lvl
-		const bees = Hive.GetBees(data, target)
+		const bees = Hive.GetBees(data, target, if StateConfig.autopilot then Autopilot.State.LevelOnly else nil)
 		const bee = bees[1]
 
 		if not bee then
