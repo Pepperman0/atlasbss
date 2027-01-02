@@ -286,6 +286,9 @@ Manager.Add("convert", function(context, early: (boolean | string)?)
 		return true
 	elseif item == "restart" then
 		return false
+	elseif (Remotes.StatTools.CountBees() or 0) == 0 then
+		--nobody makes honey, so the bag would never get empty and the first egg would never be hatched
+		return true
 	end
 
 	const console = assert(State.Console)

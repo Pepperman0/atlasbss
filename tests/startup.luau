@@ -32,6 +32,9 @@ type Account = {
 	Files: { [string]: string }?,
 	--nobody pressed Start, so the plan must still be waiting at the end
 	Waiting: boolean?,
+	--what a new account has for its first bee, and if it should be used or left until Start was pressed
+	Starter: string?,
+	Hatches: boolean?,
 	Bees: number,
 	Level: number,
 	Honey: number,
@@ -65,6 +68,35 @@ local ACCOUNTS: { Account } = {
 		Honey = 1e9,
 	},
 	{ Name = "already on", Settings = ON, Bees = 25, Level = 8, Honey = 1e7 },
+	{
+		Name = "no bees, jelly",
+		Settings = ON,
+		Started = "Tad Alt",
+		Starter = "BasicBeeJelly",
+		Hatches = true,
+		Bees = 0,
+		Level = 1,
+		Honey = 0,
+	},
+	{
+		Name = "no bees, egg",
+		Settings = ON,
+		Started = "Tad Alt",
+		Starter = "BasicBee",
+		Hatches = true,
+		Bees = 0,
+		Level = 1,
+		Honey = 0,
+	},
+	{
+		Name = "no bees without start",
+		Settings = ON,
+		Starter = "BasicBeeJelly",
+		Hatches = false,
+		Bees = 0,
+		Level = 1,
+		Honey = 0,
+	},
 	{ Name = "new account", Settings = ON, Started = "Tad Alt", Bees = 1, Level = 1, Honey = 0 },
 	{ Name = "late account", Settings = ON, Started = "Tad Alt", Bees = 50, Level = 16, Honey = 1e12 },
 	{
@@ -150,6 +182,7 @@ local function test(account: Account): { string }
 		Bees = account.Bees,
 		Level = account.Level,
 		Honey = account.Honey,
+		Starter = account.Starter,
 	})
 	Game.Start(fs.readFile(SCRIPT), "script")
 	Game.Run(SECONDS)
@@ -171,6 +204,15 @@ local function test(account: Account): { string }
 		add(`The plan for {started} started without anyone pressing Start`)
 	elseif account.Started and not account.Waiting and started ~= account.Started then
 		add("The plan isn't started anymore")
+	end
+	if account.Hatches ~= nil then
+		local hatched = false
+		for _, text in Game.Texts do
+			hatched = hatched or string.find(text, `Hatching {account.Starter}`, 1, true) ~= nil
+		end
+		if hatched ~= account.Hatches then
+			add(if hatched then "It used the first bee without Start" else "It never got the first bee")
+		end
 	end
 	for _, err in Game.Errors do
 		add(err)

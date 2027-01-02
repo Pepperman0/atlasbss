@@ -32,6 +32,8 @@ read_sources(sourcemap)
 export type Options = {
 	Files: { [string]: string }?,
 	Bees: number,
+	--what an account without bees starts with
+	Starter: string?,
 	Level: number,
 	Honey: number,
 }
@@ -43,7 +45,7 @@ return function(options: Options)
 	local texts: { string } = {}
 	local output: { string } = {}
 	local errors: { string } = {}
-	local account = NewAccount(options.Bees, options.Level, options.Honey)
+	local account = NewAccount(options.Bees, options.Level, options.Honey, options.Starter)
 	local env = {}
 	local shared_env = {}
 

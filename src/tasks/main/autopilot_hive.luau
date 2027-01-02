@@ -11,17 +11,23 @@ const Bees = require("@s/features/autopilot/bees")
 const Plan = require("@s/features/autopilot/plan")
 const Shop = require("@s/features/autopilot/shop")
 const Health = require("@s/features/autopilot/health")
+const Consent = require("@s/features/autopilot/consent")
 const Limits = require("@s/features/autopilot/limits")
 const Report = require("@s/features/autopilot/report")
 const QuestHive = require("@s/features/autopilot/quest_hive")
 const Rates = require("@s/features/autopilot/rates")
 
 const CHECK_INTERVAL = 60
+--without bees nothing else works
+const NEW_ACCOUNT_INTERVAL = 5
 const ROLL_COOLDOWN = 1800
 const SWAP_COOLDOWN = 300
 
 --for empty slots, diamond eggs are needed for the mask and star eggs are better on a full hive
-const EMPTY_SLOT_EGGS = { "Mythic", "GiftedDiamond", "GiftedGold", "GiftedSilver", "Gold", "Silver", "Basic" }
+const EMPTY_SLOT_EGGS =
+	{ "Mythic", "GiftedDiamond", "GiftedGold", "GiftedSilver", "Gold", "Silver", "Basic", "BasicBee" }
+--what a new account gets for its first bee. It was an egg before the game changed it to a jelly.
+const FIRST_ITEMS = { "BasicBeeJelly", "BasicBee", "Basic" }
 --a gifted bee is worth more than any spare one, and every new type counts for the star amulet
 const GIFTED_EGGS = { "GiftedDiamond", "GiftedGold", "GiftedSilver" }
 const STAR_EGG = "Star"
@@ -41,6 +47,7 @@ const QUEST_HOURS = 0.5
 const QUEST_BEES = "quest_bees"
 
 local next_check = 0
+local told_to_start = false
 
 const function get_amount(data: Types.ClientStatCache, item: string): number
 	return Limits.GetEggs(data)[item] or 0
@@ -86,6 +93,15 @@ const function fill_slot(bees: { Plan.PlanBee }, data: Types.ClientStatCache): b
 	end
 	--basic eggs are bought by the plan, together with everything else
 	return false
+end
+
+const function get_first_item(data: Types.ClientStatCache): string?
+	for _, item in FIRST_ITEMS do
+		if get_amount(data, item) > 0 then
+			return item
+		end
+	end
+	return nil
 end
 
 --- Buys an egg or treat that only costs tickets
@@ -665,9 +681,30 @@ Manager.Add("autopilot_hive", function(): boolean
 	const bees = Bees.Get(data)
 	if #bees == 0 then
 		--stats haven't loaded, or it's a new account that still has to hatch its first egg
-		if get_amount(data, "Basic") == 0 then
+		const item = get_first_item(data)
+		if not item then
+			--it can come in any moment
+			next_check = os.clock() + NEW_ACCOUNT_INTERVAL
 			return true
 		end
+
+		const notify = State.Notify
+		if notify and not told_to_start and not Consent.IsStarted() then
+			told_to_start = true
+			notify(
+				"Autopilot",
+				"This account has no bees yet. Press Start in Autopilot > Setup and it gets your first bee, or do it yourself.",
+				{ Type = "warning", Persistent = true }
+			)
+		end
+
+		if use(1, 1, item) then
+			next_check = 0
+			Autopilot.Refresh(true)
+			return false
+		end
+		next_check = os.clock() + NEW_ACCOUNT_INTERVAL
+		return true
 	end
 
 	Plan.SetPhase(bees)

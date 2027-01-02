@@ -173,7 +173,7 @@ const function GetPlan(): string
 
 	const data = Remotes.Cache()
 	const bees = Bees.Get(data)
-	if #bees == 0 and (data.Eggs.Basic or 0) == 0 then
+	if #bees == 0 and next(data.Eggs) == nil then
 		return "The stats of this account haven't loaded yet, press Refresh in a moment"
 	end
 

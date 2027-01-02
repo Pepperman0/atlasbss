@@ -19,7 +19,7 @@ local function new_hive(count: number, level: number)
 	return hive
 end
 
-return function(bees: number, level: number, honey: number)
+return function(bees: number, level: number, honey: number, starter: string?)
 	return {
 		Honey = honey,
 		Pollen = 0,
@@ -29,7 +29,10 @@ return function(bees: number, level: number, honey: number)
 		Badges = {},
 		Beequips = { Case = {}, Storage = {}, Inbox = {} },
 		Collectors = { "Scooper" },
-		Eggs = { Basic = 1, Treat = 50, RoyalJelly = 5, Ticket = 20, Gumdrops = 3 },
+		--a new account only has something for its first bee
+		Eggs = if bees == 0
+			then { [starter or "BasicBeeJelly"] = 1 }
+			else { Basic = 1, Treat = 50, RoyalJelly = 5, Ticket = 20, Gumdrops = 3 },
 		EquippedCollector = "Scooper",
 		EquippedParachute = "None",
 		EquippedSprinkler = "Basic Sprinkler",

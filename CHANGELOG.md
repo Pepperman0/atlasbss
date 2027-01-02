@@ -6,6 +6,10 @@ Versions have three numbers, like `v0.29.1`:
 - **Middle:** something new, or it plays differently.
 - **Last:** only fixes.
 
+## v0.29.2
+
+- A new account without bees doesn't stand at the hive converting forever anymore. It uses the Basic Bee Jelly or egg it starts with once you press Start, and tells you if you haven't.
+
 ## v0.29.1
 
 - The guiding star stops at five fields. Picked six before? Take one out.

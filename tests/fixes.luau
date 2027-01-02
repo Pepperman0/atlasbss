@@ -1591,6 +1591,78 @@ test("only the same version is saved as the last good one", function(world)
 	same(saved("Atlas Autopilot v0.3.1", "Atlas Autopilot v0.3.10"), false, "a newer version")
 end)
 
+test("an account without bees doesn't stand at the hive converting", function(world)
+	local function converted(bees)
+		local Manager = new_manager()
+		local presses = 0
+		local phase = { Value = "Idle" }
+		local bag = 100
+		world.Services.RunService = {
+			Heartbeat = {
+				Wait = function()
+					return world.Wait()
+				end,
+			},
+		}
+		local config = new_config({
+			convert_honey = true,
+			convert_honey_at = 95,
+			convert_allowed_instants = {},
+		})
+		world.Services.LocalPlayer = {
+			FindFirstChild = function()
+				return true
+			end,
+			Honeycomb = { Value = { Phase = phase, Platform = { Value = {} } } },
+			SpawnPos = { Value = { Position = Vector3.new() } },
+		}
+		world.Load("tasks/farm/convert", {
+			["@s/core/manager"] = Manager,
+			["@s/core/config"] = config,
+			["@s/state"] = { Context = {}, Console = console, Character = {}, Root = { Position = Vector3.new() } },
+			["@s/movement"] = {
+				Move = function()
+					return true
+				end,
+			},
+			["@s/features/instant_convert"] = {
+				GetBagPercentage = function()
+					return bag
+				end,
+			},
+			["@s/remotes"] = {
+				Cache = function()
+					return { PlayerActiveTimes = {}, Eggs = {} }
+				end,
+				GetBuffInfo = function() end,
+				StatTools = {
+					CountBees = function()
+						return bees
+					end,
+				},
+				Button = function()
+					presses += 1
+					--only bees turn pollen into honey
+					bag = if bees > 0 then 0 else bag
+					assert(presses < 5, "it never stops converting")
+				end,
+			},
+		}, {
+			workspace = {
+				GetServerTimeNow = function()
+					return world.Now
+				end,
+			},
+		})
+		return Manager.Tasks.convert({}), presses
+	end
+	local result, presses = converted(0)
+	same(result, true, "goes on without bees")
+	same(presses, 0, "presses without bees")
+	result, presses = converted(1)
+	same(presses, 1, "presses with a bee")
+end)
+
 if failed > 0 then
 	print(`{failed} failed`)
 	process.exit(1)

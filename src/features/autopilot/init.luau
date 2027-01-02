@@ -43,7 +43,7 @@ const EGG = "Basic"
 const BOOSTS = "Boosts"
 const LEVELS = "Bee Levels"
 --hatched by the hive task, so no basic egg has to be bought
-const FREE_EGGS = { "Mythic", "GiftedDiamond", "GiftedGold", "GiftedSilver", "Gold", "Silver", "Basic" }
+const FREE_EGGS = { "Mythic", "GiftedDiamond", "GiftedGold", "GiftedSilver", "Gold", "Silver", "Basic", "BasicBee" }
 const MAX_OFFERS = 5
 const MAX_IDLE_RESERVE = 50e9
 const TREAT_BOND = 10
